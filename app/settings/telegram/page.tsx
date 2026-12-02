@@ -64,11 +64,11 @@ export default function TelegramLinkPage() {
     return () => clearInterval(id);
   }, [linkData, status]);
 
-  // Poll status every 2 seconds (max 150s)
+  // Poll status every 2 seconds for the token's full 5-minute lifetime.
   useEffect(() => {
     if (!linkData || status !== 'PENDING') return;
     let attempts = 0;
-    const maxAttempts = 75; // 75 * 2s = 150s
+    const maxAttempts = 150; // 150 * 2s = 300s
 
     const id = setInterval(async () => {
       attempts += 1;

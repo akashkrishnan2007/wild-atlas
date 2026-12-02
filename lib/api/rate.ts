@@ -6,7 +6,7 @@ export type RateRule = { limit: number; windowSeconds: number };
 export const RATE_RULES = {
   corrections: { limit: 5, windowSeconds: 3600 },
   telegramLink: { limit: 10, windowSeconds: 3600 },
-  telegramStatus: { limit: 300, windowSeconds: 3600 },
+  telegramStatus: { limit: 600, windowSeconds: 3600 },
   suggest: { limit: 60, windowSeconds: 60 },
   search: { limit: 60, windowSeconds: 60 },
   nearby: { limit: 30, windowSeconds: 60 },
