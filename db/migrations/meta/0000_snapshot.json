@@ -1,0 +1,380 @@
+{
+  "id": "27bea560-84f5-4e6f-a6e2-cc438a7cf4d4",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.place": {
+      "name": "place",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name_en": {
+          "name": "name_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name_ta": {
+          "name": "name_ta",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name_variants": {
+          "name": "name_variants",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "summary_en": {
+          "name": "summary_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "summary_ta": {
+          "name": "summary_ta",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body_en": {
+          "name": "body_en",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body_ta": {
+          "name": "body_ta",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "location": {
+          "name": "location",
+          "type": "geography(Point,4326)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "access_point": {
+          "name": "access_point",
+          "type": "geography(Point,4326)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "access_point_label_en": {
+          "name": "access_point_label_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "access_point_label_ta": {
+          "name": "access_point_label_ta",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "facets": {
+          "name": "facets",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "access_status": {
+          "name": "access_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "season_start_month": {
+          "name": "season_start_month",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "season_end_month": {
+          "name": "season_end_month",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "access_opens": {
+          "name": "access_opens",
+          "type": "time",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "access_closes": {
+          "name": "access_closes",
+          "type": "time",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_days": {
+          "name": "closed_days",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "permit_required": {
+          "name": "permit_required",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "permit_note_en": {
+          "name": "permit_note_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "permit_note_ta": {
+          "name": "permit_note_ta",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "night_driving_banned": {
+          "name": "night_driving_banned",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "safety_class": {
+          "name": "safety_class",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cultural_status": {
+          "name": "cultural_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'SECULAR'"
+        },
+        "carrying_capacity_note_en": {
+          "name": "carrying_capacity_note_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "carrying_capacity_note_ta": {
+          "name": "carrying_capacity_note_ta",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_mile_surface": {
+          "name": "last_mile_surface",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_mile_km": {
+          "name": "last_mile_km",
+          "type": "numeric(5, 1)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_mile_minutes": {
+          "name": "last_mile_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_mile_note_en": {
+          "name": "last_mile_note_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_mile_note_ta": {
+          "name": "last_mile_note_ta",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "confidence": {
+          "name": "confidence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'UNVERIFIED'"
+        },
+        "obscurity_score": {
+          "name": "obscurity_score",
+          "type": "numeric(4, 3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "narrative_score": {
+          "name": "narrative_score",
+          "type": "numeric(4, 3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rising_score": {
+          "name": "rising_score",
+          "type": "numeric(4, 3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "publish_site_coordinates": {
+          "name": "publish_site_coordinates",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "authored_by": {
+          "name": "authored_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reviewed_by": {
+          "name": "reviewed_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tamil_reviewed_by": {
+          "name": "tamil_reviewed_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_verified_at": {
+          "name": "last_verified_at",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "place_location_gix": {
+          "name": "place_location_gix",
+          "columns": [
+            {
+              "expression": "location",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gist",
+          "with": {}
+        },
+        "place_access_gix": {
+          "name": "place_access_gix",
+          "columns": [
+            {
+              "expression": "access_point",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gist",
+          "with": {}
+        },
+        "place_facets_idx": {
+          "name": "place_facets_idx",
+          "columns": [
+            {
+              "expression": "facets",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "place_slug_unique": {
+          "name": "place_slug_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "slug"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "place_access_status_ck": {
+          "name": "place_access_status_ck",
+          "value": "\"place\".\"access_status\" IN ('OPEN','SEASONAL','PERMIT','RESTRICTED','CLOSED')"
+        },
+        "place_safety_ck": {
+          "name": "place_safety_ck",
+          "value": "\"place\".\"safety_class\" IN ('LOW','MODERATE','HAZARDOUS','PROHIBITED')"
+        },
+        "place_cultural_ck": {
+          "name": "place_cultural_ck",
+          "value": "\"place\".\"cultural_status\" IN ('SECULAR','RELIGIOUS_ACTIVE','SACRED','SENSITIVE')"
+        },
+        "place_confidence_ck": {
+          "name": "place_confidence_ck",
+          "value": "\"place\".\"confidence\" IN ('SOURCED','PARTIAL','UNVERIFIED')"
+        },
+        "place_season_ck": {
+          "name": "place_season_ck",
+          "value": "(\"place\".\"season_start_month\" IS NULL AND \"place\".\"season_end_month\" IS NULL) OR (\"place\".\"season_start_month\" BETWEEN 1 AND 12 AND \"place\".\"season_end_month\" BETWEEN 1 AND 12)"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

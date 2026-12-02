@@ -50,3 +50,6 @@ next-env.d.ts
 
 # Local tool settings
 .claude/settings.local.json
+.playwright-mcp/
+.tmp-*
+scripts/tmp-*

@@ -1,7 +1,50 @@
+import path from "path";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  outputFileTracingRoot: path.join(__dirname),
+  experimental: {
+    optimizePackageImports: ['maplibre-gl', 'pmtiles', '@protomaps/basemaps'],
+  },
+  images: {
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: '*.r2.cloudflarestorage.com',
+      },
+      {
+        protocol: 'https',
+        hostname: 'assets.protomaps.com',
+      },
+      {
+        protocol: 'https',
+        hostname: 'tile.openstreetmap.org',
+      },
+    ],
+  },
+  async headers() {
+    return [
+      {
+        source: '/api/places/geojson',
+        headers: [
+          { key: 'Cache-Control', value: 'public, s-maxage=300, stale-while-revalidate=600' },
+          { key: 'Access-Control-Allow-Origin', value: '*' },
+        ],
+      },
+    ];
+  },
+  // Fix maplibre-gl worker loading in Turbopack
+  webpack: (config, { isServer }) => {
+    if (!isServer) {
+      config.resolve.fallback = {
+        ...config.resolve.fallback,
+        fs: false,
+        path: false,
+        crypto: false,
+      };
+    }
+    return config;
+  },
 };
 
 export default nextConfig;

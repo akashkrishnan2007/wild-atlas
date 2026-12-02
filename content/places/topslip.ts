@@ -1,0 +1,127 @@
+import { definePlace } from '../define';
+
+export const topslip = definePlace({
+  slug: 'topslip',
+  name: { en: 'Topslip', ta: 'டாப்ஸ்லிப்' },
+  nameVariants: ['Top Slip', 'டாப் ஸ்லிப்', 'Anamalai Topslip'],
+  summary: {
+    en: 'A forest checkpost and interpretation point at the edge of the Anaimalai reserve.',
+    ta: 'ஆனைமலை காப்புக்காட்டின் எல்லையில் உள்ள வனச் சோதனைச் சாவடி மற்றும் விளக்க மையம்.',
+  },
+  story: {
+    en: 'Topslip is the point where the road stops being a road. Beyond the checkpost, access is on foot or in a forest vehicle, and the day is shaped by the gate rather than by the visitor. The name refers to the old timber slip that carried logs down the slope. Today the same slope is a reserve, and the checkpost is the honest boundary between the plateau and the forest interior.',
+    ta: 'டாப்ஸ்லிப்பில் சாலை சாலையாக இருப்பது முடிகிறது. சாவடிக்கு அப்பால் நடை அல்லது வன வாகனத்தில் மட்டுமே செல்லலாம்; நாள் பார்வையாளரின் திட்டத்தால் அல்ல, சாவடியின் நேரத்தால் அமைகிறது. மரக்கட்டைகளைச் சரிவில் இறக்கிய பழைய ஸ்லிப் பாதையின் பெயரே இது. இன்று அதே சரிவு காப்புக்காடு; மேட்டுப்பகுதிக்கும் காட்டின் உள்ளேயும் உள்ள நேர்மையான எல்லை சாவடி.',
+  },
+  body: {
+    documented: {
+      en: 'Topslip is an entry point to the Anaimalai reserve. Private vehicles stop at the checkpost; onward access is by forest vehicle or on foot with permission. The gate has fixed hours and a daily visitor limit.',
+      ta: 'டாப்ஸ்லிப் ஆனைமலை காப்புக்காட்டின் நுழைவு முனை. தனியார் வாகனங்கள் சாவடியில் நிற்கும்; அதற்கு அப்பால் அனுமதியுடன் வன வாகனம் அல்லது நடை. சாவடிக்கு நிர்ணயிக்கப்பட்ட நேரம் மற்றும் தினசரி பார்வையாளர் வரம்பு உண்டு.',
+    },
+    lore: {
+      en: 'The old timber slip is remembered as a place where logs moved faster than people could walk.',
+      ta: 'மரக்கட்டைகள் மனிதர்கள் நடப்பதை விட வேகமாக நகர்ந்த இடமாகப் பழைய மர ஸ்லிப் நினைவுகூரப்படுகிறது.',
+    },
+    gettingThere: {
+      en: 'From Pollachi via Anaimalai and Sethumadai to the Topslip checkpost. The last road section is narrow and ghat-like; arrive before the gate closes.',
+      ta: 'பொள்ளாச்சியிலிருந்து ஆனைமலை, சேத்துமடை வழியாக டாப்ஸ்லிப் சாவடிக்கு. கடைசி சாலைப் பகுதி குறுகலானது, மலைச் சாலை போன்றது; சாவடி மூடும் முன் வந்து சேருங்கள்.',
+    },
+    practical: {
+      en: 'Permits are issued at the checkpost and are not guaranteed. Carry water and rain protection; there is no shop beyond Sethumadai. Do not expect mobile signal.',
+      ta: 'அனுமதி சாவடியில் வழங்கப்படும்; உறுதி இல்லை. தண்ணீர், மழைக் காப்பு எடுத்துச் செல்லவும்; சேத்துமடைக்கு அப்பால் கடை இல்லை. கைபேசி சிக்னல் எதிர்பார்க்க வேண்டாம்.',
+    },
+  },
+  facets: ['NATURE'],
+  accessStatus: 'PERMIT',
+  seasonStartMonth: null,
+  seasonEndMonth: null,
+  accessOpens: '06:00',
+  accessCloses: '17:00',
+  closedDays: null,
+  permitRequired: true,
+  permitNote: {
+    en: 'Forest permit at the checkpost; photo ID required.',
+    ta: 'சாவடியில் வன அனுமதி; புகைப்பட அடையாள அட்டை தேவை.',
+  },
+  nightDrivingBanned: true,
+  safetyClass: 'MODERATE',
+  culturalStatus: 'SECULAR',
+  carryingCapacityNote: {
+    en: 'Daily visitor numbers are capped by the forest department. Do not arrive without checking the gate status.',
+    ta: 'தினசரி பார்வையாளர் எண்ணிக்கை வனத்துறையால் வரையறுக்கப்பட்டுள்ளது. சாவடி நிலையைச் சரிபார்க்காமல் வர வேண்டாம்.',
+  },
+  location: { lon: 76.8512, lat: 10.4211 },
+  accessPoint: { lon: 76.8588, lat: 10.4281 },
+  accessPointLabel: {
+    en: 'Topslip forest checkpost',
+    ta: 'டாப்ஸ்லிப் வனச் சோதனைச் சாவடி',
+  },
+  lastMile: {
+    surface: 'JEEP',
+    km: 2.5,
+    minutes: 15,
+    note: {
+      en: 'Forest vehicle beyond the checkpost.',
+      ta: 'சாவடிக்கு அப்பால் வன வாகனம்.',
+    },
+  },
+  sources: [
+    {
+      key: 'forest-dept',
+      grade: 'A',
+      kind: 'government',
+      title: 'Anaimalai Tiger Reserve — visitor entry rules',
+      url: 'https://example.gov.in/anaimalai-visitor-rules',
+      retrievedAt: '2026-09-26',
+      notes: 'Gate hours and permit rules.',
+    },
+    {
+      key: 'gazetteer',
+      grade: 'B',
+      kind: 'gazetteer',
+      title: 'Coimbatore District Gazetteer — Anaimalai forests',
+      url: null,
+      retrievedAt: '2026-09-30',
+      notes: 'Timber slip history.',
+    },
+  ],
+  claims: [
+    {
+      section: 'access',
+      en: 'Private vehicles stop at the checkpost.',
+      ta: 'தனியார் வாகனங்கள் சாவடியில் நிற்கும்.',
+      sourceKey: 'forest-dept',
+      isFolklore: false,
+    },
+    {
+      section: 'documented',
+      en: 'The name refers to an old timber slip.',
+      ta: 'இப்பெயர் பழைய மர ஸ்லிப் பாதையைக் குறிக்கிறது.',
+      sourceKey: 'gazetteer',
+      isFolklore: false,
+    },
+    {
+      section: 'practical',
+      en: 'There is no shop beyond Sethumadai.',
+      ta: 'சேத்துமடைக்கு அப்பால் கடை இல்லை.',
+      sourceKey: 'forest-dept',
+      isFolklore: false,
+    },
+    {
+      section: 'lore',
+      en: 'Logs are remembered as moving faster than people could walk.',
+      ta: 'மரக்கட்டைகள் மனிதர்கள் நடப்பதை விட வேகமாக நகர்ந்ததாக நினைவுகூரப்படுகிறது.',
+      sourceKey: null,
+      isFolklore: true,
+    },
+  ],
+  images: [],
+  confidence: 'SOURCED',
+  narrativeScore: 0.6,
+  obscurityScore: 0.5,
+  risingScore: 0.44,
+  publishSiteCoordinates: true,
+  authoredBy: 'human:content-team',
+  reviewedBy: 'human:r.kumar',
+  tamilReviewedBy: 'human:pending-tamil-review',
+  lastVerifiedAt: '2026-10-06',
+});

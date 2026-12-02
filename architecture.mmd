@@ -1,0 +1,58 @@
+flowchart TB
+    subgraph CLIENT["CLIENT LAYER"]
+        direction LR
+        BROWSER["🌐 Browser / PWA<br/>(Next.js App Router)"]
+        TELEGRAM["🤖 Telegram Bot<br/>(grammy)"]
+        SW["⚙️ Service Worker<br/>(Serwist)"]
+    end
+
+    subgraph APP["APPLICATION LAYER (Next.js on Vercel)"]
+        direction TB
+        RSC["📄 RSC Pages<br/>• / (map)<br/>• /place/[slug]<br/>• /method<br/>• /saved<br/>• /settings"]
+        API["🔌 API Routes<br/>• /api/places/geojson<br/>• /api/reach<br/>• /api/search/suggest<br/>• /api/telegram/webhook<br/>• /api/cron/telegram"]
+        ACTIONS["⚡ Server Actions<br/>• corrections<br/>• preferences<br/>• trip declaration"]
+        CRON["⏰ Cron / after()<br/>• telegram processing<br/>• purge<br/>• matrix job<br/>• pack build"]
+        LIB["📚 lib/ (Shared TS)<br/>• taxonomy.ts<br/>• publishable.ts<br/>• recommendable.ts<br/>• dates.ts, geo.ts<br/>• search/*, telegram/*, trip/"]
+        DAL["🗄️ db/queries (DAL)<br/>• places.ts, dossier.ts<br/>• reach.ts, search.ts<br/>• telegram.ts, trips.ts<br/>• util.ts"]
+    end
+
+    subgraph INFRA["INFRASTRUCTURE"]
+        direction LR
+        PG["🐘 NEON POSTGRES + POSTGIS<br/>Tables: place, town, place_town,<br/>source, claim, image, device,<br/>telegram_conn, notification,<br/>link_token, preference<br/>Views: public_place, publishable_place<br/>Functions: is_recommendable(),<br/>ST_DWithin, trigram"]
+        TG_API["📱 TELEGRAM BOT API<br/>• Webhook endpoint<br/>• sendMessage<br/>• answerCallbackQuery<br/>• setWebhook"]
+        R2["☁️ CLOUDFLARE R2 (S3)<br/>• PMTiles (basemap)<br/>• Trip Pack assets<br/>• Licensed images<br/>• Offline bundles"]
+    end
+
+    ORS["🗺️ ORS MATRIX V2<br/>(OpenRouteService)"]
+    
+    %% Connections
+    BROWSER --> APP
+    TELEGRAM --> APP
+    SW --> R2
+    
+    RSC --> DAL
+    API --> DAL
+    ACTIONS --> DAL
+    CRON --> DAL
+    LIB --> DAL
+    
+    DAL --> PG
+    API --> TG_API
+    CRON --> TG_API
+    CRON --> ORS
+    ORS --> PG
+    
+    RSC --> R2
+    API --> R2
+    CRON --> R2
+    
+    %% Styling
+    classDef client fill:#e3f2fd,stroke:#1976d2,stroke-width:2px
+    classDef app fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
+    classDef infra fill:#e8f5e9,stroke:#388e3c,stroke-width:2px
+    classDef external fill:#fff3e0,stroke:#f57c00,stroke-width:2px,stroke-dasharray: 5 5
+    
+    class BROWSER,TELEGRAM,SW client
+    class RSC,API,ACTIONS,CRON,LIB,DAL app
+    class PG,TG_API,R2 infra
+    class ORS external
