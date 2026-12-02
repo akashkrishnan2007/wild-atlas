@@ -10,6 +10,7 @@ import {
 export type DigestPlace = PlaceCard & {
   distanceBand?: string | null;
   distanceM?: number | null;
+  historyNote?: string | null;
 };
 
 const siteUrl = (): string => env.SITE_URL.replace(/\/$/, '');
@@ -63,9 +64,13 @@ export const renderDigest = (
 
   const lines = places.slice(0, 3).map((place, index) => {
     const name = escapeHtml(placeName(place, lang));
-    const summary = escapeHtml(truncate(place.summary[lang] ?? place.summary.en, 150));
+    const summary = escapeHtml(truncate(place.summary[lang] ?? place.summary.en, 130));
+    const historyLine =
+      index === 0 && place.historyNote
+        ? `\nHistory: ${escapeHtml(truncate(place.historyNote, 135))}`
+        : '';
     const meta = `${escapeHtml(statusLabel(place, lang))} · ${escapeHtml(distanceLabel(place, lang))}`;
-    return `${index + 1}. <b>${name}</b>\n${summary}\n<i>${meta}</i>`;
+    return `${index + 1}. <b>${name}</b>\n${summary}${historyLine}\n<i>${meta}</i>`;
   });
 
   const footer =
