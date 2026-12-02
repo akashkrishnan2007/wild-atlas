@@ -17,6 +17,7 @@ import {
   getMetaOAuthConfig,
   type InstagramSignalItem,
 } from './instagram';
+import { getLocationWikipediaHistory, type WikipediaHistory } from './wikipedia';
 import { discoverYouTubeVideos, type YouTubeRecommendationItem } from './youtube';
 
 export interface SocialRecommendedPlace {
@@ -34,6 +35,7 @@ export interface SocialRecommendedPlace {
   source: 'CATALOG' | 'GOOGLE_PLACES';
   dossierUrl: string | null;
   directionsUrl: string;
+  wikipedia: WikipediaHistory | null;
   matchedSignals: Array<{
     platform: 'YOUTUBE' | 'INSTAGRAM';
     title: string;
@@ -168,7 +170,14 @@ export async function getSocialRecommendations(
         );
       }
       if (typeof input.lat === 'number' && typeof input.lon === 'number') {
-        return searchPlacesNearby(center.lat, center.lng, input.radiusM ?? 25000);
+        return searchPlacesNearby(
+          center.lat,
+          center.lng,
+          input.radiusM ?? 25000,
+          undefined,
+          undefined,
+          'DISTANCE',
+        );
       }
       return getTrendingPlacesInRegion();
     })(),
@@ -236,6 +245,7 @@ export async function getSocialRecommendations(
       source: 'CATALOG',
       dossierUrl: `/place/${card.slug}`,
       directionsUrl: `https://www.google.com/maps/dir/?api=1&destination=${card.accessPoint.lat},${card.accessPoint.lon}`,
+      wikipedia: null,
       matchedSignals: signals,
       recommendationScore: Number((8 + boost).toFixed(2)),
     });
@@ -255,7 +265,10 @@ export async function getSocialRecommendations(
         : null;
 
     const signals = collectSignalsForPlace(mapped.name.en);
-    const gpScore = (mapped.rating ?? 4.0) * Math.log10((mapped.reviewCount ?? 10) + 10) + signals.length * 1.5;
+    const gpScore =
+      (mapped.rating ?? 4.0) * Math.log10((mapped.reviewCount ?? 10) + 10) +
+      signals.length * 1.5 +
+      (dist !== null ? Math.max(0, 2 - dist / 15000) : 0);
 
     recommendations.push({
       id: mapped.googlePlaceId,
@@ -270,8 +283,9 @@ export async function getSocialRecommendations(
       reviewCount: mapped.reviewCount ?? null,
       photos: mapped.photos,
       source: 'GOOGLE_PLACES',
-      dossierUrl: null,
+      dossierUrl: `/place/${mapped.slug}`,
       directionsUrl: `https://www.google.com/maps/dir/?api=1&destination=${mapped.accessPoint.lat},${mapped.accessPoint.lon}`,
+      wikipedia: null,
       matchedSignals: signals,
       recommendationScore: Number(gpScore.toFixed(2)),
     });
@@ -279,12 +293,22 @@ export async function getSocialRecommendations(
 
   recommendations.sort((a, b) => b.recommendationScore - a.recommendationScore);
 
+  const topPlaces = recommendations.slice(0, 20);
+  await Promise.all(
+    topPlaces.slice(0, 6).map(async (place) => {
+      place.wikipedia = await getLocationWikipediaHistory(place.name, {
+        lat: place.lat,
+        lon: place.lon,
+      }).catch(() => null);
+    }),
+  );
+
   const metaCfg = getMetaOAuthConfig();
 
   return {
     query: effectiveQuery,
     analyzedInstagramUrl,
-    places: recommendations.slice(0, 20),
+    places: topPlaces,
     youtube: ytDiscovery.items,
     instagram: combinedIg,
     providers: {

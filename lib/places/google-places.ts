@@ -165,7 +165,7 @@ export async function searchPlacesNearby(
   const mappedType =
     type && VALID_V1_NEARBY_TYPES.has(type)
       ? [type]
-      : ['tourist_attraction', 'national_park', 'park', 'museum', 'hiking_area'];
+      : ['tourist_attraction', 'museum', 'national_park', 'hiking_area'];
   const clampedRadius = Math.min(Math.max(radius, 500), 50000);
 
   try {
@@ -196,9 +196,18 @@ export async function searchPlacesNearby(
       return [];
     }
 
-    return (data.places ?? [])
+    const normalized = (data.places ?? [])
       .map(normalizePlace)
       .filter((p): p is GooglePlace => p !== null);
+
+    if (rankPreference === 'DISTANCE' && !type) {
+      const notable = normalized.filter((p) => (p.user_ratings_total ?? 0) >= 20);
+      if (notable.length >= 4) {
+        return notable;
+      }
+    }
+
+    return normalized;
   } catch (error) {
     console.error('Places nearby search failed:', error);
     return [];
@@ -340,11 +349,13 @@ export function mapGoogleTypesToFacets(types: string[], name = ''): Facet[] {
   const joined = `${types.join(' ')} ${name}`.toLowerCase();
   const facets: Facet[] = [];
   if (/(water|river|dam|lake|reservoir|falls)/.test(joined)) facets.push('WATER');
-  if (/(temple|church|mosque|ashram|shrine|kovil)/.test(joined)) facets.push('HERITAGE');
-  if (/(museum|botanical|science)/.test(joined)) facets.push('HERITAGE');
-  if (/(park|forest|wildlife|sanctuary)/.test(joined)) facets.push('WILDLIFE');
-  if (/(hill|view|peak|valley|ghat|trek|hik)/.test(joined)) facets.push('VIEWPOINTS');
-  if (facets.length === 0) facets.push('CULTURE');
+  if (/(temple|church|mosque|ashram|shrine|kovil)/.test(joined)) facets.push('SACRED');
+  if (/(museum|fort|palace|heritage)/.test(joined)) facets.push('HERITAGE');
+  if (/(park|forest|wildlife|sanctuary|botanical|hill|view|peak|valley|ghat|trek|hik)/.test(joined)) {
+    facets.push('NATURE');
+  }
+  if (/(mall|race_course|urban|amusement|science)/.test(joined)) facets.push('URBAN');
+  if (facets.length === 0) facets.push('NATURE');
   return Array.from(new Set(facets)).slice(0, 3);
 }
 
