@@ -1,0 +1,260 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import type {
+  BaseTownDto,
+  ClaimDto,
+  Distance,
+  Dossier,
+  ImageDto,
+  LastMileDto,
+  AccessWindowDto,
+  Localized,
+  NearbyResponse,
+  PlaceCard,
+  PlacesResponse,
+  PreferenceDto,
+  ReachResponse,
+  SearchIntent,
+  SearchResponse,
+  SourceDto,
+  SuggestResponse,
+  Suggestion,
+  TaxonomyResponse,
+  TownDto,
+  ZeroResult,
+} from '@/lib/types';
+import type { AccessStatus, Facet, Language } from '@/lib/taxonomy';
+import type { PackManifest, PackSummary } from '@/lib/trip/manifest';
+
+export type {
+  AccessStatus,
+  AccessWindowDto,
+  BaseTownDto,
+  ClaimDto,
+  Distance,
+  Dossier,
+  Facet,
+  ImageDto,
+  Language,
+  LastMileDto,
+  Localized,
+  NearbyResponse,
+  PackManifest,
+  PackSummary,
+  PlaceCard,
+  PlacesResponse,
+  PreferenceDto,
+  ReachResponse,
+  SearchIntent,
+  SearchResponse,
+  SourceDto,
+  SuggestResponse,
+  Suggestion,
+  TaxonomyResponse,
+  ZeroResult,
+};
+
+export type DistanceKind = Distance['kind'];
+
+export type TownCard = TownDto;
+
+export type TownsResponse = {
+  count: number;
+  towns: TownCard[];
+};
+
+export type TripStatus = 'PLANNED' | 'CANCELLED' | 'COMPLETED';
+
+export type TripDto = {
+  tripId: string;
+  corridor: string;
+  corridorLabel: Localized;
+  startsAt: string;
+  endsAt: string;
+  status: TripStatus;
+  createdAt: string;
+};
+
+export type TripStopDto = {
+  slug: string;
+  name: Localized;
+  order: number;
+  driveMinutes: number | null;
+  notifiedAt: string | null;
+};
+
+export type TelegramLinkResponse = {
+  token: string;
+  code: string;
+  deepLink: string;
+  expiresIn: number;
+  expiresAt: string;
+  botUsername: string;
+};
+
+export type TelegramLinkStatus = {
+  status: 'PENDING' | 'LINKED' | 'EXPIRED' | 'INVALID';
+  expiresAt: string | null;
+  linkedAt: string | null;
+  botUsername: string;
+};
+
+export type CorrectionStatus = 'OPEN' | 'TRIAGED' | 'ACCEPTED' | 'REJECTED';
+
+export type LocationSessionDto = {
+  id: string;
+  deviceId: string;
+  source: 'PWA' | 'TELEGRAM_LIVE';
+  startedAt: string;
+  lastLocationAt: string;
+  expiresAt: string;
+  status: 'ACTIVE' | 'EXPIRED';
+};
+
+export type LocationUpdateResponse = {
+  session: LocationSessionDto;
+  inRegion: boolean;
+  radiusM: number;
+  count: number;
+  places: NearbyResponse['places'];
+  hull: NearbyResponse['hull'];
+  telegramLinked: boolean;
+  telegram: {
+    sent: boolean;
+    reason?: string;
+    placesCount?: number;
+    topSlug?: string;
+    distanceBand?: string;
+  };
+};
+
+export type LocationStatusResponse = {
+  active: boolean;
+  session: LocationSessionDto | null;
+  telegramLinked: boolean;
+  notificationsEnabled: boolean;
+};
+
+export type SocialRecommendedPlaceDto = {
+  id: string;
+  slug: string;
+  name: string;
+  nameTa: string;
+  summary: string;
+  lat: number;
+  lon: number;
+  distanceM: number | null;
+  rating: number | null;
+  reviewCount: number | null;
+  photos: string[];
+  source: 'CATALOG' | 'GOOGLE_PLACES';
+  dossierUrl: string | null;
+  directionsUrl: string;
+  matchedSignals: Array<{ platform: 'YOUTUBE' | 'INSTAGRAM'; title: string; url: string }>;
+  recommendationScore: number;
+};
+
+export type SocialRecommendResponse = {
+  query: string;
+  analyzedInstagramUrl: {
+    id: string;
+    shortcode: string;
+    url: string;
+    title: string;
+    caption: string;
+    hashtags: string[];
+    mentionedLocations: string[];
+    source: string;
+  } | null;
+  places: SocialRecommendedPlaceDto[];
+  youtube: Array<{
+    videoId: string;
+    url: string;
+    title: string;
+    channelTitle: string;
+    description: string;
+    thumbnailUrl?: string;
+    mentionedLocations: string[];
+    source: string;
+  }>;
+  instagram: Array<{
+    id: string;
+    shortcode: string;
+    url: string;
+    title: string;
+    caption: string;
+    hashtags: string[];
+    mentionedLocations: string[];
+    thumbnailUrl?: string;
+    source: string;
+  }>;
+  providers: {
+    googlePlaces: 'active' | 'unconfigured';
+    youtube: 'youtube_api' | 'firecrawl_oembed' | 'none';
+    instagram: 'graph_api' | 'firecrawl' | 'none';
+    instagramOAuth: {
+      configuredForDeploy: boolean;
+      redirectUri: string;
+      connected: boolean;
+    };
+  };
+};
+
+export type MetaInstagramOAuthInfo = {
+  authUrl: string;
+  state: string;
+  clientId: string;
+  configId: string;
+  redirectUri: string;
+  hasAppSecret: boolean;
+  hasInstagramToken: boolean;
+  hasBusinessAccountId: boolean;
+  postDeployNote: string;
+};
+
+interface AppState {
+  language: Language;
+  setLanguage: (lang: Language) => void;
+  deviceId: string | null;
+  setDeviceId: (id: string) => void;
+  isFilterOpen: boolean;
+  setFilterOpen: (open: boolean) => void;
+  activeBaseTown: string | null;
+  setActiveBaseTown: (town: string | null) => void;
+  activeFacets: Facet[];
+  setActiveFacets: (facets: Facet[]) => void;
+  activeWithinMinutes: number;
+  setActiveWithinMinutes: (minutes: number) => void;
+  liveLocationEnabled: boolean;
+  setLiveLocationEnabled: (enabled: boolean) => void;
+}
+
+export const useAppStore = create<AppState>()(
+  persist(
+    (set) => ({
+      language: 'en',
+      setLanguage: (lang) => set({ language: lang }),
+      deviceId: null,
+      setDeviceId: (id) => set({ deviceId: id }),
+      isFilterOpen: false,
+      setFilterOpen: (open) => set({ isFilterOpen: open }),
+      activeBaseTown: null,
+      setActiveBaseTown: (town) => set({ activeBaseTown: town }),
+      activeFacets: [],
+      setActiveFacets: (facets) => set({ activeFacets: facets }),
+      activeWithinMinutes: 60,
+      setActiveWithinMinutes: (minutes) => set({ activeWithinMinutes: minutes }),
+      liveLocationEnabled: false,
+      setLiveLocationEnabled: (enabled) => set({ liveLocationEnabled: enabled }),
+    }),
+    {
+      name: 'wild-atlas-app',
+      partialize: (state) => ({
+        language: state.language,
+        activeBaseTown: state.activeBaseTown,
+        activeFacets: state.activeFacets,
+        activeWithinMinutes: state.activeWithinMinutes,
+      }),
+    },
+  ),
+);

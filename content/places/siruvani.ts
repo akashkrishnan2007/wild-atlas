@@ -1,0 +1,133 @@
+import { definePlace } from '../define';
+
+export const siruvani = definePlace({
+  slug: 'siruvani-falls',
+  name: { en: 'Siruvani Falls', ta: 'சிறுவாணி அருவி' },
+  nameVariants: ['Siruvani', 'சிறுவாணி', 'Siruvani water falls'],
+  summary: {
+    en: 'A perennial falls inside the Siruvani reserve, reached through a forest checkpost.',
+    ta: 'சிறுவாணி காப்புக்காட்டுக்குள், வனச் சோதனைச் சாவடி வழியாக அடையக்கூடிய நீர்வீழ்ச்சி.',
+  },
+  story: {
+    en: 'Siruvani is known less for the fall itself than for the road that reaches it. The last stretch climbs through reserve forest, past a checkpost that controls how many vehicles enter each hour. The stream above the falls supplies part of Coimbatore, so the catchment is treated as working infrastructure rather than a picnic ground. Visitors who arrive after the gate closes are turned back, however long the drive was.',
+    ta: 'சிறுவாணியின் அருவியை விட அதை அடையும் சாலையே முக்கியம். கடைசி பகுதி காப்புக்காட்டின் வழியாக ஏறுகிறது; ஒவ்வொரு மணி நேரத்திலும் எத்தனை வாகனங்கள் உள்ளே செல்லலாம் என்பதைச் சோதனைச் சாவடி கட்டுப்படுத்துகிறது. அருவிக்கு மேலுள்ள ஓடை கோயம்புத்தூருக்கு குடிநீர் வழங்குகிறது; எனவே இப்பகுதி பொழுதுபோக்கு இடமாக அல்ல, வேலை செய்யும் நீர்நிலையாகக் காக்கப்படுகிறது. சாவடி மூடிய பிறகு வருபவர்கள் எவ்வளவு தூரம் பயணித்திருந்தாலும் திருப்பி அனுப்பப்படுகிறார்கள்.',
+  },
+  body: {
+    documented: {
+      en: 'The falls sit inside the Siruvani reserve. Entry is through a forest checkpost on the Siruvani road; the gate keeps a vehicle count and closes in the late afternoon. The access road is narrow and steep in places, with no street lighting.',
+      ta: 'அருவி சிறுவாணி காப்புக்காட்டுக்குள் அமைந்துள்ளது. சிறுவாணி சாலையில் உள்ள வனச் சோதனைச் சாவடி வழியாகத்தான் நுழைவு; வாகன எண்ணிக்கை பதிவு செய்யப்பட்டு மாலையில் சாவடி மூடப்படுகிறது. அணுகுச் சாலை குறுகலானது, சில இடங்களில் செங்குத்தானது; இரவு விளக்கு வசதி இல்லை.',
+    },
+    lore: {
+      en: 'Local accounts hold that the stream above the falls never runs dry, even in a poor monsoon.',
+      ta: 'மோசமான பருவமழையிலும் அருவிக்கு மேலுள்ள ஓடை வற்றுவதில்லை என உள்ளூர் கூற்றுகள் சொல்கின்றன.',
+    },
+    gettingThere: {
+      en: 'Drive from Coimbatore via Alandurai to the Siruvani checkpost. The last 4.2 km is a rough jeep track; a high-clearance vehicle is sensible. Carry photo ID for the permit desk.',
+      ta: 'கோயம்புத்தூரிலிருந்து ஆலந்துறை வழியாக சிறுவாணி சாவடிக்கு வரலாம். கடைசி 4.2 கி.மீ கரடுமுரடான ஜீப் பாதை; உயரமான வாகனம் பொருத்தம். அனுமதி மேசைக்கு புகைப்பட அடையாள அட்டை எடுத்துச் செல்லவும்.',
+    },
+    practical: {
+      en: 'Go early. The gate is open 06:00–17:00 and entry is not guaranteed once the vehicle quota is full. There is no fuel, food or phone signal beyond Alandurai.',
+      ta: 'காலையிலேயே செல்லுங்கள். சாவடி 06:00–17:00 வரை திறந்திருக்கும்; வாகன ஒதுக்கீடு நிரம்பிய பிறகு நுழைவு உறுதி இல்லை. ஆலந்துறைக்கு அப்பால் எரிபொருள், உணவு, கைபேசி சிக்னல் இல்லை.',
+    },
+  },
+  facets: ['WATER', 'NATURE'],
+  accessStatus: 'PERMIT',
+  seasonStartMonth: null,
+  seasonEndMonth: null,
+  accessOpens: '06:00',
+  accessCloses: '17:00',
+  closedDays: null,
+  permitRequired: true,
+  permitNote: {
+    en: 'Permit at the forest checkpost; carry photo ID.',
+    ta: 'வனச் சோதனைச் சாவடியில் அனுமதி; புகைப்பட அடையாள அட்டை எடுத்துச் செல்லவும்.',
+  },
+  nightDrivingBanned: true,
+  safetyClass: 'MODERATE',
+  culturalStatus: 'SECULAR',
+  carryingCapacityNote: null,
+  location: { lon: 76.6852, lat: 10.9351 },
+  accessPoint: { lon: 76.7012, lat: 10.9481 },
+  accessPointLabel: {
+    en: 'Forest checkpost on the Siruvani road',
+    ta: 'சிறுவாணி சாலையில் உள்ள வனச் சோதனைச் சாவடி',
+  },
+  lastMile: {
+    surface: 'JEEP',
+    km: 4.2,
+    minutes: 25,
+    note: {
+      en: 'Rough jeep track after the checkpost.',
+      ta: 'சாவடிக்குப் பிறகு கரடுமுரடான ஜீப் சாலை.',
+    },
+  },
+  sources: [
+    {
+      key: 'gazetteer',
+      grade: 'A',
+      kind: 'gazetteer',
+      title: 'Coimbatore District Gazetteer, 1966',
+      url: null,
+      retrievedAt: '2026-09-30',
+      notes: 'Access route and reserve boundary.',
+    },
+    {
+      key: 'forest-order',
+      grade: 'B',
+      kind: 'news',
+      title: 'Forest department restricts Siruvani entry during monsoon',
+      url: 'https://example.gov.in/siruvani-entry',
+      retrievedAt: '2026-10-02',
+      notes: 'Gate timings and vehicle quota.',
+    },
+  ],
+  claims: [
+    {
+      section: 'access',
+      en: 'Permit issued at the checkpost, 08:00–16:00.',
+      ta: 'சாவடியில் 08:00–16:00 அனுமதி வழங்கப்படுகிறது.',
+      sourceKey: 'gazetteer',
+      isFolklore: false,
+    },
+    {
+      section: 'documented',
+      en: 'The stream supplies part of Coimbatore’s drinking water.',
+      ta: 'இந்த ஓடை கோயம்புத்தூரின் குடிநீரில் ஒரு பகுதியை வழங்குகிறது.',
+      sourceKey: 'forest-order',
+      isFolklore: false,
+    },
+    {
+      section: 'lore',
+      en: 'Local accounts hold that the falls never run dry.',
+      ta: 'இந்த அருவி ஒருபோதும் வற்றாது என உள்ளூர் கூற்றுகள் சொல்கின்றன.',
+      sourceKey: null,
+      isFolklore: true,
+    },
+    {
+      section: 'practical',
+      en: 'There is no fuel or food beyond Alandurai.',
+      ta: 'ஆலந்துறைக்கு அப்பால் எரிபொருளோ உணவோ இல்லை.',
+      sourceKey: 'forest-order',
+      isFolklore: false,
+    },
+  ],
+  images: [
+    {
+      url: 'https://images.wildatlas.example/siruvani-checkpost.jpg',
+      width: 1600,
+      height: 1067,
+      license: 'CC BY-SA 4.0',
+      attribution: 'Photo: A. Raman / CC BY-SA 4.0',
+      sourceUrl: 'https://commons.example.org/wiki/Siruvani',
+    },
+  ],
+  confidence: 'SOURCED',
+  narrativeScore: 0.72,
+  obscurityScore: 0.78,
+  risingScore: 0.41,
+  publishSiteCoordinates: true,
+  authoredBy: 'human:content-team',
+  reviewedBy: 'human:r.kumar',
+  tamilReviewedBy: 'human:pending-tamil-review',
+  lastVerifiedAt: '2026-10-12',
+});

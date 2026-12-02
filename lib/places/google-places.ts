@@ -1,0 +1,358 @@
+/**
+ * Google Places API (New v1) integration.
+ * Requires: GOOGLE_PLACES_API_KEY in env with Places API (New) enabled.
+ */
+
+import { env } from '@/lib/env';
+
+const PLACES_V1_BASE = 'https://places.googleapis.com/v1';
+
+const FIELD_MASK = [
+  'places.id',
+  'places.displayName',
+  'places.formattedAddress',
+  'places.shortFormattedAddress',
+  'places.location',
+  'places.types',
+  'places.rating',
+  'places.userRatingCount',
+  'places.photos',
+  'places.regularOpeningHours',
+].join(',');
+
+const DETAIL_FIELD_MASK = [
+  'id',
+  'displayName',
+  'formattedAddress',
+  'shortFormattedAddress',
+  'location',
+  'types',
+  'rating',
+  'userRatingCount',
+  'photos',
+  'regularOpeningHours',
+  'websiteUri',
+].join(',');
+
+const getApiKey = (): string => env.GOOGLE_PLACES_API_KEY;
+
+export interface GooglePlace {
+  place_id: string;
+  name: string;
+  formatted_address: string;
+  geometry: {
+    location: { lat: number; lng: number };
+    viewport?: {
+      northeast: { lat: number; lng: number };
+      southwest: { lat: number; lng: number };
+    };
+  };
+  types: string[];
+  rating?: number;
+  user_ratings_total?: number;
+  photos?: Array<{
+    photo_reference: string;
+    height: number;
+    width: number;
+    html_attributions: string[];
+  }>;
+  price_level?: number;
+  opening_hours?: {
+    open_now: boolean;
+    weekday_text?: string[];
+  };
+  vicinity?: string;
+  website?: string;
+}
+
+type PlacesV1Place = {
+  id?: string;
+  displayName?: { text?: string; languageCode?: string };
+  formattedAddress?: string;
+  shortFormattedAddress?: string;
+  location?: { latitude?: number; longitude?: number };
+  types?: string[];
+  rating?: number;
+  userRatingCount?: number;
+  photos?: Array<{
+    name?: string;
+    widthPx?: number;
+    heightPx?: number;
+    authorAttributions?: Array<{ displayName?: string }>;
+  }>;
+  regularOpeningHours?: {
+    openNow?: boolean;
+    weekdayDescriptions?: string[];
+  };
+  websiteUri?: string;
+};
+
+const VALID_V1_NEARBY_TYPES = new Set([
+  'tourist_attraction',
+  'natural_feature',
+  'national_park',
+  'park',
+  'museum',
+  'hiking_area',
+  'campground',
+  'hindu_temple',
+]);
+
+const normalizePlace = (raw: PlacesV1Place): GooglePlace | null => {
+  if (!raw.id || typeof raw.location?.latitude !== 'number' || typeof raw.location?.longitude !== 'number') {
+    return null;
+  }
+
+  return {
+    place_id: raw.id,
+    name: raw.displayName?.text ?? 'Unknown place',
+    formatted_address: raw.formattedAddress ?? raw.shortFormattedAddress ?? '',
+    vicinity: raw.shortFormattedAddress ?? raw.formattedAddress ?? '',
+    geometry: {
+      location: {
+        lat: raw.location.latitude,
+        lng: raw.location.longitude,
+      },
+    },
+    types: raw.types ?? [],
+    rating: raw.rating,
+    user_ratings_total: raw.userRatingCount,
+    photos: (raw.photos ?? [])
+      .filter((p): p is { name: string; widthPx?: number; heightPx?: number } => Boolean(p.name))
+      .map((p) => ({
+        photo_reference: p.name,
+        height: p.heightPx ?? 800,
+        width: p.widthPx ?? 800,
+        html_attributions: [],
+      })),
+    opening_hours: raw.regularOpeningHours
+      ? {
+          open_now: Boolean(raw.regularOpeningHours.openNow),
+          weekday_text: raw.regularOpeningHours.weekdayDescriptions,
+        }
+      : undefined,
+    website: raw.websiteUri,
+  };
+};
+
+export interface PlacePhotoOptions {
+  maxwidth?: number;
+  maxheight?: number;
+}
+
+/**
+ * Search places near a location using Google Places API (New).
+ */
+export async function searchPlacesNearby(
+  lat: number,
+  lng: number,
+  radius: number = 15000,
+  type?: string,
+  keyword?: string,
+): Promise<GooglePlace[]> {
+  const apiKey = getApiKey();
+  if (!apiKey) {
+    return [];
+  }
+
+  if (keyword?.trim()) {
+    return searchPlacesByText(keyword.trim(), { lat, lng }, radius);
+  }
+
+  const mappedType = type && VALID_V1_NEARBY_TYPES.has(type) ? [type] : ['tourist_attraction', 'natural_feature', 'national_park', 'park'];
+  const clampedRadius = Math.min(Math.max(radius, 500), 50000);
+
+  try {
+    const response = await fetch(`${PLACES_V1_BASE}/places:searchNearby`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': apiKey,
+        'X-Goog-FieldMask': FIELD_MASK,
+      },
+      body: JSON.stringify({
+        includedTypes: mappedType,
+        maxResultCount: 20,
+        locationRestriction: {
+          circle: {
+            center: { latitude: lat, longitude: lng },
+            radius: clampedRadius,
+          },
+        },
+      }),
+      cache: 'no-store',
+    });
+
+    const data = (await response.json()) as { places?: PlacesV1Place[]; error?: { message?: string } };
+    if (!response.ok || data.error) {
+      console.error('Google Places (New) nearby error:', data.error?.message ?? response.status);
+      return [];
+    }
+
+    return (data.places ?? [])
+      .map(normalizePlace)
+      .filter((p): p is GooglePlace => p !== null);
+  } catch (error) {
+    console.error('Places nearby search failed:', error);
+    return [];
+  }
+}
+
+/**
+ * Search places by text query (ideal for Instagram/YouTube mentioned locations).
+ */
+export async function searchPlacesByText(
+  textQuery: string,
+  center: { lat: number; lng: number } = { lat: 11.0168, lng: 76.9558 },
+  radius: number = 50000,
+): Promise<GooglePlace[]> {
+  const apiKey = getApiKey();
+  if (!apiKey || !textQuery.trim()) return [];
+
+  const clampedRadius = Math.min(Math.max(radius, 500), 50000);
+
+  try {
+    const response = await fetch(`${PLACES_V1_BASE}/places:searchText`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': apiKey,
+        'X-Goog-FieldMask': FIELD_MASK,
+      },
+      body: JSON.stringify({
+        textQuery,
+        maxResultCount: 15,
+        locationBias: {
+          circle: {
+            center: { latitude: center.lat, longitude: center.lng },
+            radius: clampedRadius,
+          },
+        },
+      }),
+      cache: 'no-store',
+    });
+
+    const data = (await response.json()) as { places?: PlacesV1Place[]; error?: { message?: string } };
+    if (!response.ok || data.error) {
+      console.error('Google Places (New) text search error:', data.error?.message ?? response.status);
+      return [];
+    }
+
+    return (data.places ?? [])
+      .map(normalizePlace)
+      .filter((p): p is GooglePlace => p !== null);
+  } catch (error) {
+    console.error('Places text search failed:', error);
+    return [];
+  }
+}
+
+/**
+ * Get place details by place ID via Places API (New).
+ */
+export async function getPlaceDetails(placeId: string): Promise<GooglePlace | null> {
+  const apiKey = getApiKey();
+  if (!apiKey || !placeId) return null;
+
+  try {
+    const response = await fetch(`${PLACES_V1_BASE}/places/${encodeURIComponent(placeId)}`, {
+      headers: {
+        'X-Goog-Api-Key': apiKey,
+        'X-Goog-FieldMask': DETAIL_FIELD_MASK,
+      },
+      cache: 'no-store',
+    });
+    const data = (await response.json()) as PlacesV1Place & { error?: { message?: string } };
+    if (!response.ok || data.error) {
+      return null;
+    }
+    return normalizePlace(data);
+  } catch (error) {
+    console.error('Place details failed:', error);
+    return null;
+  }
+}
+
+/**
+ * Returns an internal proxy URL so GOOGLE_PLACES_API_KEY is never sent to browser clients.
+ */
+export function getPhotoUrl(photoReference: string, options: PlacePhotoOptions = {}): string {
+  if (!photoReference || !getApiKey()) return '';
+  const width = options.maxwidth ?? 800;
+  return `/api/places/photo?ref=${encodeURIComponent(photoReference)}&maxwidth=${width}`;
+}
+
+export function getPlacePhotoUrls(place: GooglePlace, maxPhotos: number = 3): string[] {
+  if (!place.photos || place.photos.length === 0) return [];
+
+  return place.photos
+    .slice(0, maxPhotos)
+    .map((photo) => getPhotoUrl(photo.photo_reference, { maxwidth: 800 }));
+}
+
+/**
+ * Discover popular and scenic places across Coimbatore & Western Ghats perimeter.
+ */
+export async function getTrendingPlacesInRegion(): Promise<GooglePlace[]> {
+  const hubs = [
+    { lat: 11.0168, lng: 76.9558, types: ['tourist_attraction', 'park', 'museum'] },
+    { lat: 10.6609, lng: 77.0048, types: ['tourist_attraction', 'national_park'] },
+    { lat: 10.327, lng: 76.951, types: ['tourist_attraction', 'natural_feature'] },
+  ];
+
+  const allPlaces: GooglePlace[] = [];
+
+  for (const hub of hubs) {
+    for (const type of hub.types) {
+      const places = await searchPlacesNearby(hub.lat, hub.lng, 25000, type);
+      allPlaces.push(...places);
+    }
+  }
+
+  const unique = new Map<string, GooglePlace>();
+  for (const place of allPlaces) {
+    if (
+      !unique.has(place.place_id) ||
+      (place.user_ratings_total || 0) > (unique.get(place.place_id)!.user_ratings_total || 0)
+    ) {
+      unique.set(place.place_id, place);
+    }
+  }
+
+  return Array.from(unique.values())
+    .filter((p) => (p.rating || 0) >= 3.8 && (p.user_ratings_total || 0) >= 20)
+    .sort((a, b) => {
+      const scoreA = (a.rating || 0) * Math.log10((a.user_ratings_total || 1) + 1);
+      const scoreB = (b.rating || 0) * Math.log10((b.user_ratings_total || 1) + 1);
+      return scoreB - scoreA;
+    })
+    .slice(0, 20);
+}
+
+export function googlePlaceToPlaceCard(place: GooglePlace): {
+  slug: string;
+  name: { en: string; ta: string };
+  summary: { en: string; ta: string };
+  accessPoint: { lat: number; lon: number };
+  googlePlaceId: string;
+  photos: string[];
+  rating?: number;
+  reviewCount?: number;
+} {
+  return {
+    slug: `google-${place.place_id}`,
+    name: { en: place.name, ta: place.name },
+    summary: {
+      en: place.vicinity || place.formatted_address || '',
+      ta: place.vicinity || place.formatted_address || '',
+    },
+    accessPoint: {
+      lat: place.geometry.location.lat,
+      lon: place.geometry.location.lng,
+    },
+    googlePlaceId: place.place_id,
+    photos: getPlacePhotoUrls(place),
+    rating: place.rating,
+    reviewCount: place.user_ratings_total,
+  };
+}

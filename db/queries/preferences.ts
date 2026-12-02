@@ -1,0 +1,243 @@
+import { sql, type SQL } from 'drizzle-orm';
+import { db } from '@/db/client';
+import { zonedParts } from '@/lib/dates';
+import type { Facet, Language } from '@/lib/taxonomy';
+import type { PreferenceDto } from '@/lib/types';
+import { ensureDeviceRow, setDeviceLanguage } from './devices';
+import { hhmm, int, iso, stringArray, toRows } from './util';
+
+export type PreferenceRow = {
+  device_id: string;
+  radius_m: number;
+  facets: string[] | null;
+  language: Language;
+  quiet_start: string | null;
+  quiet_end: string | null;
+  timezone: string;
+  notifications_enabled: boolean;
+  digest_mode: boolean;
+  paused_until: Date | string | null;
+  last_digest_at: Date | string | null;
+  last_digest_geohash5: string | null;
+  updated_at: Date | string;
+};
+
+export type ActiveConnection = {
+  id: string;
+  chatId: string;
+  linkedAt: string | null;
+};
+
+const DEFAULT_RADIUS = 10_000;
+const DAILY_LIMIT = 3;
+
+export const getActiveConnection = async (deviceId: string): Promise<ActiveConnection | null> => {
+  const result = await db.execute(sql`
+    SELECT id, chat_id, linked_at
+    FROM telegram_conn
+    WHERE device_id = ${deviceId}::uuid AND is_active = true
+    ORDER BY linked_at DESC NULLS LAST
+    LIMIT 1
+  `);
+  const row = toRows<{ id: string; chat_id: string; linked_at: unknown }>(result)[0];
+  if (!row) return null;
+  return { id: row.id, chatId: row.chat_id, linkedAt: iso(row.linked_at) };
+};
+
+export const ensurePreference = async (
+  deviceId: string,
+  language: Language = 'ta',
+): Promise<void> => {
+  await ensureDeviceRow(deviceId, language);
+  await db.execute(sql`
+    INSERT INTO preference (
+      device_id, radius_m, facets, language, timezone,
+      notifications_enabled, digest_mode
+    )
+    VALUES (
+      ${deviceId}::uuid, ${DEFAULT_RADIUS}, '{}'::text[], ${language},
+      'Asia/Kolkata', false, true
+    )
+    ON CONFLICT (device_id) DO NOTHING
+  `);
+};
+
+const getPreferenceRow = async (deviceId: string): Promise<PreferenceRow | null> => {
+  const result = await db.execute(sql`
+    SELECT
+      device_id, radius_m, facets, language,
+      quiet_start, quiet_end, timezone,
+      notifications_enabled, digest_mode, paused_until,
+      last_digest_at, last_digest_geohash5, updated_at
+    FROM preference
+    WHERE device_id = ${deviceId}::uuid
+    LIMIT 1
+  `);
+  return toRows<PreferenceRow>(result)[0] ?? null;
+};
+
+const nextIstMidnight = (now: Date): string => {
+  const parts = zonedParts(now, 'Asia/Kolkata');
+  const utcMidnight = Date.UTC(parts.year, parts.month - 1, parts.day + 1, 0, 0, 0);
+  return new Date(utcMidnight - 5.5 * 60 * 60 * 1000).toISOString();
+};
+
+export const getPreferences = async (deviceId: string): Promise<PreferenceDto> => {
+  await ensurePreference(deviceId);
+
+  const [preference, connection, budgetResult] = await Promise.all([
+    getPreferenceRow(deviceId),
+    getActiveConnection(deviceId),
+    db.execute(sql`
+      SELECT
+        count(DISTINCT batch_id)::int AS sent_today,
+        max(sent_at) AS last_sent_at
+      FROM notification
+      WHERE device_id = ${deviceId}::uuid
+        AND status = 'SENT'
+        AND (sent_at AT TIME ZONE 'Asia/Kolkata')::date
+            = (now() AT TIME ZONE 'Asia/Kolkata')::date
+    `),
+  ]);
+
+  if (!preference) {
+    throw new Error('Preference row could not be created');
+  }
+
+  const budgetRow = toRows<{ sent_today: number | string; last_sent_at: unknown }>(budgetResult)[0];
+  const sentToday = int(budgetRow?.sent_today) ?? 0;
+  const lastSentAt = iso(budgetRow?.last_sent_at);
+  const now = Date.now();
+
+  let nextEligibleAt: string | null = null;
+  if (sentToday >= DAILY_LIMIT) {
+    nextEligibleAt = nextIstMidnight(new Date(now));
+  } else if (lastSentAt) {
+    const last = Date.parse(lastSentAt);
+    if (Number.isFinite(last) && now - last < 30 * 60_000) {
+      nextEligibleAt = new Date(last + 30 * 60_000).toISOString();
+    }
+  }
+  const pausedUntil = iso(preference.paused_until);
+  if (pausedUntil && Date.parse(pausedUntil) > now) {
+    nextEligibleAt = pausedUntil;
+  }
+
+  return {
+    radiusM: int(preference.radius_m) ?? DEFAULT_RADIUS,
+    facets: stringArray<Facet>(preference.facets),
+    language: preference.language,
+    quietStart: hhmm(preference.quiet_start),
+    quietEnd: hhmm(preference.quiet_end),
+    timezone: preference.timezone,
+    notificationsEnabled: Boolean(preference.notifications_enabled),
+    digestMode: Boolean(preference.digest_mode),
+    pausedUntil,
+    telegram: {
+      linked: Boolean(connection),
+      linkedAt: connection?.linkedAt ?? null,
+    },
+    budget: {
+      sentToday,
+      dailyLimit: DAILY_LIMIT,
+      nextEligibleAt,
+    },
+    updatedAt: iso(preference.updated_at) ?? new Date().toISOString(),
+  };
+};
+
+export type PreferencePatch = {
+  radiusM?: 5000 | 10000 | 15000 | 25000;
+  facets?: Facet[];
+  language?: Language;
+  quietStart?: string | null;
+  quietEnd?: string | null;
+  notificationsEnabled?: boolean;
+  digestMode?: boolean;
+  pausedUntil?: string | null;
+};
+
+export type PreferencePatchResult =
+  | { status: 'ok'; preferences: PreferenceDto }
+  | { status: 'telegram_not_linked' };
+
+export const updatePreferences = async (
+  deviceId: string,
+  patch: PreferencePatch,
+): Promise<PreferencePatchResult> => {
+  if (patch.notificationsEnabled === true) {
+    const connection = await getActiveConnection(deviceId);
+    if (!connection) return { status: 'telegram_not_linked' };
+  }
+
+  await ensurePreference(deviceId, patch.language);
+
+  const assignments: SQL[] = [];
+  if (patch.radiusM !== undefined) assignments.push(sql`radius_m = ${patch.radiusM}`);
+  if (patch.facets !== undefined) assignments.push(sql`facets = ${patch.facets}::text[]`);
+  if (patch.language !== undefined) assignments.push(sql`language = ${patch.language}`);
+  if (patch.quietStart !== undefined) {
+    assignments.push(
+      patch.quietStart === null
+        ? sql`quiet_start = NULL`
+        : sql`quiet_start = ${patch.quietStart}::time`,
+    );
+  }
+  if (patch.quietEnd !== undefined) {
+    assignments.push(
+      patch.quietEnd === null ? sql`quiet_end = NULL` : sql`quiet_end = ${patch.quietEnd}::time`,
+    );
+  }
+  if (patch.notificationsEnabled !== undefined) {
+    assignments.push(sql`notifications_enabled = ${patch.notificationsEnabled}`);
+  }
+  if (patch.digestMode !== undefined) assignments.push(sql`digest_mode = ${patch.digestMode}`);
+  if (patch.pausedUntil !== undefined) {
+    assignments.push(
+      patch.pausedUntil === null
+        ? sql`paused_until = NULL`
+        : sql`paused_until = ${patch.pausedUntil}::timestamptz`,
+    );
+  }
+
+  if (assignments.length > 0) {
+    assignments.push(sql`updated_at = now()`);
+    await db.execute(sql`
+      UPDATE preference
+      SET ${sql.join(assignments, sql`, `)}
+      WHERE device_id = ${deviceId}::uuid
+    `);
+  }
+
+  if (patch.language) await setDeviceLanguage(deviceId, patch.language);
+
+  return { status: 'ok', preferences: await getPreferences(deviceId) };
+};
+
+export const getPreferenceForTelegram = async (
+  deviceId: string,
+): Promise<PreferenceRow | null> => getPreferenceRow(deviceId);
+
+export const setNotificationsEnabled = async (
+  deviceId: string,
+  enabled: boolean,
+): Promise<void> => {
+  await db.execute(sql`
+    UPDATE preference
+    SET notifications_enabled = ${enabled}, updated_at = now()
+    WHERE device_id = ${deviceId}::uuid
+  `);
+};
+
+export const recordDigest = async (
+  deviceId: string,
+  geohash5: string | null,
+): Promise<void> => {
+  await db.execute(sql`
+    UPDATE preference
+    SET last_digest_at = now(),
+        last_digest_geohash5 = ${geohash5},
+        updated_at = now()
+    WHERE device_id = ${deviceId}::uuid
+  `);
+};
