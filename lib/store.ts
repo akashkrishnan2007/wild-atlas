@@ -150,6 +150,13 @@ export type SocialRecommendedPlaceDto = {
   source: 'CATALOG' | 'GOOGLE_PLACES';
   dossierUrl: string | null;
   directionsUrl: string;
+  wikipedia: {
+    title: string;
+    summary: string;
+    historyExcerpt: string | null;
+    pageUrl: string;
+    thumbnailUrl: string | null;
+  } | null;
   matchedSignals: Array<{ platform: 'YOUTUBE' | 'INSTAGRAM'; title: string; url: string }>;
   recommendationScore: number;
 };

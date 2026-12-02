@@ -6,8 +6,8 @@ import type { Language, LocationUpdateResponse, NearbyResponse } from '@/lib/sto
 
 interface LocationExplainerProps {
   language: Language;
-  onSuccess: (nearby: NearbyResponse) => void;
-  onStartLive?: (initial: LocationUpdateResponse) => void;
+  onSuccess: (nearby: NearbyResponse, origin?: { lat: number; lon: number }) => void;
+  onStartLive?: (initial: LocationUpdateResponse, origin?: { lat: number; lon: number }) => void;
   onChooseBaseTown: () => void;
   onClose?: () => void;
   asModal?: boolean;
@@ -49,18 +49,24 @@ export function LocationExplainer({
             sessionId: started.session.id,
           });
           if (onStartLive) {
-            onStartLive(updated);
-          } else {
-            onSuccess({
-              inRegion: updated.inRegion,
-              count: updated.count,
-              places: updated.places,
-              hull: updated.hull,
-              meta: {
-                radiusM: updated.radiusM,
-                generatedAt: new Date().toISOString(),
-              },
+            onStartLive(updated, {
+              lat: pos.coords.latitude,
+              lon: pos.coords.longitude,
             });
+          } else {
+            onSuccess(
+              {
+                inRegion: updated.inRegion,
+                count: updated.count,
+                places: updated.places,
+                hull: updated.hull,
+                meta: {
+                  radiusM: updated.radiusM,
+                  generatedAt: new Date().toISOString(),
+                },
+              },
+              { lat: pos.coords.latitude, lon: pos.coords.longitude },
+            );
           }
         } catch (err) {
           setStatus('denied');
@@ -106,7 +112,10 @@ export function LocationExplainer({
             radiusM: 25000,
             lang: language,
           });
-          onSuccess(nearby);
+          onSuccess(nearby, {
+            lat: pos.coords.latitude,
+            lon: pos.coords.longitude,
+          });
         } catch (err) {
           setStatus('denied');
           setErrorMsg(

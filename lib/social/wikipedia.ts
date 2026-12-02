@@ -19,7 +19,11 @@ const stripHtml = (html: string): string =>
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<sup[\s\S]*?<\/sup>/gi, '')
+    .replace(/<span[^>]*class="[^"]*mw-editsection[^"]*"[^>]*>[\s\S]*?<\/span>/gi, ' ')
+    .replace(/\[[^\]]*\bedit\b[^\]]*\]/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
+    .replace(/\[\d+\]/g, '')
+    .replace(/\bedit\s+edit\s+source\b/gi, ' ')
     .replace(/&nbsp;/g, ' ')
     .replace(/&amp;/g, '&')
     .replace(/&quot;/g, '"')
@@ -36,7 +40,7 @@ const normalizeTokens = (text: string): string[] =>
 
 const isRelevantTitle = (query: string, candidateTitle: string): boolean => {
   const qTokens = normalizeTokens(query);
-  if (qTokens.length === 0) return candidateTitle.toLowerCase().includes('coimbatore');
+  if (qTokens.length === 0) return false;
   const titleLower = candidateTitle.toLowerCase();
   return qTokens.some((tok) => titleLower.includes(tok));
 };
@@ -150,7 +154,7 @@ export async function getLocationWikipediaHistory(
     }
 
     if (!matchedTitle && coords) {
-      const geoUrl = `https://en.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=${coords.lat}|${coords.lon}&gsradius=3000&gslimit=3&format=json`;
+      const geoUrl = `https://en.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=${coords.lat}|${coords.lon}&gsradius=350&gslimit=5&format=json`;
       const geoRes = await fetch(geoUrl, {
         headers: WIKI_HEADERS,
         signal: AbortSignal.timeout(4_500),
@@ -163,10 +167,7 @@ export async function getLocationWikipediaHistory(
         const geoCandidates = (geoJson.query?.geosearch ?? [])
           .map((g) => g.title)
           .filter((t): t is string => Boolean(t));
-        matchedTitle =
-          geoCandidates.find((t) => isRelevantTitle(cleaned, t)) ??
-          geoCandidates[0] ??
-          null;
+        matchedTitle = geoCandidates.find((t) => isRelevantTitle(cleaned, t)) ?? null;
       }
     }
   } catch {
@@ -183,15 +184,19 @@ export async function getLocationWikipediaHistory(
     fetchHistorySectionText(matchedTitle),
   ]);
 
-  const result: WikipediaHistory | null = summary
-    ? {
-        title: summary.title,
-        summary: summary.extract,
-        historyExcerpt,
-        pageUrl: summary.pageUrl,
-        thumbnailUrl: summary.thumbnailUrl,
-      }
-    : null;
+  const result: WikipediaHistory | null =
+    summary &&
+    /coimbatore|tamil nadu|western ghats|nilgiri|anaimalai|valparai|pollachi|siruvani/i.test(
+      summary.extract,
+    )
+      ? {
+          title: summary.title,
+          summary: summary.extract,
+          historyExcerpt,
+          pageUrl: summary.pageUrl,
+          thumbnailUrl: summary.thumbnailUrl,
+        }
+      : null;
 
   if (wikiCache.size >= 200) {
     const oldestKey = wikiCache.keys().next().value;

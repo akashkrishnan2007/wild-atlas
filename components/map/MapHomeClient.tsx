@@ -32,6 +32,20 @@ const metersBetween = (lat1: number, lon1: number, lat2: number, lon2: number): 
   return 2 * 6_371_008.8 * Math.asin(Math.min(1, Math.sqrt(h)));
 };
 
+const NEARBY_RADII = [5000, 10000, 15000, 25000] as const;
+type NearbyRadius = (typeof NEARBY_RADII)[number];
+
+const isNearbyRadius = (value: number): value is NearbyRadius =>
+  (NEARBY_RADII as readonly number[]).includes(value);
+
+/** Keeps the selected radius comfortably inside the viewport. */
+const zoomForRadius = (radiusM: number): number => {
+  if (radiusM <= 5000) return 12.4;
+  if (radiusM <= 10000) return 11.7;
+  if (radiusM <= 15000) return 11.2;
+  return 10.7;
+};
+
 export function MapHomeClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -62,6 +76,9 @@ export function MapHomeClient() {
   const [mapCenter, setMapCenter] = useState<[number, number]>([76.9558, 10.66]);
   const [mapZoom, setMapZoom] = useState<number>(9.5);
   const [nearbyActive, setNearbyActive] = useState(false);
+  const [nearbyRadiusM, setNearbyRadiusM] = useState<NearbyRadius>(25000);
+  const [userPosition, setUserPosition] = useState<{ lat: number; lon: number } | null>(null);
+  const [isNearbyLoading, setIsNearbyLoading] = useState(false);
   const [liveUpdatedAt, setLiveUpdatedAt] = useState<string | null>(null);
   const [liveTelegramNote, setLiveTelegramNote] = useState<string | null>(null);
 
@@ -69,6 +86,8 @@ export function MapHomeClient() {
   const sessionIdRef = useRef<string | null>(null);
   const lastSentRef = useRef<{ lat: number; lon: number; ts: number } | null>(null);
   const hiddenTimeoutRef = useRef<number | null>(null);
+  const userPositionRef = useRef<{ lat: number; lon: number } | null>(null);
+  const nearbyRadiusRef = useRef<NearbyRadius>(25000);
 
   // Handle Meta / Instagram OAuth redirect on deployed root URL (https://urimaiguide-ten.vercel.app/)
   useEffect(() => {
@@ -133,11 +152,46 @@ export function MapHomeClient() {
       });
   }, []);
 
-  // Load places / reach whenever filters change
+  // Load places / reach whenever filters change. Once a position is known the
+  // list stays in nearby mode so facet changes re-scan the active radius.
   const loadPlaces = useCallback(async () => {
     setIsLoading(true);
     setErrorMsg(null);
     setOutOfRegionMsg(null);
+
+    const origin = userPositionRef.current;
+    if (origin) {
+      try {
+        const nearby = await api.nearby({
+          lat: origin.lat,
+          lon: origin.lon,
+          radiusM: nearbyRadiusRef.current,
+          facets: activeFacets.length > 0 ? activeFacets : undefined,
+          lang: language,
+        });
+        if (!nearby.inRegion) {
+          setNearbyActive(false);
+          setOutOfRegionMsg(
+            language === 'ta'
+              ? 'வைல்ட் அட்லஸ் கோயம்புத்தூர் மாவட்டம் மற்றும் 60 கி.மீ சுற்றளவை மட்டுமே கொண்டுள்ளது.'
+              : 'Wild Atlas covers Coimbatore district and 60 km around it.',
+          );
+        } else {
+          setOutOfRegionMsg(null);
+          setPlaces(nearby.places);
+          setHull(nearby.hull);
+          setNearbyActive(true);
+        }
+      } catch (err) {
+        setErrorMsg(
+          err instanceof Error ? err.message : 'Unable to scan the nearby radius right now.',
+        );
+      } finally {
+        setIsLoading(false);
+      }
+      return;
+    }
+
     setNearbyActive(false);
 
     try {
@@ -177,7 +231,7 @@ export function MapHomeClient() {
     } finally {
       setIsLoading(false);
     }
-  }, [activeBaseTown, activeWithinMinutes, activeFacets]);
+  }, [activeBaseTown, activeWithinMinutes, activeFacets, language]);
 
   useEffect(() => {
     loadPlaces();
@@ -236,31 +290,123 @@ export function MapHomeClient() {
     router.replace(qs ? `/map?${qs}` : '/map', { scroll: false });
   };
 
-  const handleLocationSuccess = (nearby: NearbyResponse) => {
+  const handleLocationSuccess = (
+    nearby: NearbyResponse,
+    origin?: { lat: number; lon: number },
+  ) => {
     setIsLocationModalOpen(false);
+
+    if (origin) {
+      setUserPosition(origin);
+      userPositionRef.current = origin;
+    }
+
+    const radius = isNearbyRadius(nearby.meta.radiusM)
+      ? nearby.meta.radiusM
+      : nearbyRadiusRef.current;
+    setNearbyRadiusM(radius);
+    nearbyRadiusRef.current = radius;
+
     if (!nearby.inRegion) {
+      setNearbyActive(false);
       setOutOfRegionMsg(
         language === 'ta'
           ? 'வைல்ட் அட்லஸ் கோயம்புத்தூர் மாவட்டம் மற்றும் 60 கி.மீ சுற்றளவை மட்டுமே கொண்டுள்ளது.'
           : 'Wild Atlas covers Coimbatore district and 60 km around it.',
       );
+      if (origin) {
+        setMapCenter([origin.lon, origin.lat]);
+        setMapZoom(zoomForRadius(radius));
+      }
       return;
     }
+
     setOutOfRegionMsg(null);
     setPlaces(nearby.places);
     setHull(nearby.hull);
     setNearbyActive(true);
-    if (nearby.places.length > 0) {
+
+    if (origin) {
+      setMapCenter([origin.lon, origin.lat]);
+      setMapZoom(zoomForRadius(radius));
+    } else if (nearby.places.length > 0) {
       setMapCenter([nearby.places[0].accessPoint.lon, nearby.places[0].accessPoint.lat]);
-      setMapZoom(11);
+      setMapZoom(zoomForRadius(radius));
     }
   };
+
+  const handleRadiusChange = useCallback(
+    async (radius: NearbyRadius) => {
+      setNearbyRadiusM(radius);
+      nearbyRadiusRef.current = radius;
+
+      const origin = userPositionRef.current;
+      if (!origin) return;
+
+      setIsNearbyLoading(true);
+      setErrorMsg(null);
+      try {
+        const nearby = await api.nearby({
+          lat: origin.lat,
+          lon: origin.lon,
+          radiusM: radius,
+          facets: activeFacets.length > 0 ? activeFacets : undefined,
+          lang: language,
+        });
+
+        if (!nearby.inRegion) {
+          setNearbyActive(false);
+          setOutOfRegionMsg(
+            language === 'ta'
+              ? 'வைல்ட் அட்லஸ் கோயம்புத்தூர் மாவட்டம் மற்றும் 60 கி.மீ சுற்றளவை மட்டுமே கொண்டுள்ளது.'
+              : 'Wild Atlas covers Coimbatore district and 60 km around it.',
+          );
+        } else {
+          setOutOfRegionMsg(null);
+          setPlaces(nearby.places);
+          setHull(nearby.hull);
+          setNearbyActive(true);
+        }
+
+        setMapCenter([origin.lon, origin.lat]);
+        setMapZoom(zoomForRadius(radius));
+      } catch (err) {
+        setErrorMsg(
+          err instanceof Error ? err.message : 'Unable to scan the nearby radius right now.',
+        );
+      } finally {
+        setIsNearbyLoading(false);
+      }
+    },
+    [activeFacets, language],
+  );
+
+  const clearNearby = useCallback(() => {
+    setUserPosition(null);
+    userPositionRef.current = null;
+    setNearbyRadiusM(25000);
+    nearbyRadiusRef.current = 25000;
+    setNearbyActive(false);
+    setMapCenter([76.9558, 10.66]);
+    setMapZoom(9.5);
+    void loadPlaces();
+  }, [loadPlaces]);
 
   const applyLiveUpdateResult = useCallback(
     (res: LocationUpdateResponse, coords?: { lat: number; lon: number }) => {
       sessionIdRef.current = res.session.id;
       const nowLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       setLiveUpdatedAt(nowLabel);
+
+      if (coords) {
+        setUserPosition(coords);
+        userPositionRef.current = coords;
+      }
+
+      if (isNearbyRadius(res.radiusM)) {
+        setNearbyRadiusM(res.radiusM);
+        nearbyRadiusRef.current = res.radiusM;
+      }
 
       if (res.telegram.sent) {
         setLiveTelegramNote(
@@ -279,11 +425,16 @@ export function MapHomeClient() {
       }
 
       if (!res.inRegion) {
+        setNearbyActive(false);
         setOutOfRegionMsg(
           language === 'ta'
             ? 'வைல்ட் அட்லஸ் கோயம்புத்தூர் மாவட்டம் மற்றும் 60 கி.மீ சுற்றளவை மட்டுமே கொண்டுள்ளது.'
             : 'Wild Atlas covers Coimbatore district and 60 km around it.',
         );
+        if (coords) {
+          setMapCenter([coords.lon, coords.lat]);
+          setMapZoom(zoomForRadius(res.radiusM));
+        }
         return;
       }
 
@@ -293,10 +444,10 @@ export function MapHomeClient() {
       setNearbyActive(true);
       if (coords) {
         setMapCenter([coords.lon, coords.lat]);
-        setMapZoom(11);
+        setMapZoom(zoomForRadius(res.radiusM));
       } else if (res.places.length > 0) {
         setMapCenter([res.places[0].accessPoint.lon, res.places[0].accessPoint.lat]);
-        setMapZoom(11);
+        setMapZoom(zoomForRadius(res.radiusM));
       }
     },
     [language],
@@ -321,10 +472,10 @@ export function MapHomeClient() {
   }, [setLiveLocationEnabled]);
 
   const handleStartLive = useCallback(
-    (initial: LocationUpdateResponse) => {
+    (initial: LocationUpdateResponse, origin?: { lat: number; lon: number }) => {
       setIsLocationModalOpen(false);
       lastSentRef.current = { lat: 0, lon: 0, ts: Date.now() };
-      applyLiveUpdateResult(initial);
+      applyLiveUpdateResult(initial, origin);
       setLiveLocationEnabled(true);
     },
     [applyLiveUpdateResult, setLiveLocationEnabled],
@@ -343,6 +494,11 @@ export function MapHomeClient() {
       const now = Date.now();
       const last = lastSentRef.current;
 
+      // The marker should follow the device immediately, even while the
+      // distance/interval throttle skips a network refresh.
+      setUserPosition({ lat, lon });
+      userPositionRef.current = { lat, lon };
+
       if (last) {
         const elapsed = now - last.ts;
         if (elapsed < 10_000) return;
@@ -358,6 +514,7 @@ export function MapHomeClient() {
           lon,
           accuracy: pos.coords.accuracy,
           sessionId: sessionIdRef.current ?? undefined,
+          radiusM: nearbyRadiusRef.current,
           facets: activeFacets.length > 0 ? activeFacets : undefined,
         });
         applyLiveUpdateResult(res, { lat, lon });
@@ -592,6 +749,49 @@ export function MapHomeClient() {
                 </button>
               )}
             </div>
+
+            {/* Nearby radius control, shown once the device position is known */}
+            {userPosition && (
+              <div className="w-full flex flex-wrap items-center gap-x-2.5 gap-y-2 pt-2.5 mt-0.5 border-t border-[#e5e2de]">
+                <span className="font-mono text-[10px] uppercase tracking-[0.6px] text-[#5c5f5a]">
+                  {language === 'ta' ? 'அருகிலுள்ள சுற்றளவு' : 'Nearby radius'}
+                </span>
+                <div className="flex items-center bg-[#ebe8e4] rounded-[6px] p-0.5 border border-[#e5e2de]">
+                  {NEARBY_RADII.map((radius) => (
+                    <button
+                      key={radius}
+                      type="button"
+                      disabled={isNearbyLoading}
+                      onClick={() => handleRadiusChange(radius)}
+                      aria-pressed={nearbyRadiusM === radius}
+                      className={`px-2.5 py-1 rounded-[4px] font-mono text-[10px] font-bold uppercase cursor-pointer transition-colors disabled:opacity-60 ${
+                        nearbyRadiusM === radius
+                          ? 'bg-white text-[#003729] shadow-sm'
+                          : 'text-[#5c5f5a] hover:text-[#1c1c1a]'
+                      }`}
+                    >
+                      {radius / 1000} km
+                    </button>
+                  ))}
+                </div>
+                <span className="font-mono text-[10px] text-[#404945]">
+                  {isNearbyLoading
+                    ? language === 'ta'
+                      ? 'தேடுகிறது…'
+                      : 'SCANNING…'
+                    : language === 'ta'
+                      ? `${places.length} சுற்றுலா இடங்கள்`
+                      : `${places.length} tourist spots`}
+                </span>
+                <button
+                  type="button"
+                  onClick={clearNearby}
+                  className="ml-auto font-mono text-[10px] uppercase text-[#5c5f5a] underline underline-offset-2 hover:text-[#003729] cursor-pointer"
+                >
+                  {language === 'ta' ? 'அழி' : 'Clear'}
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -627,7 +827,9 @@ export function MapHomeClient() {
                   </h1>
                 </div>
                 <span className="font-mono text-[10px] uppercase px-2 py-0.5 bg-[#f0edea] rounded-[2px] text-[#5c5f5a]">
-                  {nearbyActive ? 'RADIAL 25KM' : 'RADIAL 60KM'}
+                  {nearbyActive
+                    ? `RADIAL ${Math.round(nearbyRadiusM / 1000)}KM`
+                    : 'RADIAL 60KM'}
                 </span>
               </div>
 
@@ -852,6 +1054,8 @@ export function MapHomeClient() {
               variant={mapMode}
               onPlaceClick={handlePinClick}
               onUseLocationClick={() => setIsLocationModalOpen(true)}
+              userLocation={userPosition}
+              nearbyRadiusM={nearbyActive ? nearbyRadiusM : null}
             />
 
             {/* Cartographic Legend Overlay */}
@@ -877,6 +1081,20 @@ export function MapHomeClient() {
                   <span className="w-3 border-t border-dashed border-[#1e4e3f] shrink-0" />
                   <span>Transit Isocline ({activeWithinMinutes}m)</span>
                 </div>
+                {userPosition && (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <span className="size-[8px] rounded-full bg-[#1d6ff2] ring-2 ring-white shrink-0" />
+                      <span>Your location</span>
+                    </div>
+                    {nearbyActive && (
+                      <div className="flex items-center gap-2">
+                        <span className="w-3 border-t-2 border-dashed border-[#1e4e3f] shrink-0" />
+                        <span>Nearby radius ({Math.round(nearbyRadiusM / 1000)} km)</span>
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
             </div>
 

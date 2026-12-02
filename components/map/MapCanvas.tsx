@@ -23,9 +23,33 @@ export interface MapCanvasProps {
   onPlaceClick?: (properties: PlaceGeoJSONProperties) => void;
   showZoomControls?: boolean;
   onUseLocationClick?: () => void;
+  userLocation?: { lat: number; lon: number } | null;
+  nearbyRadiusM?: number | null;
 }
 
 const DEFAULT_CENTER: [number, number] = [76.9558, 10.66];
+
+const METERS_PER_DEGREE = 111_320;
+
+/** Builds a smooth GeoJSON ring so the active search radius is visible on the map. */
+const radiusPolygon = (
+  lat: number,
+  lon: number,
+  radiusM: number,
+  steps = 64,
+): GeoJSONGeometry => {
+  const latRadians = (lat * Math.PI) / 180;
+  const ring: [number, number][] = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const angle = (i / steps) * 2 * Math.PI;
+    const dLat = (radiusM / METERS_PER_DEGREE) * Math.cos(angle);
+    const dLon =
+      (radiusM / (METERS_PER_DEGREE * Math.max(0.01, Math.cos(latRadians)))) *
+      Math.sin(angle);
+    ring.push([lon + dLon, lat + dLat]);
+  }
+  return { type: 'Polygon', coordinates: [ring] };
+};
 
 export function MapCanvas({
   initialCenter = DEFAULT_CENTER,
@@ -37,6 +61,8 @@ export function MapCanvas({
   onPlaceClick,
   showZoomControls = true,
   onUseLocationClick,
+  userLocation = null,
+  nearbyRadiusM = null,
 }: MapCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -117,6 +143,31 @@ export function MapCanvas({
           },
         });
 
+        // Active nearby search radius
+        map.addSource('nearby-radius', {
+          type: 'geojson',
+          data: { type: 'FeatureCollection', features: [] },
+        });
+        map.addLayer({
+          id: 'nearby-radius-fill',
+          type: 'fill',
+          source: 'nearby-radius',
+          paint: {
+            'fill-color': '#1e4e3f',
+            'fill-opacity': 0.06,
+          },
+        });
+        map.addLayer({
+          id: 'nearby-radius-line',
+          type: 'line',
+          source: 'nearby-radius',
+          paint: {
+            'line-color': '#1e4e3f',
+            'line-width': 1.4,
+            'line-dasharray': [3, 2],
+          },
+        });
+
         // Places GeoJSON source/layer
         map.addSource('places', {
           type: 'geojson',
@@ -172,6 +223,33 @@ export function MapCanvas({
             'text-halo-width': 1.5,
           },
           minzoom: 9.5,
+        });
+
+        // Blue dot marking the current device position
+        map.addSource('user-location', {
+          type: 'geojson',
+          data: { type: 'FeatureCollection', features: [] },
+        });
+        map.addLayer({
+          id: 'user-location-halo',
+          type: 'circle',
+          source: 'user-location',
+          paint: {
+            'circle-radius': 18,
+            'circle-color': '#1d6ff2',
+            'circle-opacity': 0.16,
+          },
+        });
+        map.addLayer({
+          id: 'user-location-dot',
+          type: 'circle',
+          source: 'user-location',
+          paint: {
+            'circle-radius': 6.5,
+            'circle-color': '#1d6ff2',
+            'circle-stroke-width': 3,
+            'circle-stroke-color': '#ffffff',
+          },
         });
 
         map.on('click', 'place-pins', (e: MapLayerMouseEvent) => {
@@ -337,6 +415,56 @@ export function MapCanvas({
 
     (map.getSource('reach-hull') as GeoJSONSource).setData(data as GeoJSON.FeatureCollection);
   }, [hull, mapReady]);
+
+  // Sync the active nearby radius ring
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !map.getSource('nearby-radius')) return;
+
+    const data =
+      userLocation && nearbyRadiusM
+        ? {
+            type: 'FeatureCollection' as const,
+            features: [
+              {
+                type: 'Feature' as const,
+                geometry: radiusPolygon(userLocation.lat, userLocation.lon, nearbyRadiusM),
+                properties: {},
+              },
+            ],
+          }
+        : { type: 'FeatureCollection' as const, features: [] };
+
+    (map.getSource('nearby-radius') as GeoJSONSource).setData(
+      data as GeoJSON.FeatureCollection,
+    );
+  }, [userLocation, nearbyRadiusM, mapReady]);
+
+  // Sync the current device position
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !map.getSource('user-location')) return;
+
+    const data = userLocation
+      ? {
+          type: 'FeatureCollection' as const,
+          features: [
+            {
+              type: 'Feature' as const,
+              geometry: {
+                type: 'Point' as const,
+                coordinates: [userLocation.lon, userLocation.lat] as [number, number],
+              },
+              properties: {},
+            },
+          ],
+        }
+      : { type: 'FeatureCollection' as const, features: [] };
+
+    (map.getSource('user-location') as GeoJSONSource).setData(
+      data as GeoJSON.FeatureCollection,
+    );
+  }, [userLocation, mapReady]);
 
   // Recenter when initialCenter updates explicitly
   useEffect(() => {

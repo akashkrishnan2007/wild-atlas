@@ -122,7 +122,32 @@ export const evaluateAndSendTelegramDigest = async (
   });
 
   const recentlySent = await getRecentlyNotifiedPlaceIds(input.deviceId, 7);
-  const eligible = candidates.filter((candidate) => !recentlySent.has(candidate.id));
+  let eligible: RecommendationCandidate[] = candidates.filter(
+    (candidate) => !recentlySent.has(candidate.id),
+  );
+
+  if (eligible.length === 0) {
+    const gpNearby = await searchPlacesNearby(
+      input.lat,
+      input.lon,
+      preference.radius_m,
+      undefined,
+      undefined,
+      'DISTANCE',
+    );
+    eligible = gpNearby.slice(0, 8).map((gp) => {
+      const card = toNearbyPlaceCard(gp, { lat: input.lat, lon: input.lon });
+      const dist = card.distance?.kind === 'CROW' ? card.distance.crowM : 5000;
+      return {
+        ...card,
+        id: gp.place_id,
+        distanceM: dist,
+        obscurityScore: 0.4,
+        narrativeScore: 0.5,
+        risingScore: Math.min(1, (gp.rating ?? 4) / 5),
+      };
+    });
+  }
 
   if (eligible.length === 0) {
     return { sent: false, reason: 'NO_PLACES', language: lang };
@@ -141,14 +166,19 @@ export const evaluateAndSendTelegramDigest = async (
   let firstBlockedReason: BudgetReason = 'OUTSIDE_RADIUS';
 
   for (const candidate of ranked) {
-    const routed = await routeDistanceMeters({
-      originLat: input.lat,
-      originLon: input.lon,
-      placeId: candidate.id,
-      destinationLat: candidate.accessPoint.lat,
-      destinationLon: candidate.accessPoint.lon,
-    });
-    const placeLastSentAt = await getLastNotificationAt(input.deviceId, candidate.id);
+    const isUuid = UUID_RE.test(candidate.id);
+    const routed = isUuid
+      ? await routeDistanceMeters({
+          originLat: input.lat,
+          originLon: input.lon,
+          placeId: candidate.id,
+          destinationLat: candidate.accessPoint.lat,
+          destinationLon: candidate.accessPoint.lon,
+        })
+      : null;
+    const placeLastSentAt = isUuid
+      ? await getLastNotificationAt(input.deviceId, candidate.id)
+      : null;
     const distanceM = routed ?? candidate.distanceM;
 
     const decision = evaluateBudget({
@@ -186,10 +216,15 @@ export const evaluateAndSendTelegramDigest = async (
     return { sent: false, reason, language: lang };
   }
 
-  const digestPlaces: DigestPlace[] = winners.map((winner) => ({
+  const topWiki = await getLocationWikipediaHistory(winners[0].name.en, winners[0].accessPoint).catch(
+    () => null,
+  );
+
+  const digestPlaces: DigestPlace[] = winners.map((winner, idx) => ({
     ...winner,
     distanceBand: distanceBand(winner.distanceM),
     distanceM: winner.distanceM,
+    historyNote: idx === 0 ? topWiki?.historyExcerpt ?? topWiki?.summary ?? null : null,
   }));
   const { text, keyboard } = renderDigest(digestPlaces, lang);
   const sent = await sendMessage({ chatId: input.chatId, text, replyMarkup: keyboard });
@@ -205,7 +240,7 @@ export const evaluateAndSendTelegramDigest = async (
       deviceId: input.deviceId,
       batchId: randomUUID(),
       places: winners.map((winner) => ({
-        placeId: winner.id,
+        placeId: UUID_RE.test(winner.id) ? winner.id : null,
         distanceM: winner.distanceM,
         score: winner.score,
       })),
@@ -219,7 +254,7 @@ export const evaluateAndSendTelegramDigest = async (
     deviceId: input.deviceId,
     batchId: randomUUID(),
     places: winners.map((winner) => ({
-      placeId: winner.id,
+      placeId: UUID_RE.test(winner.id) ? winner.id : null,
       distanceM: winner.distanceM,
       score: winner.score,
     })),

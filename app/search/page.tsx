@@ -62,12 +62,15 @@ function SearchPageContent() {
   const [instagramUrlInput, setInstagramUrlInput] = useState('');
 
   const loadSocialRecommendations = useCallback(
-    async (opts?: { query?: string; instagramUrl?: string }) => {
+    async (opts?: { query?: string; instagramUrl?: string; lat?: number; lon?: number }) => {
       setSocialLoading(true);
       try {
         const res = await api.socialRecommend({
           query: opts?.query?.trim() || undefined,
           instagramUrl: opts?.instagramUrl?.trim() || undefined,
+          lat: opts?.lat,
+          lon: opts?.lon,
+          radiusM: opts?.lat !== undefined ? 25000 : undefined,
           facets: activeFacets.length > 0 ? activeFacets : undefined,
         });
         setSocialData(res);
@@ -79,6 +82,24 @@ function SearchPageContent() {
     },
     [activeFacets],
   );
+
+  const handleUseNearestSocial = () => {
+    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) return;
+    setSocialLoading(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        void loadSocialRecommendations({
+          lat: pos.coords.latitude,
+          lon: pos.coords.longitude,
+          query: inputQuery || undefined,
+        });
+      },
+      () => {
+        setSocialLoading(false);
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 30000 },
+    );
+  };
 
   useEffect(() => {
     void loadSocialRecommendations({ query: urlQuery || undefined });
@@ -970,6 +991,14 @@ function SearchPageContent() {
             >
               {socialLoading ? 'ANALYZING…' : 'RECOMMEND FROM SOCIAL'}
             </button>
+            <button
+              type="button"
+              disabled={socialLoading}
+              onClick={handleUseNearestSocial}
+              className="h-[40px] px-3.5 rounded-[4px] bg-white border border-[#003729] text-[#003729] hover:bg-[#f0f5f2] disabled:opacity-60 text-[11px] font-semibold uppercase tracking-[0.5px] cursor-pointer"
+            >
+              NEAREST TO ME
+            </button>
           </form>
 
           {socialData?.analyzedInstagramUrl && (
@@ -1008,8 +1037,31 @@ function SearchPageContent() {
                     <h3 className="text-[15px] font-semibold text-[#1c1c1a] leading-snug">
                       {place.name}
                     </h3>
+                    {place.distanceM !== null && (
+                      <p className="font-mono text-[10px] text-[#1e4e3f]">
+                        {(place.distanceM / 1000).toFixed(1)} km away
+                      </p>
+                    )}
                     {place.summary && (
                       <p className="text-[12px] text-[#5c5f5a] line-clamp-2">{place.summary}</p>
+                    )}
+                    {place.wikipedia && (
+                      <div className="mt-1.5 p-2 rounded-[4px] bg-[#f6f3ef] border border-[#e5e2de] space-y-1">
+                        <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-[#404945]">
+                          <span className="font-bold uppercase">WIKIPEDIA HISTORY</span>
+                          <a
+                            href={place.wikipedia.pageUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[#003729] hover:underline no-underline"
+                          >
+                            WIKI ↗
+                          </a>
+                        </div>
+                        <p className="text-[11px] text-[#1c1c1a] line-clamp-3 leading-relaxed">
+                          {place.wikipedia.historyExcerpt || place.wikipedia.summary}
+                        </p>
+                      </div>
                     )}
                     {place.matchedSignals.length > 0 && (
                       <div className="pt-1 flex flex-wrap gap-1.5">
