@@ -76,7 +76,7 @@ export const getLastNotificationAt = async (
 };
 
 export type NotificationPlace = {
-  placeId: string;
+  placeId: string | null;
   distanceM: number;
   score: number;
 };
@@ -91,7 +91,7 @@ export const insertNotificationBatch = async (input: {
   const values = input.places.map(
     (place) => sql`(
       ${input.deviceId}::uuid,
-      ${place.placeId}::uuid,
+      ${place.placeId ? sql`${place.placeId}::uuid` : sql`NULL::uuid`},
       'DIGEST',
       ${input.batchId}::uuid,
       ${distanceBand(place.distanceM)},

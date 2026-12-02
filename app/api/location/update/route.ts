@@ -8,6 +8,7 @@ import { enforceRateLimit, RATE_RULES } from '@/lib/api/rate';
 import { deviceCookie, ensureDevice, parseJsonBody, withSetCookie } from '@/lib/api/request';
 import { CACHE_CONTROL, jsonResponse } from '@/lib/api/respond';
 import { convexHull, inRegion } from '@/lib/geo';
+import { searchPlacesNearby, toNearbyPlaceCard } from '@/lib/places/google-places';
 import { FACETS } from '@/lib/taxonomy';
 import { evaluateAndSendTelegramDigest } from '@/lib/telegram/notify';
 
@@ -46,7 +47,7 @@ export async function POST(request: Request): Promise<Response> {
     const facets = body.facets ?? prefs.facets;
     const inCurrentRegion = inRegion(body.lat, body.lon);
 
-    const places = await getNearbyPlaceCards({
+    const dbPlaces = await getNearbyPlaceCards({
       lat: body.lat,
       lon: body.lon,
       radiusM,
@@ -54,6 +55,25 @@ export async function POST(request: Request): Promise<Response> {
       limit: body.limit ?? 30,
       recommendableOnly: true,
     });
+
+    const places = [...dbPlaces];
+    if (places.length < 3 && inCurrentRegion) {
+      const gpNearby = await searchPlacesNearby(
+        body.lat,
+        body.lon,
+        radiusM,
+        undefined,
+        undefined,
+        'DISTANCE',
+      );
+      const seenNames = new Set(places.map((p) => p.name.en.toLowerCase().trim()));
+      for (const gp of gpNearby) {
+        if (seenNames.has(gp.name.toLowerCase().trim())) continue;
+        seenNames.add(gp.name.toLowerCase().trim());
+        places.push(toNearbyPlaceCard(gp, { lat: body.lat, lon: body.lon }));
+        if (places.length >= (body.limit ?? 30)) break;
+      }
+    }
 
     const hull = convexHull(
       places.map((p) => ({ lon: p.accessPoint.lon, lat: p.accessPoint.lat })),

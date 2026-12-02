@@ -4,6 +4,9 @@
  */
 
 import { env } from '@/lib/env';
+import { haversineMeters } from '@/lib/geo';
+import type { Facet } from '@/lib/taxonomy';
+import type { PlaceCard } from '@/lib/types';
 
 const PLACES_V1_BASE = 'https://places.googleapis.com/v1';
 
@@ -89,7 +92,6 @@ type PlacesV1Place = {
 
 const VALID_V1_NEARBY_TYPES = new Set([
   'tourist_attraction',
-  'natural_feature',
   'national_park',
   'park',
   'museum',
@@ -149,6 +151,7 @@ export async function searchPlacesNearby(
   radius: number = 15000,
   type?: string,
   keyword?: string,
+  rankPreference: 'DISTANCE' | 'POPULARITY' = 'POPULARITY',
 ): Promise<GooglePlace[]> {
   const apiKey = getApiKey();
   if (!apiKey) {
@@ -159,7 +162,10 @@ export async function searchPlacesNearby(
     return searchPlacesByText(keyword.trim(), { lat, lng }, radius);
   }
 
-  const mappedType = type && VALID_V1_NEARBY_TYPES.has(type) ? [type] : ['tourist_attraction', 'natural_feature', 'national_park', 'park'];
+  const mappedType =
+    type && VALID_V1_NEARBY_TYPES.has(type)
+      ? [type]
+      : ['tourist_attraction', 'national_park', 'park', 'museum', 'hiking_area'];
   const clampedRadius = Math.min(Math.max(radius, 500), 50000);
 
   try {
@@ -173,6 +179,7 @@ export async function searchPlacesNearby(
       body: JSON.stringify({
         includedTypes: mappedType,
         maxResultCount: 20,
+        rankPreference,
         locationRestriction: {
           circle: {
             center: { latitude: lat, longitude: lng },
@@ -297,7 +304,7 @@ export async function getTrendingPlacesInRegion(): Promise<GooglePlace[]> {
   const hubs = [
     { lat: 11.0168, lng: 76.9558, types: ['tourist_attraction', 'park', 'museum'] },
     { lat: 10.6609, lng: 77.0048, types: ['tourist_attraction', 'national_park'] },
-    { lat: 10.327, lng: 76.951, types: ['tourist_attraction', 'natural_feature'] },
+    { lat: 10.327, lng: 76.951, types: ['tourist_attraction', 'hiking_area'] },
   ];
 
   const allPlaces: GooglePlace[] = [];
@@ -327,6 +334,51 @@ export async function getTrendingPlacesInRegion(): Promise<GooglePlace[]> {
       return scoreB - scoreA;
     })
     .slice(0, 20);
+}
+
+export function mapGoogleTypesToFacets(types: string[], name = ''): Facet[] {
+  const joined = `${types.join(' ')} ${name}`.toLowerCase();
+  const facets: Facet[] = [];
+  if (/(water|river|dam|lake|reservoir|falls)/.test(joined)) facets.push('WATER');
+  if (/(temple|church|mosque|ashram|shrine|kovil)/.test(joined)) facets.push('HERITAGE');
+  if (/(museum|botanical|science)/.test(joined)) facets.push('HERITAGE');
+  if (/(park|forest|wildlife|sanctuary)/.test(joined)) facets.push('WILDLIFE');
+  if (/(hill|view|peak|valley|ghat|trek|hik)/.test(joined)) facets.push('VIEWPOINTS');
+  if (facets.length === 0) facets.push('CULTURE');
+  return Array.from(new Set(facets)).slice(0, 3);
+}
+
+export function toNearbyPlaceCard(
+  place: GooglePlace,
+  origin?: { lat: number; lon: number },
+): PlaceCard {
+  const point = { lat: place.geometry.location.lat, lon: place.geometry.location.lng };
+  const crowM = origin ? Math.round(haversineMeters(origin, point)) : null;
+  const photos = getPlacePhotoUrls(place, 1);
+  const summaryParts: string[] = [];
+  if (place.rating) {
+    summaryParts.push(`Rated ${place.rating.toFixed(1)} (${place.user_ratings_total ?? 0} reviews)`);
+  }
+  if (place.vicinity || place.formatted_address) {
+    summaryParts.push(place.vicinity || place.formatted_address);
+  }
+  const summaryText = summaryParts.join(' · ') || 'Google Places nearby landmark';
+
+  return {
+    slug: `google-${place.place_id}`,
+    name: { en: place.name, ta: place.name },
+    summary: { en: summaryText, ta: summaryText },
+    facets: mapGoogleTypesToFacets(place.types, place.name),
+    accessStatus: place.opening_hours?.open_now === false ? 'SEASONAL' : 'OPEN',
+    accessPoint: point,
+    accessPointLabel: {
+      en: place.vicinity || place.formatted_address || 'Coimbatore sector',
+      ta: place.vicinity || place.formatted_address || 'கோயம்புத்தூர் பகுதி',
+    },
+    lastVerifiedAt: new Date().toISOString().slice(0, 10),
+    thumbnailUrl: photos[0] ?? null,
+    distance: crowM !== null ? { kind: 'CROW', crowM } : null,
+  };
 }
 
 export function googlePlaceToPlaceCard(place: GooglePlace): {

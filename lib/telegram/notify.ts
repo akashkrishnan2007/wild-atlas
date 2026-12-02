@@ -12,12 +12,16 @@ import {
 import { hasActiveTrip } from '@/db/queries/trips';
 import { decodeGeohash, distanceBand, encodeGeohash, haversineMeters, inRegion } from '@/lib/geo';
 import { logEvent } from '@/lib/logger';
+import { searchPlacesNearby, toNearbyPlaceCard } from '@/lib/places/google-places';
+import { getLocationWikipediaHistory } from '@/lib/social/wikipedia';
 import type { Facet, Language } from '@/lib/taxonomy';
 import { sendMessage } from './api';
 import { evaluateBudget, type BudgetReason } from './budget';
-import { selectTopCandidates } from './recommend';
+import { selectTopCandidates, type RecommendationCandidate } from './recommend';
 import { routeDistanceMeters } from './route';
 import { renderDigest, type DigestPlace } from './templates';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type DigestSource = 'TELEGRAM' | 'TELEGRAM_LIVE' | 'PWA';
 
