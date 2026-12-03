@@ -12,6 +12,7 @@ if (
 
 const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname),
+  serverExternalPackages: ['postgres'],
   experimental: {
     optimizePackageImports: ['maplibre-gl', 'pmtiles', '@protomaps/basemaps'],
   },
