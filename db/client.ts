@@ -5,20 +5,28 @@ import postgres from 'postgres';
 import { env } from '@/lib/env';
 import * as schema from './schema';
 
-const globalForDb = globalThis as unknown as {
-  conn: postgres.Sql | undefined;
+const PLACEHOLDER_CONNECTION_STRING = 'postgres://postgres:postgres@127.0.0.1:5432/wild_atlas';
+const CLOUDFLARE_CONTEXT_SYMBOL = Symbol.for('__cloudflare-context__');
+
+type DrizzleDb = ReturnType<typeof drizzle<typeof schema>>;
+
+type DbPair = {
+  db: DrizzleDb;
+  sql: postgres.Sql;
 };
 
-/**
- * A placeholder URL keeps `next build` importable when DATABASE_URL is absent.
- * No connection is opened until the first query, which then fails as a typed
- * 503 from the API layer.
- */
-const connectionString =
-  env.DATABASE_URL || 'postgres://postgres:postgres@127.0.0.1:5432/wild_atlas';
+const globalForDb = globalThis as unknown as {
+  conn: postgres.Sql | undefined;
+  drizzleDb: DrizzleDb | undefined;
+};
 
-const isLocalConnection =
-  connectionString.includes('localhost') || connectionString.includes('127.0.0.1');
+const requestClients = new WeakMap<object, DbPair>();
+
+const isCloudflareWorkers = (): boolean =>
+  typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers';
+
+const isLocalUrl = (url: string): boolean =>
+  url.includes('localhost') || url.includes('127.0.0.1');
 
 const fallbackAddresses = new Map<string, { address: string; expiresAt: number }>();
 const warnedHosts = new Set<string>();
@@ -91,19 +99,93 @@ const databaseSocket = async (
   });
 };
 
-const conn =
-  globalForDb.conn ??
-  postgres(connectionString, {
-    prepare: false,
-    max: 5,
-    idle_timeout: 20,
+const getWorkerDbPair = (): DbPair => {
+  const cfCtx = (
+    globalThis as Record<
+      symbol,
+      { env?: Record<string, unknown>; ctx?: object } | undefined
+    >
+  )[CLOUDFLARE_CONTEXT_SYMBOL];
+
+  const reqCtx = cfCtx?.ctx;
+  if (reqCtx) {
+    const cached = requestClients.get(reqCtx);
+    if (cached) return cached;
+  }
+
+  const hyperdrive = cfCtx?.env?.HYPERDRIVE as { connectionString?: string } | undefined;
+  const hyperdriveUrl =
+    typeof hyperdrive?.connectionString === 'string' ? hyperdrive.connectionString : '';
+  const cfDatabaseUrl =
+    typeof cfCtx?.env?.DATABASE_URL === 'string' ? cfCtx.env.DATABASE_URL : '';
+
+  const connectionString =
+    hyperdriveUrl || cfDatabaseUrl || env.DATABASE_URL || PLACEHOLDER_CONNECTION_STRING;
+  const isHyperdrive = Boolean(hyperdriveUrl);
+
+  // Workers isolates cannot share TCP sockets across requests. Use a
+  // request-scoped single-connection client keyed by the request ExecutionContext.
+  const sql = postgres(connectionString, {
+    prepare: isHyperdrive,
+    max: 1,
+    idle_timeout: 1,
     connect_timeout: 10,
-    ssl: isLocalConnection ? false : 'require',
-    socket: databaseSocket,
+    ssl: isHyperdrive || isLocalUrl(connectionString) ? false : 'require',
   });
+  const pair: DbPair = { db: drizzle(sql, { schema }), sql };
+  if (reqCtx) {
+    requestClients.set(reqCtx, pair);
+  }
+  return pair;
+};
 
-if (process.env.NODE_ENV !== 'production') globalForDb.conn = conn;
+const getNodeDbPair = (): DbPair => {
+  if (!globalForDb.conn || !globalForDb.drizzleDb) {
+    const connectionString = env.DATABASE_URL || PLACEHOLDER_CONNECTION_STRING;
+    const conn = postgres(connectionString, {
+      prepare: false,
+      max: 5,
+      idle_timeout: 20,
+      connect_timeout: 10,
+      ssl: isLocalUrl(connectionString) ? false : 'require',
+      socket: databaseSocket,
+    });
+    globalForDb.conn = conn;
+    globalForDb.drizzleDb = drizzle(conn, { schema });
+  }
+  return { db: globalForDb.drizzleDb, sql: globalForDb.conn };
+};
 
-export const db = drizzle(conn, { schema });
-export const sqlClient = conn;
-export type Db = typeof db;
+const getDbPair = (): DbPair =>
+  isCloudflareWorkers() ? getWorkerDbPair() : getNodeDbPair();
+
+export const db: DrizzleDb = new Proxy({} as DrizzleDb, {
+  get(_target, prop) {
+    const target = getDbPair().db;
+    const value = Reflect.get(target, prop, target);
+    return typeof value === 'function' ? value.bind(target) : value;
+  },
+  has(_target, prop) {
+    return prop in getDbPair().db;
+  },
+  ownKeys() {
+    return Reflect.ownKeys(getDbPair().db);
+  },
+  getOwnPropertyDescriptor(_target, prop) {
+    return Reflect.getOwnPropertyDescriptor(getDbPair().db, prop);
+  },
+});
+
+export const sqlClient: postgres.Sql = new Proxy((() => {}) as unknown as postgres.Sql, {
+  apply(_target, thisArg, argArray) {
+    const target = getDbPair().sql;
+    return Reflect.apply(target as unknown as (...args: unknown[]) => unknown, thisArg, argArray);
+  },
+  get(_target, prop) {
+    const target = getDbPair().sql;
+    const value = Reflect.get(target, prop, target);
+    return typeof value === 'function' ? value.bind(target) : value;
+  },
+});
+
+export type Db = DrizzleDb;

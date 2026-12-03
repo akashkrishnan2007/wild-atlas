@@ -1,0 +1,39 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "wild-atlas",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-03",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "global_fetch_strictly_public"
+  ],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "wild-atlas"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+  // Optional: enable R2 incremental cache (requires creating the bucket first:
+  //   npx wrangler r2 bucket create wild-atlas-opennext-cache
+  // and configuring r2IncrementalCache in open-next.config.ts)
+  // "r2_buckets": [
+  //   {
+  //     "binding": "NEXT_INC_CACHE_R2_BUCKET",
+  //     "bucket_name": "wild-atlas-opennext-cache"
+  //   }
+  // ],
+  // Optional: enable Cloudflare Hyperdrive for pooled Neon/Postgres connections:
+  // "hyperdrive": [
+  //   {
+  //     "binding": "HYPERDRIVE",
+  //     "id": "<YOUR_HYPERDRIVE_CONFIG_ID>"
+  //   }
+  // ]
+}

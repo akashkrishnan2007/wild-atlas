@@ -27,5 +27,5 @@
     }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
-  "exclude": ["node_modules", "lib/scout/**"]
+  "exclude": ["node_modules", "lib/scout/**", ".open-next/**", ".wrangler/**"]
 }

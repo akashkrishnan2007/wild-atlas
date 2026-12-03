@@ -11,6 +11,7 @@ import { PreviewCard } from '@/components/place/PreviewCard';
 import { LocationExplainer } from '@/components/location/LocationExplainerModal';
 import { AccessBadge, FacetBadge } from '@/components/ui/Badges';
 import { api, ApiError } from '@/lib/api-client';
+import { PhotoGallery } from '@/components/place/PhotoGallery';
 import { FACETS, FACET_META } from '@/lib/taxonomy';
 import {
   useAppStore,
@@ -19,6 +20,7 @@ import {
   type NearbyResponse,
   type PlaceCard,
   type SocialRecommendedPlaceDto,
+  type SocialRecommendResponse,
   type TownCard,
 } from '@/lib/store';
 import type { GeoJSONGeometry, PlaceGeoJSONProperties } from '@/lib/types';
@@ -66,6 +68,18 @@ export function MapHomeClient() {
 
   const [places, setPlaces] = useState<PlaceCard[]>([]);
   const [socialPlaces, setSocialPlaces] = useState<SocialRecommendedPlaceDto[]>([]);
+  const [socialMediaResponse, setSocialMediaResponse] = useState<SocialRecommendResponse | null>(null);
+  const [socialMediaPins, setSocialMediaPins] = useState<Array<{
+    id: string;
+    type: 'youtube' | 'instagram' | 'facebook';
+    title: string;
+    url: string;
+    thumbnailUrl?: string;
+    lat: number;
+    lon: number;
+    locationName: string;
+    channelTitle?: string;
+  }>>([]);
   const [towns, setTowns] = useState<TownCard[]>([]);
   const [hull, setHull] = useState<GeoJSONGeometry | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -73,6 +87,7 @@ export function MapHomeClient() {
   const [outOfRegionMsg, setOutOfRegionMsg] = useState<string | null>(null);
 
   const [selectedPlace, setSelectedPlace] = useState<PlaceCard | null>(null);
+  const [showPhotoGallery, setShowPhotoGallery] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
@@ -282,6 +297,7 @@ export function MapHomeClient() {
         const response = await api.socialRecommend(params);
         if (!cancelled) {
           setSocialPlaces(response.places || []);
+          setSocialMediaResponse(response);
         }
       } catch (err) {
         // Silent fail - social places are optional
@@ -297,6 +313,123 @@ export function MapHomeClient() {
       cancelled = true;
     };
   }, [liveUserLocation, mapCenter, nearbyRadiusM, activeFacets]);
+
+  // Convert social media items (YouTube, Instagram, Facebook) into map pins
+  // by geocoding their mentioned locations
+  useEffect(() => {
+    if (!socialMediaResponse) {
+      setSocialMediaPins([]);
+      return;
+    }
+
+    let cancelled = false;
+    const centerLat = liveUserLocation?.lat ?? mapCenter?.[1] ?? 11.0168;
+    const centerLon = liveUserLocation?.lon ?? mapCenter?.[0] ?? 76.9558;
+    const radius = nearbyRadiusM ?? 25000;
+
+    const geocodeLocation = async (label: string): Promise<{ lat: number; lon: number } | null> => {
+      try {
+        // Use our catalog-first geocoding via the search API with a location query
+        // For now, call Nominatim directly with viewbox bias
+        const params = new URLSearchParams({
+          q: `${label}, Coimbatore, Tamil Nadu, India`,
+          format: 'jsonv2',
+          limit: '3',
+          addressdetails: '1',
+          countrycodes: 'in',
+          viewbox: `${centerLon - 0.5},${centerLat + 0.5},${centerLon + 0.5},${centerLat - 0.5}`,
+          bounded: '1',
+        });
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`, {
+          headers: { 'User-Agent': 'WildAtlas/1.0' },
+          signal: AbortSignal.timeout(10_000),
+        });
+        if (!res.ok) return null;
+        const entries = await res.json();
+        if (!entries.length) return null;
+        const best = entries[0];
+        return { lat: Number(best.lat), lon: Number(best.lon) };
+      } catch {
+        return null;
+      }
+    };
+
+    const processItems = async () => {
+      const pins: typeof socialMediaPins = [];
+
+      // Process YouTube items
+      for (const yt of socialMediaResponse.youtube.slice(0, 8)) {
+        for (const loc of yt.mentionedLocations.slice(0, 2)) {
+          const coords = await geocodeLocation(loc);
+          if (coords && !cancelled) {
+            pins.push({
+              id: `yt-${yt.videoId}-${loc}`,
+              type: 'youtube',
+              title: yt.title,
+              url: yt.url,
+              thumbnailUrl: yt.thumbnailUrl,
+              lat: coords.lat,
+              lon: coords.lon,
+              locationName: loc,
+              channelTitle: yt.channelTitle,
+            });
+            break; // One pin per video
+          }
+        }
+      }
+
+      // Process Instagram items
+      for (const ig of socialMediaResponse.instagram.slice(0, 8)) {
+        for (const loc of ig.mentionedLocations.slice(0, 2)) {
+          const coords = await geocodeLocation(loc);
+          if (coords && !cancelled) {
+            pins.push({
+              id: `ig-${ig.shortcode}-${loc}`,
+              type: 'instagram',
+              title: ig.title,
+              url: ig.url,
+              thumbnailUrl: ig.thumbnailUrl,
+              lat: coords.lat,
+              lon: coords.lon,
+              locationName: loc,
+            });
+            break;
+          }
+        }
+      }
+
+      // Process Facebook items
+      for (const fb of socialMediaResponse.facebook.slice(0, 8)) {
+        for (const loc of fb.mentionedLocations.slice(0, 2)) {
+          const coords = await geocodeLocation(loc);
+          if (coords && !cancelled) {
+            pins.push({
+              id: `fb-${fb.id}-${loc}`,
+              type: 'facebook',
+              title: fb.title,
+              url: fb.url,
+              thumbnailUrl: undefined,
+              lat: coords.lat,
+              lon: coords.lon,
+              locationName: loc,
+              channelTitle: fb.authorHandle ?? undefined,
+            });
+            break;
+          }
+        }
+      }
+
+      if (!cancelled) {
+        setSocialMediaPins(pins);
+      }
+    };
+
+    processItems();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [socialMediaResponse, liveUserLocation, mapCenter, nearbyRadiusM]);
 
   // Normalize social recommendations into the same card shape as verified
   // places so the list, map pin selection and keyboard handlers stay uniform.
@@ -319,6 +452,7 @@ export function MapHomeClient() {
         accessPointLabel: { en: '', ta: '' },
         lastVerifiedAt: '',
         thumbnailUrl: place.photos[0] ?? place.wikipedia?.thumbnailUrl ?? null,
+        photos: place.photos.length > 0 ? place.photos : (place.wikipedia?.thumbnailUrl ? [place.wikipedia.thumbnailUrl] : []),
         distance:
           place.distanceM !== null
             ? { kind: 'CROW' as const, crowM: Math.max(0, Math.round(place.distanceM)) }
@@ -653,7 +787,7 @@ export function MapHomeClient() {
       if (
         typeof pos.coords.accuracy === 'number' &&
         Number.isFinite(pos.coords.accuracy) &&
-        pos.coords.accuracy > 100
+        pos.coords.accuracy > 50
       ) {
         return;
       }
@@ -674,7 +808,7 @@ export function MapHomeClient() {
       setUserPosition({ lat, lon });
       setLiveUserLocation({ lat, lon, accuracy: pos.coords.accuracy });
       userPositionRef.current = { lat, lon };
-      if (!last || metersBetween(last.lat, last.lon, lat, lon) >= 100) {
+      if (!last || metersBetween(last.lat, last.lon, lat, lon) >= 50) {
         setMapCenter([lon, lat]);
         setMapZoom(zoomForRadius(nearbyRadiusRef.current));
       }
@@ -683,7 +817,7 @@ export function MapHomeClient() {
         const elapsed = now - last.ts;
         if (elapsed < 10_000) return;
         const movedM = metersBetween(last.lat, last.lon, lat, lon);
-        if (movedM < 250 && elapsed < 60_000) return;
+        if (movedM < 100 && elapsed < 60_000) return;
       }
 
       lastSentRef.current = { lat, lon, ts: now };
@@ -1179,6 +1313,8 @@ export function MapHomeClient() {
                       setMapCenter([item.accessPoint.lon, item.accessPoint.lat]);
                       setMapZoom(11.5);
                     }
+                    // Show photo gallery with the place's photos
+                    setShowPhotoGallery(true);
                   };
 
                   return (
@@ -1292,6 +1428,7 @@ export function MapHomeClient() {
               userLocation={userPosition}
               nearbyRadiusM={nearbyActive ? nearbyRadiusM : null}
               socialPlaces={visibleSocialPlaces}
+              socialMediaPins={socialMediaPins}
             />
 
             {/* Cartographic Legend Overlay */}
@@ -1343,6 +1480,15 @@ export function MapHomeClient() {
                   onDismiss={() => setSelectedPlace(null)}
                 />
               </div>
+            )}
+
+            {/* Photo Gallery - shows when place has photos */}
+            {showPhotoGallery && selectedPlace && (selectedPlace.photos?.length ?? 0) > 0 && (
+              <PhotoGallery
+                photos={selectedPlace.photos ?? []}
+                language={language}
+                onClose={() => setShowPhotoGallery(false)}
+              />
             )}
           </section>
         </div>

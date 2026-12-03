@@ -14,6 +14,18 @@ import { Protocol } from 'pmtiles';
 import type { GeoJSONGeometry, PlaceGeoJSONProperties } from '@/lib/types';
 import type { PlaceCard, SocialRecommendedPlaceDto } from '@/lib/store';
 
+export interface SocialMediaPin {
+  id: string;
+  type: 'youtube' | 'instagram' | 'facebook';
+  title: string;
+  url: string;
+  thumbnailUrl?: string;
+  lat: number;
+  lon: number;
+  locationName: string;
+  channelTitle?: string;
+}
+
 export interface MapCanvasProps {
   initialCenter?: [number, number];
   initialZoom?: number;
@@ -27,6 +39,7 @@ export interface MapCanvasProps {
   userLocation?: { lat: number; lon: number } | null;
   nearbyRadiusM?: number | null;
   socialPlaces?: SocialRecommendedPlaceDto[];
+  socialMediaPins?: SocialMediaPin[];
 }
 
 const DEFAULT_CENTER: [number, number] = [76.9558, 10.66];
@@ -70,6 +83,7 @@ export function MapCanvas({
   userLocation = null,
   nearbyRadiusM = null,
   socialPlaces = [],
+  socialMediaPins = [],
 }: MapCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -194,8 +208,17 @@ export function MapCanvas({
             ],
             'circle-color': [
               'case',
+              // Social media pins - color by platform
+              ['all', ['==', ['get', 'social'], true], ['==', ['get', 'mediaType'], 'youtube']],
+              '#ff0000',
+              ['all', ['==', ['get', 'social'], true], ['==', ['get', 'mediaType'], 'instagram']],
+              '#e1306c',
+              ['all', ['==', ['get', 'social'], true], ['==', ['get', 'mediaType'], 'facebook']],
+              '#1877f2',
+              // Social recommendations (existing)
               ['==', ['get', 'social'], true],
               '#b58a2b',
+              // Verified places - color by access status
               [
                 'match',
                 ['get', 'accessStatus'],
@@ -302,7 +325,7 @@ export function MapCanvas({
         });
 
         // Fallback load from /api/places/geojson if places prop not supplied
-        if (!places && socialPlaces.length === 0) {
+        if (!places && socialPlaces.length === 0 && socialMediaPins.length === 0) {
           fetch('/api/places/geojson')
             .then((r) => (r.ok ? r.json() : null))
             .then((geojson) => {
@@ -355,13 +378,12 @@ export function MapCanvas({
     }
   }, [variant, mapReady]);
 
-  // Sync verified places and social recommendations into one GeoJSON source.
-  // Social pins carry `social: true` so the layer can give them a distinct
-  // colour without overwriting the verified access-status pins.
+  // Sync verified places, social recommendations, and social media pins into one GeoJSON source.
+  // Social pins carry `social: true` and `mediaType` so the layer can style them distinctly.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady || !map.getSource('places')) return;
-    if (!places && socialPlaces.length === 0) return;
+    if (!places && socialPlaces.length === 0 && socialMediaPins.length === 0) return;
 
     const verifiedFeatures = (places ?? [])
       .filter((p) => Number.isFinite(p.accessPoint.lon) && Number.isFinite(p.accessPoint.lat))
@@ -380,6 +402,7 @@ export function MapCanvas({
           lastVerifiedAt: p.lastVerifiedAt,
           thumbnailUrl: p.thumbnailUrl,
           social: false,
+          mediaType: null,
         },
       }));
 
@@ -400,14 +423,39 @@ export function MapCanvas({
           lastVerifiedAt: null,
           thumbnailUrl: p.photos[0] ?? p.wikipedia?.thumbnailUrl ?? null,
           social: true,
+          mediaType: 'recommendation',
+        },
+      }));
+
+    const mediaFeatures = socialMediaPins
+      .filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon))
+      .map((p) => ({
+        type: 'Feature' as const,
+        geometry: {
+          type: 'Point' as const,
+          coordinates: [p.lon, p.lat] as [number, number],
+        },
+        properties: {
+          slug: p.id,
+          nameEn: p.title,
+          nameTa: p.title,
+          facets: [],
+          accessStatus: 'OPEN',
+          lastVerifiedAt: null,
+          thumbnailUrl: p.thumbnailUrl ?? null,
+          social: true,
+          mediaType: p.type,
+          mediaUrl: p.url,
+          locationName: p.locationName,
+          channelTitle: p.channelTitle ?? null,
         },
       }));
 
     (map.getSource('places') as GeoJSONSource).setData({
       type: 'FeatureCollection',
-      features: [...verifiedFeatures, ...socialFeatures],
+      features: [...verifiedFeatures, ...socialFeatures, ...mediaFeatures],
     });
-  }, [places, socialPlaces, mapReady]);
+  }, [places, socialPlaces, socialMediaPins, mapReady]);
 
   // Highlight selected pin and fly to it
   useEffect(() => {
@@ -432,8 +480,11 @@ export function MapCanvas({
       const socialTarget = verifiedTarget
         ? null
         : socialPlaces.find((p) => p.slug === selectedSlug);
-      const lon = verifiedTarget?.accessPoint.lon ?? socialTarget?.lon;
-      const lat = verifiedTarget?.accessPoint.lat ?? socialTarget?.lat;
+      const mediaTarget = (!verifiedTarget && !socialTarget)
+        ? socialMediaPins.find((p) => p.id === selectedSlug)
+        : null;
+      const lon = verifiedTarget?.accessPoint.lon ?? socialTarget?.lon ?? mediaTarget?.lon;
+      const lat = verifiedTarget?.accessPoint.lat ?? socialTarget?.lat ?? mediaTarget?.lat;
       if (lon !== undefined && lat !== undefined && lon !== 0 && lat !== 0) {
         map.flyTo({
           center: [lon, lat],
@@ -442,7 +493,7 @@ export function MapCanvas({
         });
       }
     }
-  }, [selectedSlug, places, socialPlaces, mapReady]);
+  }, [selectedSlug, places, socialPlaces, socialMediaPins, mapReady]);
 
   // Sync hull polygon
   useEffect(() => {

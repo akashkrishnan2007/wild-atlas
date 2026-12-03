@@ -59,8 +59,26 @@ const envSchema = z.object({
 
 export type ServerEnv = z.infer<typeof envSchema>;
 
+const CLOUDFLARE_CONTEXT_SYMBOL = Symbol.for('__cloudflare-context__');
+
+const readProcessAndCloudflareEnv = (): Record<string, unknown> => {
+  const cfCtx = (
+    globalThis as Record<symbol, { env?: Record<string, unknown> } | undefined>
+  )[CLOUDFLARE_CONTEXT_SYMBOL];
+
+  if (!cfCtx?.env) return process.env;
+
+  const merged: Record<string, unknown> = { ...process.env };
+  for (const [key, value] of Object.entries(cfCtx.env)) {
+    if (typeof value === 'string') {
+      merged[key] = value;
+    }
+  }
+  return merged;
+};
+
 function readEnv(): ServerEnv {
-  const parsed = envSchema.safeParse(process.env);
+  const parsed = envSchema.safeParse(readProcessAndCloudflareEnv());
   if (parsed.success) return parsed.data;
 
   // A malformed value should not take down the whole server. Fall back to
@@ -69,9 +87,36 @@ function readEnv(): ServerEnv {
   return fallback;
 }
 
-export const env: ServerEnv = readEnv();
+/**
+ * Dynamic proxy over runtime environment so Cloudflare Worker secrets and
+ * request-scoped bindings are resolved at request time rather than frozen
+ * during `next build` or isolate cold start.
+ */
+export const env: ServerEnv = new Proxy({} as ServerEnv, {
+  get(_target, prop) {
+    if (typeof prop !== 'string') return undefined;
+    return readEnv()[prop as keyof ServerEnv];
+  },
+  has(_target, prop) {
+    return typeof prop === 'string' && prop in readEnv();
+  },
+  ownKeys() {
+    return Reflect.ownKeys(readEnv());
+  },
+  getOwnPropertyDescriptor(_target, prop) {
+    const current = readEnv();
+    if (typeof prop === 'string' && prop in current) {
+      return {
+        enumerable: true,
+        configurable: true,
+        value: current[prop as keyof ServerEnv],
+      };
+    }
+    return undefined;
+  },
+});
 
-export const isProduction = env.NODE_ENV === 'production';
+export const isProduction = process.env.NODE_ENV === 'production';
 
 export const hasDatabase = () => env.DATABASE_URL.length > 0;
 
