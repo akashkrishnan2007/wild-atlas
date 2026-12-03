@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "wild-atlas",
+  "name": "travelseek",
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-12-03",
   "compatibility_flags": [
@@ -14,7 +14,7 @@
   "services": [
     {
       "binding": "WORKER_SELF_REFERENCE",
-      "service": "wild-atlas"
+      "service": "travelseek"
     }
   ],
   "observability": {
