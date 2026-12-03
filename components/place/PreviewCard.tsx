@@ -77,13 +77,13 @@ export function PreviewCard({ place, language, onDismiss }: PreviewCardProps) {
     <div
       role="region"
       aria-label={place.name.en}
-      className="bg-white rounded-[8px] border border-[#e5e2de] shadow-2xl p-5 w-full max-w-[min(92vw,440px)] max-h-[calc(100dvh-2rem)] overflow-y-auto"
+      className="bg-white/98 backdrop-blur-md rounded-[16px] border border-[#e6e1d8] atlas-shadow-float p-5 w-full max-w-[min(92vw,440px)] max-h-[calc(100dvh-2rem)] overflow-y-auto atlas-scroll"
     >
       {/* Top Registry Header */}
-      <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#e5e2de]">
+      <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#e6e1d8]">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="size-[6px] rounded-full bg-[#003729] shrink-0" />
-          <span className="font-mono text-[11px] uppercase tracking-[0.6px] text-[#5c5f5a] truncate">
+          <span className="size-[6px] rounded-full bg-[#153e31] shrink-0" />
+          <span className="font-mono text-[10.5px] uppercase tracking-[0.04em] text-[#525650] truncate">
             ARCHIVAL REGISTRY · {place.accessPointLabel.en || 'COIMBATORE SECTOR'}
           </span>
         </div>
@@ -91,7 +91,7 @@ export function PreviewCard({ place, language, onDismiss }: PreviewCardProps) {
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss preview"
-          className="size-[28px] rounded-[2px] flex items-center justify-center hover:bg-[#f6f3ef] cursor-pointer shrink-0"
+          className="size-[30px] rounded-[8px] flex items-center justify-center hover:bg-[#f2efe9] cursor-pointer shrink-0 transition-colors"
         >
           <img
             src="/assets/figma/v2/s5-imgButtonDismissPanel.svg"
@@ -103,8 +103,8 @@ export function PreviewCard({ place, language, onDismiss }: PreviewCardProps) {
       </div>
 
       {/* Main Identity Row */}
-      <div className="flex items-start gap-3.5 py-4">
-        <div className="size-[72px] rounded-[4px] bg-[#ebe8e4] overflow-hidden shrink-0 flex items-center justify-center">
+      <div className="flex items-start gap-4 py-4">
+        <div className="size-[80px] rounded-[10px] bg-[#eae6de] border border-[#e6e1d8] overflow-hidden shrink-0 flex items-center justify-center">
           {place.thumbnailUrl ? (
             <img
               src={place.thumbnailUrl}
@@ -112,18 +112,18 @@ export function PreviewCard({ place, language, onDismiss }: PreviewCardProps) {
               className="w-full h-full object-cover"
             />
           ) : (
-            <span className="font-mono text-[10px] text-[#5c5f5a] uppercase">NO IMG</span>
+            <span className="font-mono text-[10px] text-[#7d8179] uppercase">NO IMG</span>
           )}
         </div>
         <div className="flex-1 min-w-0">
-          <h3 className="font-tamil font-semibold text-[18px] leading-[24px] text-[#1c1c1a] truncate">
+          <h3 className={`font-semibold text-[20px] leading-[1.25] tracking-[-0.015em] text-[#181917] truncate ${language === 'ta' ? 'font-tamil' : 'font-display'}`}>
             {language === 'ta' ? place.name.ta : place.name.en}
           </h3>
-          <p className="text-[14px] text-[#5c5f5a] truncate">
+          <p className={`text-[13.5px] text-[#525650] truncate mt-0.5 ${language === 'ta' ? '' : 'font-tamil'}`}>
             {language === 'ta' ? place.name.en : place.name.ta}
           </p>
           {place.accessStatus !== 'RESTRICTED' && place.accessPointLabel[language] && (
-            <p className="font-mono text-[11px] text-[#5c5f5a] mt-1 truncate">
+            <p className="font-mono text-[11px] text-[#7d8179] mt-1.5 truncate">
               {place.accessPointLabel[language]}
             </p>
           )}
@@ -131,13 +131,13 @@ export function PreviewCard({ place, language, onDismiss }: PreviewCardProps) {
       </div>
 
       {/* Facets + Access Badge */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5">
         <div className="flex flex-wrap items-center gap-1.5">
           {place.facets.slice(0, 2).map((facet) => (
             <FacetBadge key={facet} facet={facet} lang={language} showDot />
           ))}
           {place.facets.length > 2 && (
-            <span className="px-2 py-0.5 rounded-[4px] bg-[#f0edea] font-mono text-[10px] text-[#5c5f5a]">
+            <span className="px-2 py-0.5 rounded-[6px] bg-[#f2efe9] font-mono text-[10px] text-[#525650]">
               +{place.facets.length - 2}
             </span>
           )}
@@ -146,7 +146,7 @@ export function PreviewCard({ place, language, onDismiss }: PreviewCardProps) {
       </div>
 
       {/* Distance & Access Box */}
-      <div className="bg-[#f6f3ef] rounded-[4px] p-3 space-y-2 mb-3">
+      <div className="bg-[#f2efe9] border border-[#e6e1d8] rounded-[10px] p-3.5 space-y-2 mb-3.5">
         <div className="flex items-start gap-2.5">
           <img
             src="/assets/figma/v2/s5-imgMargin.svg"
@@ -156,37 +156,37 @@ export function PreviewCard({ place, language, onDismiss }: PreviewCardProps) {
             className="mt-1 shrink-0"
           />
           <div className="min-w-0">
-            <p className="text-[13px] font-semibold text-[#1c1c1a]">{distancePrimary}</p>
+            <p className="text-[13.5px] font-semibold text-[#181917] tabular-nums">{distancePrimary}</p>
             {distanceSecondaryTa && (
-              <p className="font-tamil text-[12px] text-[#5c5f5a]">{distanceSecondaryTa}</p>
+              <p className="font-tamil text-[12px] text-[#525650] mt-0.5">{distanceSecondaryTa}</p>
             )}
           </div>
         </div>
         {place.summary[language] && (
-          <div className="pt-2 border-t border-[#e5e2de] text-[12px] text-[#404945] line-clamp-2">
+          <div className="pt-2 border-t border-[#e6e1d8] text-[12.5px] leading-[1.5] text-[#41453f] line-clamp-2">
             {place.summary[language]}
           </div>
         )}
       </div>
 
       {/* Verified Line */}
-      <div className="flex items-center justify-between gap-2 pb-4 text-[11px] font-mono text-[#5c5f5a]">
-        <span className="flex items-center gap-1.5">
+      <div className="flex items-center justify-between gap-2 pb-4 text-[11.5px] text-[#525650]">
+        <span className="flex items-center gap-1.5 tabular-nums">
           <img src="/assets/figma/v2/s5-imgContainer5.svg" alt="" width={13} height={13} />
           <span>
             {language === 'ta' ? `சரிபார்ப்பு ${verifiedDate}` : `Verified ${verifiedDate}`}
           </span>
         </span>
-        {shareNote && <span className="text-[#003729] font-semibold">{shareNote}</span>}
+        {shareNote && <span className="text-[#153e31] font-semibold">{shareNote}</span>}
       </div>
 
       {/* Actions */}
       <div className="flex items-center gap-2">
         <Link
           href={`/place/${place.slug}`}
-          className="flex-1 h-[44px] rounded-[4px] bg-[#1e4e3f] hover:bg-[#003729] text-[#fcf9f5] font-semibold text-[12px] uppercase tracking-[0.6px] flex items-center justify-center gap-2 no-underline transition-colors"
+          className="flex-1 h-[44px] rounded-[10px] bg-[#153e31] hover:bg-[#0e2c22] text-[#faf8f4] font-semibold text-[12.5px] tracking-[0.02em] flex items-center justify-center gap-2 no-underline transition-all duration-200 atlas-ease atlas-shadow-sm"
         >
-          <span>{language === 'ta' ? 'முழு விவரம்' : 'OPEN DOSSIER / முழு விவரம்'}</span>
+          <span>{language === 'ta' ? 'முழு விவரம்' : 'Open Dossier / முழு விவரம்'}</span>
           <img src="/assets/figma/v2/s5-imgContainer6.svg" alt="" width={11} height={11} />
         </Link>
         <button
@@ -194,10 +194,10 @@ export function PreviewCard({ place, language, onDismiss }: PreviewCardProps) {
           onClick={handleToggleSave}
           aria-pressed={saved}
           title={saved ? 'Remove from saved' : 'Save place'}
-          className={`size-[44px] rounded-[4px] border flex items-center justify-center cursor-pointer transition-colors ${
+          className={`size-[44px] rounded-[10px] border flex items-center justify-center cursor-pointer transition-all duration-200 atlas-ease ${
             saved
-              ? 'bg-[#bbedd9] border-[#003729]'
-              : 'bg-white border-[#e5e2de] hover:bg-[#f6f3ef]'
+              ? 'bg-[#e1ede7] border-[#153e31]'
+              : 'bg-white border-[#e6e1d8] hover:bg-[#f2efe9]'
           }`}
         >
           <img src="/assets/figma/v2/s5-imgContainer7.svg" alt="" width={12} height={15} />
@@ -207,7 +207,7 @@ export function PreviewCard({ place, language, onDismiss }: PreviewCardProps) {
           onClick={handleShare}
           title="Share dossier"
           aria-label="Share dossier"
-          className="size-[44px] rounded-[4px] border border-[#e5e2de] bg-white hover:bg-[#f6f3ef] flex items-center justify-center cursor-pointer transition-colors"
+          className="size-[44px] rounded-[10px] border border-[#e6e1d8] bg-white hover:bg-[#f2efe9] flex items-center justify-center cursor-pointer transition-all duration-200 atlas-ease"
         >
           <img src="/assets/figma/v2/s5-imgContainer8.svg" alt="" width={15} height={16} />
         </button>

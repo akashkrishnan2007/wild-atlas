@@ -34,12 +34,27 @@ const envSchema = z.object({
   GOOGLE_PLACES_API_KEY: z.string().default(''),
   YOUTUBE_API_KEY: z.string().default(''),
   FIRECRAWL_API_KEY: z.string().default(''),
+  FIRECRAWL_API_BASE: z.string().default('https://api.firecrawl.dev/v2'),
   META_APP_ID: z.string().default('2133308093945557'),
   META_CONFIG_ID: z.string().default('2229863315080135'),
-  META_REDIRECT_URI: z.string().default('https://urimaiguide-ten.vercel.app/'),
+  META_REDIRECT_URI: z.string().default('https://urimaiguide-ten.vercel.app/api/integrations/instagram/callback'),
   META_APP_SECRET: z.string().default(''),
   INSTAGRAM_ACCESS_TOKEN: z.string().default(''),
   INSTAGRAM_BUSINESS_ACCOUNT_ID: z.string().default(''),
+  FACEBOOK_ACCESS_TOKEN: z.string().default(''),
+
+  // Location media discovery. These are intentionally conservative so a public
+  // request cannot burn the whole Firecrawl/Graph quota in one call.
+  MEDIA_DISCOVERY_CACHE_MINUTES: z.coerce.number().int().min(0).max(1440).default(20),
+  MEDIA_DISCOVERY_MAX_TERMS: z.coerce.number().int().min(1).max(8).default(4),
+  MEDIA_DISCOVERY_MAX_ITEMS: z.coerce.number().int().min(1).max(120).default(60),
+  MEDIA_DISCOVERY_MAX_SCRAPES: z.coerce.number().int().min(0).max(12).default(3),
+  MEDIA_DISCOVERY_ENRICH_IMAGES: z
+    .string()
+    .default('true')
+    .transform((value) => value.toLowerCase() !== 'false'),
+  NOMINATIM_URL: z.string().default('https://nominatim.openstreetmap.org'),
+  NOMINATIM_USER_AGENT: z.string().default('WildAtlas/1.0 (field-companion; contact@wildatlas.app)'),
 });
 
 export type ServerEnv = z.infer<typeof envSchema>;

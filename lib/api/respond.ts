@@ -1,6 +1,6 @@
 export const CACHE_CONTROL = {
   publicRead: 'public, s-maxage=300, stale-while-revalidate=600',
-  dossier: 'public, s-maxage=3600, stale-while-revalidate=86400',
+  dossier: 'public, max-age=0, must-revalidate, s-maxage=3600, stale-while-revalidate=86400',
   suggest: 'public, s-maxage=60',
   pack: 'public, max-age=60, must-revalidate',
   immutable: 'public, max-age=31536000, immutable',

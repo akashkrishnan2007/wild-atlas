@@ -1,4 +1,5 @@
 import { env } from '@/lib/env';
+import { firecrawlSearch, hasFirecrawl } from './firecrawl';
 import { extractHashtags, extractMentionedLocations } from './instagram';
 
 export interface YouTubeRecommendationItem {
@@ -115,33 +116,26 @@ export async function discoverYouTubeVideos(options: {
   }
 
   const fcKey = env.FIRECRAWL_API_KEY;
-  if (!fcKey) {
+  if (!fcKey || !hasFirecrawl()) {
     return { items: [], mode: 'none' };
   }
 
   try {
-    const response = await fetch('https://api.firecrawl.dev/v1/search', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${fcKey}`,
-      },
-      body: JSON.stringify({
-        query: `site:youtube.com/watch ${searchQuery}`,
-        limit: limit + 3,
-      }),
-      signal: AbortSignal.timeout(12_000),
-      cache: 'no-store',
+    const search = await firecrawlSearch({
+      query: `site:youtube.com/watch ${searchQuery}`,
+      limit: limit + 3,
+      sources: ['web'],
+      location: 'India',
+      timeoutMs: 20_000,
     });
+    if (!search.ok) {
+      return { items: [], mode: 'firecrawl_oembed' };
+    }
 
-    const data = (await response.json()) as {
-      data?: Array<{ url?: string; title?: string; description?: string }>;
-    };
-
-    const rawEntries = (data.data ?? []).filter((d) => d.url && extractYouTubeVideoId(d.url));
+    const rawEntries = search.web.filter((d) => d.url && extractYouTubeVideoId(d.url));
     const unique = new Map<string, (typeof rawEntries)[number]>();
     for (const entry of rawEntries) {
-      const vid = extractYouTubeVideoId(entry.url!);
+      const vid = extractYouTubeVideoId(entry.url);
       if (vid && !unique.has(vid)) unique.set(vid, entry);
     }
 

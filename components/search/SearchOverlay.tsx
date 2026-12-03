@@ -110,9 +110,9 @@ export function SearchOverlay({ isOpen, onClose, initialQuery = '' }: SearchOver
       role="dialog"
       aria-modal="true"
       aria-label="Search Wild Atlas"
-      className="fixed inset-0 z-50 bg-[#fcf9f5]/98 backdrop-blur-sm flex flex-col items-center px-4 md:px-12 pt-6 pb-8 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-[#faf8f4]/96 backdrop-blur-md flex flex-col items-center px-4 md:px-12 pt-6 pb-8 overflow-y-auto"
     >
-      <div className="w-full max-w-[min(92vw,960px)] bg-white rounded-[8px] border border-[#e5e2de] shadow-lg flex flex-col min-h-[min(540px,calc(100dvh-3rem))] max-h-[calc(100dvh-3rem)] overflow-y-auto justify-between p-6 md:px-10 md:py-8">
+      <div className="w-full max-w-[min(92vw,960px)] bg-white rounded-[16px] border border-[#e6e1d8] atlas-shadow-float flex flex-col min-h-[min(540px,calc(100dvh-3rem))] max-h-[calc(100dvh-3rem)] overflow-y-auto justify-between p-6 md:px-10 md:py-8 atlas-scroll">
         <div>
           {/* Top Search Input Row */}
           <form
@@ -126,7 +126,7 @@ export function SearchOverlay({ isOpen, onClose, initialQuery = '' }: SearchOver
               type="button"
               onClick={onClose}
               aria-label="Exit search"
-              className="size-[40px] rounded-[2px] flex items-center justify-center hover:bg-[#f6f3ef] cursor-pointer shrink-0 mt-0.5"
+              className="size-[42px] rounded-[10px] flex items-center justify-center hover:bg-[#f2efe9] cursor-pointer shrink-0 mt-0.5 transition-colors"
             >
               <img src="/assets/figma/v2/s2-imgContainer.svg" alt="" width={16} height={16} />
             </button>
@@ -139,9 +139,9 @@ export function SearchOverlay({ isOpen, onClose, initialQuery = '' }: SearchOver
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder='Try "waterfall near Valparai"'
-                className="w-full bg-transparent border-none outline-none font-semibold text-[20px] tracking-[-0.4px] text-[#1c1c1a] placeholder:text-[#5c5f5a]"
+                className="w-full bg-transparent border-none outline-none font-display font-semibold text-[22px] tracking-[-0.015em] text-[#181917] placeholder:text-[#7d8179]"
               />
-              <p className="font-tamil text-[14px] md:text-[15px] text-[#5c5f5a] mt-0.5 leading-[24px]">
+              <p className="font-tamil text-[14px] md:text-[15px] text-[#525650] mt-1 leading-[24px]">
                 &ldquo;வால்பாறை அருகில் அருவி&rdquo; என்று முயற்சிக்கவும்
               </p>
             </div>
@@ -155,18 +155,18 @@ export function SearchOverlay({ isOpen, onClose, initialQuery = '' }: SearchOver
                   inputRef.current?.focus();
                 }}
                 aria-label="Clear search input"
-                className="size-[40px] rounded-[2px] flex items-center justify-center hover:bg-[#f6f3ef] cursor-pointer shrink-0 mt-0.5"
+                className="size-[42px] rounded-[10px] flex items-center justify-center hover:bg-[#f2efe9] cursor-pointer shrink-0 mt-0.5 transition-colors"
               >
                 <img src="/assets/figma/v2/s2-imgContainer1.svg" alt="" width={13} height={13} />
               </button>
             )}
           </form>
 
-          <div className="h-px w-full bg-[#e5e2de]" />
+          <div className="h-px w-full bg-[#e6e1d8]" />
 
           {isOffline && (
-            <div className="my-6 p-4 rounded-[4px] bg-[#ffdad6]/40 border border-[#ba1a1a]/20 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-[13px] text-[#93000a]">
+            <div className="my-6 p-4 rounded-[10px] bg-[#fbe9e5]/65 border border-[#c53924]/20 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-[13px] text-[#8e2c1b]">
                 {language === 'ta'
                   ? 'தேடலுக்கு இணைய இணைப்பு தேவை. உங்கள் சேமித்த தொகுப்புகள் இன்னும் திறக்கும்.'
                   : 'Search needs a connection. Your saved packs still open.'}
@@ -177,7 +177,7 @@ export function SearchOverlay({ isOpen, onClose, initialQuery = '' }: SearchOver
                   onClose();
                   router.push('/saved');
                 }}
-                className="font-mono text-[11px] font-bold uppercase tracking-[0.6px] text-[#003729] underline cursor-pointer"
+                className="font-mono text-[11px] font-bold uppercase tracking-[0.04em] text-[#153e31] underline cursor-pointer"
               >
                 {language === 'ta' ? 'சேமித்தவை' : 'Open Saved'}
               </button>
@@ -186,18 +186,18 @@ export function SearchOverlay({ isOpen, onClose, initialQuery = '' }: SearchOver
 
           {/* Idle State: Recent Searches + Topics */}
           {!query.trim() && !isOffline && (
-            <div className="divide-y divide-[#e5e2de]">
+            <div className="divide-y divide-[#e6e1d8]">
               {recent.length > 0 && (
                 <section className="py-6">
                   <div className="flex items-center justify-between mb-3">
                     <div className="flex items-center gap-2 text-[12px]">
-                      <span className="font-semibold tracking-[1.2px] uppercase text-[#5c5f5a]">
+                      <span className="font-semibold tracking-[0.06em] uppercase text-[#525650]">
                         RECENT SEARCHES
                       </span>
-                      <span className="font-mono text-[#c0c8c3]">/</span>
-                      <span className="font-tamil text-[13px] text-[#5c5f5a]">சமீபத்திய தேடல்கள்</span>
+                      <span className="font-mono text-[#cfc9bd]">/</span>
+                      <span className="font-tamil text-[13px] text-[#525650]">சமீபத்திய தேடல்கள்</span>
                     </div>
-                    <span className="font-mono text-[12px] text-[#5c5f5a]">SEC.00</span>
+                    <span className="font-mono text-[11px] text-[#7d8179]">SEC.00</span>
                   </div>
                   <div className="space-y-1">
                     {recent.map((item) => (
@@ -205,9 +205,9 @@ export function SearchOverlay({ isOpen, onClose, initialQuery = '' }: SearchOver
                         key={item}
                         type="button"
                         onClick={() => submitQuery(item)}
-                        className="w-full min-h-[44px] px-2 py-2 flex items-center justify-between rounded-[2px] hover:bg-[#f6f3ef] text-left cursor-pointer"
+                        className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between rounded-[10px] hover:bg-[#f2efe9] text-left cursor-pointer transition-colors"
                       >
-                        <span className="text-[15px] font-medium text-[#1c1c1a]">{item}</span>
+                        <span className="text-[15px] font-medium text-[#181917]">{item}</span>
                         <img src="/assets/figma/v2/s2-imgContainer2.svg" alt="" width={11} height={11} />
                       </button>
                     ))}
@@ -218,13 +218,13 @@ export function SearchOverlay({ isOpen, onClose, initialQuery = '' }: SearchOver
               <section className="py-6">
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2 text-[12px]">
-                    <span className="font-semibold tracking-[1.2px] uppercase text-[#5c5f5a]">
+                    <span className="font-semibold tracking-[0.06em] uppercase text-[#525650]">
                       TOPICS
                     </span>
-                    <span className="font-mono text-[#c0c8c3]">/</span>
-                    <span className="font-tamil text-[13px] text-[#5c5f5a]">தலைப்புகள்</span>
+                    <span className="font-mono text-[#cfc9bd]">/</span>
+                    <span className="font-tamil text-[13px] text-[#525650]">தலைப்புகள்</span>
                   </div>
-                  <span className="font-mono text-[12px] text-[#5c5f5a]">SEC.03</span>
+                  <span className="font-mono text-[11px] text-[#7d8179]">SEC.03</span>
                 </div>
                 <div className="space-y-1">
                   {DEFAULT_TOPICS.map((topic) => (
@@ -232,19 +232,19 @@ export function SearchOverlay({ isOpen, onClose, initialQuery = '' }: SearchOver
                       key={topic.query}
                       type="button"
                       onClick={() => submitQuery(topic.query)}
-                      className="w-full min-h-[44px] px-2 py-2 flex items-center justify-between rounded-[2px] hover:bg-[#f6f3ef] text-left cursor-pointer"
+                      className="w-full min-h-[46px] px-3 py-2 flex items-center justify-between rounded-[10px] hover:bg-[#f2efe9] text-left cursor-pointer transition-colors"
                     >
                       <div className="flex items-center gap-2.5 flex-wrap">
-                        <span className="text-[16px] font-semibold text-[#1c1c1a]">
+                        <span className="text-[15.5px] font-semibold text-[#181917]">
                           {topic.labelEn}
                         </span>
-                        <span className="font-mono text-[12px] text-[#c0c8c3]">/</span>
-                        <span className="font-tamil text-[15px] text-[#5c5f5a]">
+                        <span className="font-mono text-[12px] text-[#cfc9bd]">/</span>
+                        <span className="font-tamil text-[14.5px] text-[#525650]">
                           {topic.labelTa}
                         </span>
                       </div>
                       <div className="flex items-center gap-4">
-                        <span className="font-mono text-[12px] text-[#5c5f5a]">
+                        <span className="font-mono text-[11px] text-[#7d8179]">
                           {topic.countLabel}
                         </span>
                         <img src="/assets/figma/v2/s2-imgContainer2.svg" alt="" width={11} height={11} />
@@ -258,9 +258,9 @@ export function SearchOverlay({ isOpen, onClose, initialQuery = '' }: SearchOver
 
           {/* Typing State: Grouped Suggestions */}
           {query.trim() && !isOffline && (
-            <div className="divide-y divide-[#e5e2de]">
+            <div className="divide-y divide-[#e6e1d8]">
               {isLoading && (
-                <div className="py-8 font-mono text-[12px] text-[#5c5f5a]">
+                <div className="py-8 font-mono text-[12px] text-[#525650]">
                   {language === 'ta' ? 'தேடுகிறது…' : 'QUERYING INDEX…'}
                 </div>
               )}
@@ -270,9 +270,9 @@ export function SearchOverlay({ isOpen, onClose, initialQuery = '' }: SearchOver
                   <button
                     type="button"
                     onClick={() => submitQuery(query)}
-                    className="w-full min-h-[44px] px-3 py-2.5 flex items-center justify-between rounded-[4px] bg-[#f6f3ef] hover:bg-[#ebe8e4] cursor-pointer"
+                    className="w-full min-h-[46px] px-4 py-2.5 flex items-center justify-between rounded-[10px] bg-[#f2efe9] hover:bg-[#eae6de] cursor-pointer transition-colors"
                   >
-                    <span className="text-[15px] font-medium text-[#1c1c1a]">
+                    <span className="text-[15px] font-medium text-[#181917]">
                       {language === 'ta' ? `"${query}" தேடு` : `Search for "${query}"`}
                     </span>
                     <img src="/assets/figma/v2/s2-imgContainer2.svg" alt="" width={11} height={11} />
@@ -284,13 +284,13 @@ export function SearchOverlay({ isOpen, onClose, initialQuery = '' }: SearchOver
                 <section className="py-5">
                   <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-2 text-[12px]">
-                      <span className="font-semibold tracking-[1.2px] uppercase text-[#5c5f5a]">
+                      <span className="font-semibold tracking-[0.06em] uppercase text-[#525650]">
                         PLACES
                       </span>
-                      <span className="font-mono text-[#c0c8c3]">/</span>
-                      <span className="font-tamil text-[13px] text-[#5c5f5a]">இடங்கள்</span>
+                      <span className="font-mono text-[#cfc9bd]">/</span>
+                      <span className="font-tamil text-[13px] text-[#525650]">இடங்கள்</span>
                     </div>
-                    <span className="font-mono text-[12px] text-[#5c5f5a]">SEC.01</span>
+                    <span className="font-mono text-[11px] text-[#7d8179]">SEC.01</span>
                   </div>
                   <div className="space-y-1">
                     {placeSuggestions.map((s, idx) => (
@@ -298,14 +298,14 @@ export function SearchOverlay({ isOpen, onClose, initialQuery = '' }: SearchOver
                         key={`p-${s.slug ?? idx}`}
                         type="button"
                         onClick={() => handleSelectSuggestion(s)}
-                        className="w-full min-h-[44px] px-2 py-2 flex items-center justify-between rounded-[2px] hover:bg-[#f6f3ef] text-left cursor-pointer"
+                        className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between rounded-[10px] hover:bg-[#f2efe9] text-left cursor-pointer transition-colors"
                       >
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[16px] font-semibold text-[#1c1c1a]">
+                          <span className="text-[15.5px] font-semibold text-[#181917]">
                             {s.label}
                           </span>
-                          <span className="font-mono text-[12px] text-[#c0c8c3]">/</span>
-                          <span className="text-[14px] text-[#5c5f5a]">{s.subLabel}</span>
+                          <span className="font-mono text-[12px] text-[#cfc9bd]">/</span>
+                          <span className="text-[14px] text-[#525650]">{s.subLabel}</span>
                         </div>
                         <img src="/assets/figma/v2/s2-imgContainer2.svg" alt="" width={11} height={11} />
                       </button>
@@ -318,13 +318,13 @@ export function SearchOverlay({ isOpen, onClose, initialQuery = '' }: SearchOver
                 <section className="py-5">
                   <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-2 text-[12px]">
-                      <span className="font-semibold tracking-[1.2px] uppercase text-[#5c5f5a]">
+                      <span className="font-semibold tracking-[0.06em] uppercase text-[#525650]">
                         TOWNS
                       </span>
-                      <span className="font-mono text-[#c0c8c3]">/</span>
-                      <span className="font-tamil text-[13px] text-[#5c5f5a]">நகரங்கள்</span>
+                      <span className="font-mono text-[#cfc9bd]">/</span>
+                      <span className="font-tamil text-[13px] text-[#525650]">நகரங்கள்</span>
                     </div>
-                    <span className="font-mono text-[12px] text-[#5c5f5a]">SEC.02</span>
+                    <span className="font-mono text-[11px] text-[#7d8179]">SEC.02</span>
                   </div>
                   <div className="space-y-1">
                     {townSuggestions.map((s, idx) => (
@@ -332,14 +332,14 @@ export function SearchOverlay({ isOpen, onClose, initialQuery = '' }: SearchOver
                         key={`t-${s.slug ?? idx}`}
                         type="button"
                         onClick={() => handleSelectSuggestion(s)}
-                        className="w-full min-h-[44px] px-2 py-2 flex items-center justify-between rounded-[2px] hover:bg-[#f6f3ef] text-left cursor-pointer"
+                        className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between rounded-[10px] hover:bg-[#f2efe9] text-left cursor-pointer transition-colors"
                       >
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[16px] font-semibold text-[#1c1c1a]">
+                          <span className="text-[15.5px] font-semibold text-[#181917]">
                             {s.label}
                           </span>
-                          <span className="font-mono text-[12px] text-[#c0c8c3]">/</span>
-                          <span className="text-[14px] text-[#5c5f5a]">{s.subLabel}</span>
+                          <span className="font-mono text-[12px] text-[#cfc9bd]">/</span>
+                          <span className="text-[14px] text-[#525650]">{s.subLabel}</span>
                         </div>
                         <img src="/assets/figma/v2/s2-imgContainer2.svg" alt="" width={11} height={11} />
                       </button>
@@ -352,13 +352,13 @@ export function SearchOverlay({ isOpen, onClose, initialQuery = '' }: SearchOver
                 <section className="py-5">
                   <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-2 text-[12px]">
-                      <span className="font-semibold tracking-[1.2px] uppercase text-[#5c5f5a]">
+                      <span className="font-semibold tracking-[0.06em] uppercase text-[#525650]">
                         TOPICS
                       </span>
-                      <span className="font-mono text-[#c0c8c3]">/</span>
-                      <span className="font-tamil text-[13px] text-[#5c5f5a]">தலைப்புகள்</span>
+                      <span className="font-mono text-[#cfc9bd]">/</span>
+                      <span className="font-tamil text-[13px] text-[#525650]">தலைப்புகள்</span>
                     </div>
-                    <span className="font-mono text-[12px] text-[#5c5f5a]">SEC.03</span>
+                    <span className="font-mono text-[11px] text-[#7d8179]">SEC.03</span>
                   </div>
                   <div className="space-y-1">
                     {facetSuggestions.map((s, idx) => (
@@ -366,11 +366,11 @@ export function SearchOverlay({ isOpen, onClose, initialQuery = '' }: SearchOver
                         key={`f-${idx}`}
                         type="button"
                         onClick={() => handleSelectSuggestion(s)}
-                        className="w-full min-h-[44px] px-2 py-2 flex items-center justify-between rounded-[2px] hover:bg-[#f6f3ef] text-left cursor-pointer"
+                        className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between rounded-[10px] hover:bg-[#f2efe9] text-left cursor-pointer transition-colors"
                       >
-                        <span className="text-[16px] font-semibold text-[#1c1c1a]">{s.label}</span>
+                        <span className="text-[15.5px] font-semibold text-[#181917]">{s.label}</span>
                         <div className="flex items-center gap-4">
-                          <span className="font-mono text-[12px] text-[#5c5f5a]">{s.subLabel}</span>
+                          <span className="font-mono text-[12px] text-[#525650]">{s.subLabel}</span>
                           <img src="/assets/figma/v2/s2-imgContainer2.svg" alt="" width={11} height={11} />
                         </div>
                       </button>
@@ -383,14 +383,14 @@ export function SearchOverlay({ isOpen, onClose, initialQuery = '' }: SearchOver
         </div>
 
         {/* Footer Hint */}
-        <div className="pt-6 border-t border-[#e5e2de] flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-[13px] text-[#5c5f5a]">
+        <div className="pt-6 border-t border-[#e6e1d8] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-[13px] text-[#525650]">
             <img src="/assets/figma/v2/s2-imgContainer3.svg" alt="" width={15} height={13} />
             <span>Tamil or English. Both work.</span>
             <span>·</span>
             <span className="font-tamil">தமிழ் அல்லது ஆங்கிலம். இரண்டும் வேலை செய்யும்.</span>
           </div>
-          <span className="font-mono text-[11px] uppercase tracking-[0.8px] text-[#5c5f5a]">
+          <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] text-[#7d8179]">
             QUERY PARSER ACTIVE
           </span>
         </div>

@@ -98,40 +98,44 @@ export function AppShell({
   const offlineActive = showOfflineBanner || !isOnline;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#fcf9f5] text-[#1c1c1a] font-sans">
-      <header className="sticky top-0 z-40 w-full bg-[#fcf9f5]/95 backdrop-blur-sm border-b border-[#e5e2de]">
-        <div className="atlas-container h-[56px] flex items-center justify-between gap-3 lg:gap-6">
-          <Link href="/" className="flex flex-col shrink-0 no-underline">
-            <span className="text-[17px] md:text-[18px] font-semibold tracking-[-0.4px] leading-[20px] text-[#1c1c1a]">
+    <div className="min-h-screen flex flex-col bg-[#faf8f4] text-[#181917] font-sans">
+      {/* S1 Adventure Header - Enhanced with subtle depth */}
+      <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-[#e6e1d8]">
+        <div className="atlas-container h-[64px] flex items-center justify-between gap-3 lg:gap-6">
+          <Link href="/" className="flex flex-col shrink-0 no-underline group">
+            <span className="font-display text-[19px] md:text-[21px] font-semibold tracking-[-0.02em] leading-[22px] text-[#153e31] group-hover:text-[#0e2c22] transition-colors">
               Wild Atlas
             </span>
-            <span className="hidden lg:block text-[10px] leading-[12px] text-[#5c5f5a] tracking-[0.1px]">
+            <span className="hidden lg:block text-[11px] leading-[14px] text-[#525650] tracking-[0.01em] mt-0.5">
               Coimbatore &amp; Western Ghats Field Dossier
             </span>
           </Link>
 
-          <div className="flex items-center gap-3 lg:gap-6 min-w-0">
+          <div className="flex items-center gap-3 lg:gap-5 min-w-0">
             {/* Language Toggle */}
             <div
-              className="flex items-center border border-[#c0c8c3] rounded-[4px] bg-white/70 px-1.5 py-0.5 shrink-0"
+              className="flex items-center border border-[#cfc9bd] rounded-[10px] bg-white/90 p-0.5 shrink-0 atlas-shadow-sm"
               role="group"
               aria-label="Language"
             >
               <button
                 type="button"
                 onClick={() => setLanguage('en')}
-                className={`px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.88px] cursor-pointer transition-colors ${
-                  language === 'en' ? 'text-[#003729]' : 'text-[#8c918d]'
+                className={`px-2 py-1 rounded-[7px] text-[11px] font-semibold uppercase tracking-[0.04em] cursor-pointer transition-all duration-200 atlas-ease ${
+                  language === 'en'
+                    ? 'bg-[#e1ede7] text-[#153e31]'
+                    : 'text-[#7d8179] hover:text-[#181917]'
                 }`}
               >
                 EN
               </button>
-              <span className="text-[#c0c8c3] text-[11px] select-none">|</span>
               <button
                 type="button"
                 onClick={() => setLanguage('ta')}
-                className={`px-1.5 py-0.5 text-[11px] font-semibold cursor-pointer transition-colors font-tamil ${
-                  language === 'ta' ? 'text-[#003729]' : 'text-[#8c918d]'
+                className={`px-2 py-1 rounded-[7px] text-[11px] font-semibold cursor-pointer transition-all duration-200 atlas-ease font-tamil ${
+                  language === 'ta'
+                    ? 'bg-[#e1ede7] text-[#153e31]'
+                    : 'text-[#7d8179] hover:text-[#181917]'
                 }`}
               >
                 த
@@ -139,17 +143,17 @@ export function AppShell({
             </div>
 
             {/* Navigation */}
-            <nav className="flex items-center gap-3 md:gap-4 lg:gap-6 shrink-0" aria-label="Primary">
+            <nav className="flex items-center gap-1 md:gap-2 lg:gap-3 shrink-0" aria-label="Primary">
               {navItems.map((item) => {
                 const isActive = resolvedActive === item.key;
                 return (
                   <Link
                     key={item.key}
                     href={item.href}
-                    className={`text-[11px] md:text-[12px] tracking-[0.72px] uppercase whitespace-nowrap py-1 border-b-2 transition-colors no-underline ${
+                    className={`px-2.5 py-1.5 rounded-[8px] text-[11px] md:text-[12px] tracking-[0.04em] uppercase whitespace-nowrap transition-all duration-200 atlas-ease no-underline ${
                       isActive
-                        ? 'text-[#003729] font-semibold border-[#003729]'
-                        : 'text-[#404945] font-medium border-transparent hover:text-[#003729]'
+                        ? 'bg-[#e1ede7] text-[#153e31] font-semibold'
+                        : 'text-[#41453f] font-medium hover:bg-[#f2efe9] hover:text-[#153e31]'
                     }`}
                   >
                     {item.label}
@@ -158,12 +162,33 @@ export function AppShell({
               })}
             </nav>
 
+            {/* Adventure CTA Button - NEW for rider/traveler engagement */}
+            <Link
+              href="/search"
+              title="Start a new adventure"
+              aria-label="Start a new adventure"
+              className="size-[36px] rounded-full bg-[#e87947] hover:bg-[#d56e3b] flex items-center justify-center shrink-0 transition-all duration-200 atlas-ease atlas-shadow-flat hover:scale-[1.03]"
+            >
+              <svg
+                className="size-6"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M12 5v14M5 12h14" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </Link>
+
             {/* Telegram / Device Profile Button */}
             <Link
               href="/settings/telegram"
-              title={language === 'ta' ? 'டெலிகிராம் இணைப்பு' : 'Link Telegram'}
-              aria-label={language === 'ta' ? 'டெலிகிராம் இணைப்பு' : 'Link Telegram'}
-              className="size-[32px] rounded-full bg-[#003729] hover:bg-[#1e4e3f] flex items-center justify-center shrink-0 transition-colors"
+              title={language === 'ta' ? 'டெலிகிரàm இணைப்பு' : 'Link Telegram'}
+              aria-label={language === 'ta' ? 'டெலிகிரàm இணைப்பு' : 'Link Telegram'}
+              className="size-[36px] rounded-full bg-[#153e31] hover:bg-[#0e2c22] flex items-center justify-center shrink-0 transition-all duration-200 atlas-ease atlas-shadow-sm hover:scale-[1.03]"
             >
               <img
                 src="/assets/figma/v2/s1-imgContainer14.svg"
@@ -181,24 +206,24 @@ export function AppShell({
       {offlineActive && (
         <div
           role="status"
-          className="w-full bg-[#ffdad6]/45 border-b border-[#ba1a1a]/20"
+          className="w-full bg-[#fbe9e5]/85 border-b border-[#c53924]/20"
         >
-          <div className="atlas-container py-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="atlas-container py-2.5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="size-[8px] rounded-full bg-[#ba1a1a] inline-block shrink-0" />
-              <span className="text-[11px] font-semibold uppercase tracking-[0.88px] text-[#93000a]">
+              <span className="size-[8px] rounded-full bg-[#c53924] inline-block shrink-0" />
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#8e2c1b]">
                 OFFLINE MODE
               </span>
-              <span className="font-mono text-[12px] text-[#717974]">·</span>
-              <span className="font-tamil text-[13px] font-medium text-[#93000a]">
+              <span className="font-mono text-[12px] text-[#7d8179]">·</span>
+              <span className="font-tamil text-[13px] font-medium text-[#8e2c1b]">
                 இணைய இணைப்பு இல்லை
               </span>
             </div>
-            <div className="font-mono text-[11px] md:text-[12px] text-[#404945]">
+            <div className="font-mono text-[11px] md:text-[12px] text-[#41453f]">
               {offlineBannerSubtitle ??
                 cachedLabel ??
                 (language === 'ta'
-                  ? 'இணையமில்லை — சேமித்த பயணத் தொகுப்பு காட்டப்படுகிறது.'
+                  ? 'இணையமில்லை — சேமித்த பயணத் தொகுப்பு காட்டுகிறது.'
                   : 'Offline — showing your saved trip pack.')}
             </div>
           </div>
@@ -209,9 +234,9 @@ export function AppShell({
       {backOnlineToast && (
         <div
           role="status"
-          className="fixed bottom-5 right-5 z-50 bg-[#003729] text-[#fcf9f5] px-4 py-2.5 rounded-[4px] shadow-lg font-mono text-[12px] flex items-center gap-2"
+          className="fixed bottom-5 right-5 z-50 bg-[#153e31] text-[#faf8f4] px-4 py-2.5 rounded-[10px] atlas-shadow-float font-mono text-[12px] flex items-center gap-2"
         >
-          <span className="size-2 rounded-full bg-[#bbedd9]" />
+          <span className="size-2 rounded-full bg-[#a7dfbe]" />
           <span>{language === 'ta' ? 'மீண்டும் இணைப்பில்.' : 'Back online.'}</span>
         </div>
       )}
@@ -219,15 +244,15 @@ export function AppShell({
       <main className="flex-1 w-full">{children}</main>
 
       {!hideFooter && (
-        <footer className="bg-[#f6f3ef] border-t border-[#e5e2de] py-7">
-          <div className="atlas-container flex flex-wrap items-center justify-between gap-4 font-mono text-[11px] md:text-[12px] text-[#5c5f5a]">
+        <footer className="bg-[#f2efe9] border-t border-[#e6e1d8] py-7">
+          <div className="atlas-container flex flex-wrap items-center justify-between gap-4 font-mono text-[11px] md:text-[12px] text-[#525650]">
             <div className="flex flex-wrap items-center gap-3">
               <span>ARCHIVAL INDEX • COIMBATORE 60KM PERIMETER</span>
               <span>•</span>
               <span>GEOID: IN-TN-CBE</span>
             </div>
             <div className="flex items-center gap-6">
-              <span className="font-tamil">பதிவு மற்றும் ஆய்வு ஆவணம்</span>
+              <span className="font-tamil">பத�� மற்றும் ஆய்வு ஆவணம்</span>
               <span>AUDITED 2026</span>
             </div>
           </div>

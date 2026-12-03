@@ -81,7 +81,13 @@ const databaseSocket = async (
       connection.setNoDelay(true);
       resolve(connection as unknown as postgres.SocketLike);
     });
-    connection.once('error', reject);
+    connection.once('error', (error) => {
+      // A DoH answer can be stale or intercepted. Drop it on a failed connect
+      // so the next attempt re-resolves instead of reusing a dead address for
+      // the full cache window.
+      fallbackAddresses.delete(host);
+      reject(error);
+    });
   });
 };
 

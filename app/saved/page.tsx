@@ -44,17 +44,17 @@ export default function SavedPage() {
 
   return (
     <AppShell activeNav="saved">
-      <div className="max-w-[860px] mx-auto px-4 md:px-6 py-8 space-y-6">
+      <div className="max-w-[880px] mx-auto px-4 md:px-8 py-10 space-y-6">
         {/* Navigation & Archival Breadcrumb */}
         <div className="flex items-center justify-between">
           <Link
             href="/map"
-            className="inline-flex items-center gap-1.5 text-[12px] font-semibold tracking-[0.72px] text-[#5c5f5a] hover:text-[#1c1c1a] no-underline"
+            className="inline-flex items-center gap-1.5 text-[12px] font-semibold tracking-[0.04em] text-[#525650] hover:text-[#153e31] no-underline transition-colors"
           >
             <img src="/assets/figma/v2/s16-imgContainer.svg" alt="" width={11} height={11} />
             <span>Map / வரைபடம்</span>
           </Link>
-          <span className="font-mono text-[12px] tracking-[0.6px] uppercase text-[#5c5f5a]">
+          <span className="font-mono text-[11px] tracking-[0.04em] uppercase text-[#7d8179]">
             ARCHIVE REF: TN-CBE-SAVED
           </span>
         </div>
@@ -62,21 +62,21 @@ export default function SavedPage() {
         {/* Header Section */}
         <div className="space-y-3">
           <div className="flex flex-wrap items-baseline gap-3">
-            <h1 className="text-[30px] md:text-[32px] font-semibold tracking-[-0.8px] text-[#1c1c1a]">
+            <h1 className="font-display text-[32px] font-semibold tracking-[-0.02em] text-[#181917]">
               Saved
             </h1>
-            <span className="font-tamil text-[20px] text-[#5c5f5a]">/ சேமிக்கப்பட்டவை</span>
-            <span className="ml-auto bg-[#dee0da] px-2.5 py-0.5 rounded-[12px] font-mono text-[12px] text-[#404945]">
+            <span className="font-tamil text-[20px] text-[#525650]">/ சேமிக்கப்பட்டவை</span>
+            <span className="ml-auto bg-[#eae6de] border border-[#e6e1d8] px-3 py-1 rounded-full font-mono text-[11.5px] text-[#41453f] tabular-nums">
               {hydrated ? `${items.length} verified ${items.length === 1 ? 'place' : 'places'}` : '…'}
             </span>
           </div>
 
-          <div className="bg-[#f6f3ef] rounded-[4px] px-4 py-2.5 flex items-start gap-2.5 border border-[#e5e2de]">
+          <div className="bg-[#f2efe9] rounded-[12px] px-4 py-3 flex items-start gap-2.5 border border-[#e6e1d8]">
             <img src="/assets/figma/v2/s16-imgContainer1.svg" alt="" width={14} height={12} className="mt-1 shrink-0" />
-            <p className="text-[13px] text-[#5c5f5a] leading-[20px]">
+            <p className="text-[13px] text-[#525650] leading-[20px]">
               Saved on this device only.{' '}
               <span className="font-tamil">/ இந்தச் சாதனத்தில் மட்டும் சேமிக்கப்படுகிறது.</span>{' '}
-              <span className="font-mono text-[12px] text-[#404945]">
+              <span className="font-mono text-[11.5px] text-[#41453f]">
                 Stored in client localStorage without tracking.
               </span>
             </p>
@@ -85,24 +85,24 @@ export default function SavedPage() {
 
         {/* Saved List / Empty State */}
         {hydrated && items.length === 0 ? (
-          <div className="bg-white rounded-[8px] border border-[#e5e2de] shadow-sm p-10 text-center space-y-3">
-            <p className="text-[16px] font-semibold text-[#1c1c1a]">
+          <div className="bg-white rounded-[16px] border border-[#e6e1d8] atlas-shadow-card p-10 text-center space-y-3">
+            <p className="font-display text-[19px] font-semibold text-[#181917]">
               Nothing saved yet. Tap Save on any dossier.
             </p>
-            <p className="font-tamil text-[14px] text-[#5c5f5a]">
+            <p className="font-tamil text-[14px] text-[#525650]">
               இன்னும் எதுவும் சேமிக்கப்படவில்லை. ஏதேனும் ஒரு விவரத்தில் Save அழுத்துங்கள்.
             </p>
             <div className="pt-2">
               <Link
                 href="/map"
-                className="inline-flex items-center justify-center px-5 py-2.5 rounded-[4px] bg-[#003729] text-white text-[12px] font-semibold uppercase tracking-[0.6px] no-underline"
+                className="inline-flex items-center justify-center px-5 py-2.5 rounded-[10px] bg-[#153e31] hover:bg-[#0e2c22] text-[#faf8f4] text-[12.5px] font-semibold tracking-[0.02em] no-underline transition-colors atlas-shadow-sm"
               >
                 {language === 'ta' ? 'வரைபடத்தைத் திற' : 'Explore Map'}
               </Link>
             </div>
           </div>
         ) : (
-          <div className="bg-white rounded-[8px] border border-[#e5e2de] shadow-sm divide-y divide-[#e5e2de] overflow-hidden">
+          <div className="bg-white rounded-[14px] border border-[#e6e1d8] atlas-shadow-sm divide-y divide-[#e6e1d8] overflow-hidden">
             {items.map((item) => {
               const inPack = Boolean(packSlugs[item.slug]);
               const verifiedDate = item.lastVerifiedAt
@@ -116,34 +116,34 @@ export default function SavedPage() {
               return (
                 <article
                   key={item.slug}
-                  className="p-4 flex flex-wrap items-center justify-between gap-4 hover:bg-[#fcf9f5] transition-colors"
+                  className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 hover:bg-[#faf8f4] transition-colors"
                 >
                   <Link
                     href={`/place/${item.slug}`}
-                    className="flex items-center gap-4 flex-1 min-w-[240px] no-underline"
+                    className="flex items-center gap-4 flex-1 min-w-[240px] no-underline group"
                   >
-                    <div className="size-[64px] rounded-[2px] bg-[#ebe8e4] overflow-hidden shrink-0 flex items-center justify-center">
+                    <div className="size-[72px] rounded-[10px] bg-[#eae6de] border border-[#e6e1d8] overflow-hidden shrink-0 flex items-center justify-center">
                       {item.thumbnailUrl ? (
                         <img
                           src={item.thumbnailUrl}
                           alt={item.name[language] || item.name.en}
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-cover transition-transform duration-300 atlas-ease group-hover:scale-[1.05]"
                         />
                       ) : (
-                        <span className="font-mono text-[9px] text-[#5c5f5a]">ARCHIVE</span>
+                        <span className="font-mono text-[9px] text-[#7d8179]">ARCHIVE</span>
                       )}
                     </div>
 
                     <div className="min-w-0 space-y-1">
-                      <h2 className="text-[16px] font-semibold text-[#1c1c1a] truncate">
+                      <h2 className="font-display text-[17px] font-semibold text-[#181917] truncate">
                         {item.name.en}{' '}
-                        <span className="font-tamil font-normal text-[#5c5f5a]">
+                        <span className="font-tamil font-normal text-[14px] text-[#525650]">
                           / {item.name.ta}
                         </span>
                       </h2>
 
                       {item.distanceText && (
-                        <p className="font-mono text-[12px] text-[#5c5f5a] truncate">
+                        <p className="text-[12.5px] font-medium text-[#525650] truncate tabular-nums">
                           {item.distanceText}
                         </p>
                       )}
@@ -153,7 +153,7 @@ export default function SavedPage() {
                           <AccessBadge status={item.accessStatus} lang={language} size="xs" />
                         )}
                         {inPack && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[#bbedd9] text-[#003729] font-mono text-[10px] font-bold">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#e1ede7] border border-[#b9d6c8] text-[#153e31] font-mono text-[10px] font-semibold">
                             <img src="/assets/figma/v2/s16-imgContainer3.svg" alt="" width={8} height={8} />
                             <span>In offline pack</span>
                           </span>
@@ -162,7 +162,7 @@ export default function SavedPage() {
                           <FacetBadge key={f} facet={f} lang={language} />
                         ))}
                         {verifiedDate && (
-                          <span className="font-mono text-[11px] text-[#5c5f5a]">
+                          <span className="text-[11.5px] text-[#7d8179] tabular-nums">
                             Audited {verifiedDate}
                           </span>
                         )}
@@ -173,7 +173,7 @@ export default function SavedPage() {
                   <button
                     type="button"
                     onClick={() => handleRemove(item.slug)}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[4px] border border-[#e5e2de] hover:border-[#ba1a1a]/40 hover:text-[#93000a] text-[12px] text-[#5c5f5a] cursor-pointer shrink-0"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] border border-[#e6e1d8] hover:border-[#c53924]/40 hover:bg-[#fbe9e5]/40 hover:text-[#8e2c1b] text-[12px] font-medium text-[#525650] cursor-pointer shrink-0 transition-all duration-200"
                   >
                     <img src="/assets/figma/v2/s16-imgContainer2.svg" alt="" width={11} height={12} />
                     <span>Remove / நீக்கு</span>
@@ -185,12 +185,12 @@ export default function SavedPage() {
         )}
 
         {/* Footer CTA Card -> S17 */}
-        <div className="bg-[#f6f3ef] border border-[#e5e2de] rounded-[8px] p-6 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-start gap-3 max-w-[360px]">
+        <div className="bg-[#f2efe9] border border-[#e6e1d8] rounded-[16px] p-6 flex flex-wrap items-center justify-between gap-4 atlas-shadow-sm">
+          <div className="flex items-start gap-3 max-w-[380px]">
             <img src="/assets/figma/v2/s16-imgContainer4.svg" alt="" width={15} height={18} className="mt-1 shrink-0" />
             <div>
-              <h2 className="text-[16px] font-semibold text-[#1c1c1a]">Ready for the field?</h2>
-              <p className="text-[13px] text-[#5c5f5a] leading-[20px] mt-1">
+              <h2 className="font-display text-[17px] font-semibold text-[#181917]">Ready for the field?</h2>
+              <p className="text-[13px] text-[#525650] leading-[20px] mt-1">
                 Bundle verified places with offline dossiers into an archival transit packet for
                 zero-connectivity zones.
               </p>
@@ -199,14 +199,14 @@ export default function SavedPage() {
 
           <Link
             href="/trip-pack"
-            className="h-[46px] px-6 rounded-[4px] bg-[#1e4e3f] hover:bg-[#003729] text-white font-semibold text-[12px] uppercase tracking-[0.6px] inline-flex items-center gap-2 no-underline transition-colors"
+            className="h-[46px] px-6 rounded-[10px] bg-[#153e31] hover:bg-[#0e2c22] text-[#faf8f4] font-semibold text-[12.5px] tracking-[0.02em] inline-flex items-center gap-2 no-underline transition-all duration-200 atlas-ease atlas-shadow-sm"
           >
-            <span>BUILD A TRIP PACK / தொகுப்பு</span>
+            <span>Build a Trip Pack / தொகுப்பு</span>
             <img src="/assets/figma/v2/s16-imgContainer5.svg" alt="" width={12} height={12} />
           </Link>
         </div>
 
-        <p className="text-center font-mono text-[11px] text-[#5c5f5a]">
+        <p className="text-center font-mono text-[11px] text-[#7d8179]">
           Survives offline reload. Clearing browser storage will purge these local bookmarks.
         </p>
       </div>

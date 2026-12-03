@@ -22,8 +22,48 @@ export const parseRegionBbox = (raw: string): Bbox => {
 
 export const REGION_BBOX = parseRegionBbox(env.REGION_BBOX);
 
-export const inRegion = (lat: number, lon: number, bbox: Bbox = REGION_BBOX): boolean =>
-  lat >= bbox.minLat && lat <= bbox.maxLat && lon >= bbox.minLon && lon <= bbox.maxLon;
+/**
+ * Coarse 60 km survey perimeter polygon around Coimbatore district and the
+ * adjacent Western Ghats hills (Mettupalayam, Siruvani, Pollachi, Valparai, Topslip).
+ */
+export const COIMBATORE_60KM_RING: Point[] = [
+  [76.42, 11.48],
+  [76.95, 11.62],
+  [77.48, 11.48],
+  [77.62, 11.0],
+  [77.45, 10.45],
+  [77.1, 10.22],
+  [76.68, 10.28],
+  [76.48, 10.82],
+  [76.42, 11.48],
+];
+
+export const COIMBATORE_REGION_GEOJSON = {
+  type: 'Polygon' as const,
+  coordinates: [COIMBATORE_60KM_RING],
+};
+
+export const pointInPolygon = (lon: number, lat: number, ring: Point[] = COIMBATORE_60KM_RING): boolean => {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+    const xi = ring[i][0];
+    const yi = ring[i][1];
+    const xj = ring[j][0];
+    const yj = ring[j][1];
+    const intersects = yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi + 1e-12) + xi;
+    if (intersects) inside = !inside;
+  }
+  return inside;
+};
+
+export const inRegion = (lat: number, lon: number, bbox: Bbox = REGION_BBOX): boolean => {
+  const inBox = lat >= bbox.minLat && lat <= bbox.maxLat && lon >= bbox.minLon && lon <= bbox.maxLon;
+  if (!inBox) return false;
+  if (bbox === REGION_BBOX) {
+    return pointInPolygon(lon, lat, COIMBATORE_60KM_RING);
+  }
+  return true;
+};
 
 export const parseBbox = (raw: string | null | undefined): Bbox | null => {
   if (!raw) return null;

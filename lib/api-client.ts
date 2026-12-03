@@ -93,7 +93,11 @@ export const api = {
 
   place: (slug: string, lang?: Language) => {
     const suffix = lang ? `?lang=${lang}` : '';
-    return fetchJson<{ place: Dossier; lang: Language }>(`${API_BASE}/places/${slug}${suffix}`);
+    return fetchJson<{ place: Dossier; lang: Language }>(`${API_BASE}/places/${slug}${suffix}`, {
+      // Dossiers change when a place is re-verified; revalidate instead of
+      // letting the browser serve a stale copy with old images or access data.
+      cache: 'no-cache',
+    });
   },
 
   // Search
@@ -175,7 +179,7 @@ export const api = {
 
   locationStatus: () => fetchJson<LocationStatusResponse>(`${API_BASE}/location/status`),
 
-  // Social Media Recommendations (Google Places New + YouTube + Instagram)
+  // Social Media Recommendations (Google Places New + YouTube + Instagram + Facebook)
   socialRecommend: (params?: {
     query?: string;
     instagramUrl?: string;

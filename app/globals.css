@@ -1,30 +1,36 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,400&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Tamil:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 
 @theme {
-  --color-background: #fcf9f5;
-  --color-foreground: #1c1c1a;
+  --color-background: #faf8f4;
+  --color-foreground: #181917;
   --color-card: #ffffff;
-  --color-card-foreground: #1c1c1a;
+  --color-card-foreground: #181917;
   --color-popover: #ffffff;
-  --color-popover-foreground: #1c1c1a;
-  --color-primary: #003729;
-  --color-primary-foreground: #fcf9f5;
-  --color-secondary: #f6f3ef;
-  --color-secondary-foreground: #1c1c1a;
-  --color-muted: #f0edea;
-  --color-muted-foreground: #5c5f5a;
+  --color-popover-foreground: #181917;
+  --color-primary: #153e31;
+  --color-primary-foreground: #faf8f4;
+  --color-secondary: #f2efe9;
+  --color-secondary-foreground: #181917;
+  --color-muted: #eae6de;
+  --color-muted-foreground: #525650;
   --color-accent: #1e4e3f;
-  --color-accent-foreground: #fcf9f5;
-  --color-destructive: #dc2626;
+  --color-accent-foreground: #faf8f4;
+  --color-terracotta: #c45a28;
+  --color-sage-wash: #e1ede7;
+  --color-destructive: #c53924;
   --color-destructive-foreground: #fafafa;
-  --color-border: #e5e2de;
-  --color-input: #e5e2de;
-  --color-ring: #003729;
-  --radius: 0.5rem;
-  
-  --font-sans: 'Inter', system-ui, sans-serif;
-  --font-mono: 'Space Mono', monospace;
+  --color-border: #e6e1d8;
+  --color-input: #e6e1d8;
+  --color-ring: #153e31;
+  --color-adventure: #e87947;
+  --color-adventure-bg: #fff4f0;
+  --color-adventure-foreground: #c45a28;
+  --radius: 0.625rem;
+
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
   --font-tamil: 'Noto Sans Tamil', sans-serif;
 }
 
@@ -42,6 +48,11 @@
     color: var(--color-foreground);
     font-family: var(--font-sans);
     font-feature-settings: "rlig" 1, "calt" 1;
+    -webkit-font-smoothing: antialiased;
+  }
+  .font-display {
+    font-family: var(--font-display);
+    font-variation-settings: "opsz" 32;
   }
   .font-mono {
     font-family: var(--font-mono);
@@ -57,11 +68,11 @@
     width: 100%;
     height: 100%;
   }
-  
+
   .content-stretch {
     width: 100%;
   }
-  
+
   .text-balance {
     text-wrap: balance;
   }
@@ -73,9 +84,111 @@
     padding-inline: clamp(1rem, 2.5vw, 3rem);
   }
 
+  .atlas-ease {
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .atlas-shadow-sm {
+    box-shadow: 0 1px 2px rgba(21, 62, 49, 0.04), 0 1px 1px rgba(24, 25, 23, 0.03);
+  }
+
+  .atlas-shadow-card {
+    box-shadow: 0 1px 3px rgba(21, 62, 49, 0.05), 0 8px 20px -6px rgba(21, 62, 49, 0.08);
+  }
+
+  .atlas-shadow-float {
+    box-shadow: 0 16px 40px -10px rgba(21, 62, 49, 0.16), 0 4px 12px -2px rgba(24, 25, 23, 0.06);
+  }
+
+  /* NEW: Adventurous elevation utilities */
+  .atlas-shadow-flat {
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+  }
+
+  .atlas-shadow-elevation {
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  }
+
+  .atlas-shadow-strong {
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+  }
+
+  .atlas-shadow-adventure {
+    box-shadow: 0 4px 20px rgba(232, 121, 71, 0.3);
+  }
+
+  .atlas-shadow-adventure-strong {
+    box-shadow: 0 8px 30px rgba(232, 121, 71, 0.4);
+  }
+
+  .atlas-shadow-glow {
+    box-shadow: 0 0 20px rgba(232, 121, 71, 0.2);
+  }
+
+  .atlas-scroll::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .atlas-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .atlas-scroll::-webkit-scrollbar-thumb {
+    background: #d5cfc4;
+    border-radius: 9999px;
+  }
+  .atlas-scroll::-webkit-scrollbar-thumb:hover {
+    background: #b9b2a5;
+  }
+
   @media (min-width: 1024px) {
     .atlas-split-panel {
-      height: clamp(500px, calc(100dvh - 230px), 880px);
+      height: clamp(520px, calc(100dvh - 220px), 880px);
     }
+  }
+
+  /* NEW: Adventurous border utilities */
+  .border-adventure {
+    border-color: #e87947;
+  }
+
+  .border-adventure-light {
+    border-color: #f4a279;
+  }
+
+  .bg-adventure {
+    background: linear-gradient(135deg, #ffe8e0 0%, #f4a279 100%);
+  }
+
+  .bg-adventure-subtle {
+    background: #fff4f0;
+  }
+
+  .bg-gradient-adventure {
+    background: linear-gradient(135deg, #e87947 0%, #c45a28 100%);
+  }
+
+  .text-adventure {
+    color: #e87947;
+  }
+
+  .text-adventure-light {
+    color: #f4a279;
+  }
+
+  .bg-white {
+    background-color: #ffffff;
+  }
+
+  .hover\:bg-adventure-hover:hover {
+    background: linear-gradient(135deg, #ffd0c5 0%, #f4a279 100%);
+  }
+
+  .hover\:text-adventure-hover:hover {
+    color: #f4a279;
+  }
+
+  .focus-visible\:outline-adventure:focus-visible {
+    outline: 2px solid #e87947;
+    outline-offset: 2px;
   }
 }

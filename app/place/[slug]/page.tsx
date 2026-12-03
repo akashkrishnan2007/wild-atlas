@@ -289,19 +289,19 @@ export default function PlaceDossierPage() {
       {toastMsg && (
         <div
           role="status"
-          className="fixed bottom-20 md:bottom-6 right-6 z-50 bg-[#003729] text-white px-4 py-2.5 rounded-[4px] shadow-lg text-[13px] font-medium"
+          className="fixed bottom-20 md:bottom-6 right-6 z-50 bg-[#153e31] text-[#faf8f4] px-4 py-2.5 rounded-[10px] atlas-shadow-float text-[13px] font-medium"
         >
           {toastMsg}
         </div>
       )}
 
-      <article className="max-w-[860px] mx-auto px-4 md:px-12 py-8 md:py-10 space-y-8 pb-24 md:pb-12">
+      <article className="max-w-[880px] mx-auto px-4 md:px-12 py-8 md:py-12 space-y-9 pb-24 md:pb-14">
         {/* SECTION 1: HEADER */}
-        <header className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2 font-mono text-[12px] tracking-[0.6px] uppercase text-[#5c5f5a]">
+        <header className="space-y-3.5">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] tracking-[0.04em] uppercase text-[#525650]">
             <span>FIELD DOSSIER</span>
             <span>{'//'}</span>
-            <span className="font-bold text-[#1e4e3f]">REF: {place.slug.toUpperCase()}</span>
+            <span className="font-semibold text-[#153e31]">REF: {place.slug.toUpperCase()}</span>
             {place.accessPointLabel[language] && (
               <>
                 <span>{'//'}</span>
@@ -309,17 +309,17 @@ export default function PlaceDossierPage() {
               </>
             )}
             {offlineSyncedAt && (
-              <span className="ml-auto bg-[#bbedd9] text-[#003729] px-2 py-0.5 rounded-[2px] font-bold">
+              <span className="ml-auto bg-[#e1ede7] border border-[#b9d6c8] text-[#153e31] px-2.5 py-0.5 rounded-full font-semibold">
                 Offline copy
               </span>
             )}
           </div>
 
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="font-tamil text-[28px] md:text-[32px] font-semibold tracking-[-0.6px] text-[#1c1c1a] leading-[40px]">
+          <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
+            <h1 className={`text-[30px] md:text-[36px] font-semibold tracking-[-0.02em] text-[#181917] leading-[1.2] ${language === 'ta' ? 'font-tamil' : 'font-display'}`}>
               {language === 'ta' ? place.name.ta : place.name.en}
             </h1>
-            <span className="text-[18px] md:text-[20px] text-[#5c5f5a]">
+            <span className={`text-[18px] md:text-[21px] text-[#525650] ${language === 'ta' ? '' : 'font-tamil'}`}>
               {language === 'ta' ? place.name.en : place.name.ta}
             </span>
           </div>
@@ -329,7 +329,7 @@ export default function PlaceDossierPage() {
               <FacetBadge key={facet} facet={facet} lang={language} showDot />
             ))}
             <AccessBadge status={place.accessStatus} lang={language} size="md" />
-            <span className="bg-[#f0edea] px-2.5 py-1 rounded-[4px] font-mono text-[11px] text-[#1e4e3f] flex items-center gap-1.5">
+            <span className="bg-[#f2efe9] border border-[#e6e1d8] px-3 py-1 rounded-full text-[11.5px] font-medium text-[#153e31] flex items-center gap-1.5 tabular-nums">
               <img src="/assets/figma/v2/s6-imgContainer2.svg" alt="" width={9} height={11} />
               <span>
                 {language === 'ta'
@@ -342,27 +342,27 @@ export default function PlaceDossierPage() {
 
         {/* SECTION 2: ONE-LINE HOOK */}
         <section>
-          <p className="italic text-[16px] leading-[26px] text-[#5c5f5a] max-w-[686px]">
+          <p className="font-display italic text-[17px] md:text-[18px] leading-[1.65] text-[#525650] max-w-[686px]">
             &ldquo;{place.summary[language] || place.summary.en}&rdquo;
           </p>
         </section>
 
         {/* SECTION 3: HERO IMAGE (ONLY if licence + attribution exist) */}
         {heroImage && (
-          <section className="space-y-2">
-            <div className="relative w-full h-[260px] md:h-[360px] rounded-[6px] overflow-hidden bg-[#ebe8e4] border border-[#e5e2de]">
+          <section className="space-y-2.5">
+            <div className="relative w-full h-[260px] md:h-[380px] rounded-[16px] overflow-hidden bg-[#eae6de] border border-[#e6e1d8] atlas-shadow-card">
               <img
                 src={heroImage.url}
                 alt={place.name[language] || place.name.en}
                 className="w-full h-full object-cover"
               />
               {place.accessStatus !== 'RESTRICTED' && (
-                <div className="absolute bottom-3 right-3 bg-[#1c1c1a]/80 text-white px-2.5 py-1 rounded-[2px] font-mono text-[11px]">
+                <div className="absolute bottom-3.5 right-3.5 bg-[#181917]/80 backdrop-blur-sm text-[#faf8f4] px-3 py-1 rounded-[8px] font-mono text-[11px] tabular-nums">
                   LAT {place.accessPoint.lat.toFixed(4)}° N · LON {place.accessPoint.lon.toFixed(4)}° E
                 </div>
               )}
             </div>
-            <p className="font-mono text-[11px] text-[#5c5f5a]">
+            <p className="font-mono text-[11px] text-[#7d8179]">
               Photo: {heroImage.attribution} · {heroImage.license}
             </p>
           </section>
@@ -376,12 +376,12 @@ export default function PlaceDossierPage() {
                 href={mapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="h-[42px] px-4 rounded-[4px] bg-[#003729] hover:bg-[#1e4e3f] text-white text-[12px] font-semibold uppercase tracking-[0.6px] inline-flex items-center gap-2 no-underline"
+                className="h-[44px] px-5 rounded-[10px] bg-[#153e31] hover:bg-[#0e2c22] text-[#faf8f4] text-[12.5px] font-semibold tracking-[0.02em] inline-flex items-center gap-2 no-underline transition-all duration-200 atlas-ease atlas-shadow-sm"
               >
-                <span>{language === 'ta' ? 'வரைபடத்தில் திற' : 'OPEN IN MAPS'}</span>
+                <span>{language === 'ta' ? 'வரைபடத்தில் திற' : 'Open in Maps'}</span>
               </a>
             ) : (
-              <span className="h-[42px] px-4 rounded-[4px] bg-[#ebe8e4] text-[#5c5f5a] text-[12px] font-mono uppercase inline-flex items-center">
+              <span className="h-[44px] px-5 rounded-[10px] bg-[#eae6de] text-[#525650] text-[12px] font-mono uppercase inline-flex items-center">
                 RESTRICTED — NO PUBLIC ROUTE
               </span>
             )}
@@ -389,75 +389,75 @@ export default function PlaceDossierPage() {
             <button
               type="button"
               onClick={handleToggleSave}
-              className={`h-[42px] px-4 rounded-[4px] border text-[12px] font-semibold uppercase tracking-[0.6px] cursor-pointer ${
+              className={`h-[44px] px-4.5 rounded-[10px] border text-[12.5px] font-semibold cursor-pointer transition-all duration-200 atlas-ease ${
                 saved
-                  ? 'bg-[#bbedd9] border-[#003729] text-[#003729]'
-                  : 'bg-white border-[#e5e2de] text-[#1c1c1a] hover:bg-[#f6f3ef]'
+                  ? 'bg-[#e1ede7] border-[#153e31] text-[#153e31]'
+                  : 'bg-white border-[#e6e1d8] text-[#181917] hover:bg-[#f2efe9]'
               }`}
             >
-              {saved ? (language === 'ta' ? 'சேமிக்கப்பட்டது' : 'SAVED') : language === 'ta' ? 'சேமி' : 'SAVE'}
+              {saved ? (language === 'ta' ? 'சேமிக்கப்பட்டது' : 'Saved') : language === 'ta' ? 'சேமி' : 'Save'}
             </button>
 
             <button
               type="button"
               onClick={handleShare}
-              className="h-[42px] px-4 rounded-[4px] border border-[#e5e2de] bg-white hover:bg-[#f6f3ef] text-[#1c1c1a] text-[12px] font-semibold uppercase tracking-[0.6px] cursor-pointer"
+              className="h-[44px] px-4.5 rounded-[10px] border border-[#e6e1d8] bg-white hover:bg-[#f2efe9] text-[#181917] text-[12.5px] font-semibold cursor-pointer transition-all duration-200 atlas-ease"
             >
-              {language === 'ta' ? 'பகிர்' : 'SHARE'}
+              {language === 'ta' ? 'பகிர்' : 'Share'}
             </button>
 
             <button
               type="button"
               onClick={() => setIsCorrectionOpen(true)}
-              className="h-[42px] px-4 rounded-[4px] border border-[#ba1a1a]/30 bg-[#ffdad6]/30 hover:bg-[#ffdad6]/60 text-[#93000a] text-[12px] font-semibold uppercase tracking-[0.6px] cursor-pointer ml-auto"
+              className="h-[44px] px-4.5 rounded-[10px] border border-[#f2c6bc] bg-[#fbe9e5]/55 hover:bg-[#fbe9e5] text-[#8e2c1b] text-[12.5px] font-semibold cursor-pointer ml-auto transition-all duration-200 atlas-ease"
             >
-              {language === 'ta' ? 'இது தவறு' : 'THIS IS WRONG'}
+              {language === 'ta' ? 'இது தவறு' : 'This is wrong'}
             </button>
           </div>
 
-          <div className="bg-[#f6f3ef] border border-[#e5e2de] rounded-[4px] px-4 py-2.5 font-mono text-[11px] text-[#5c5f5a]">
+          <div className="bg-[#f2efe9] border border-[#e6e1d8] rounded-[10px] px-4 py-2.5 text-[12px] text-[#525650]">
             {language === 'ta'
               ? 'தூரம் நகர மையத்திலிருந்து அணுகல் புள்ளி வரை. நேரம் ஓட்டும் நேரம் மட்டும்.'
               : 'Distance is town centre to access point. Times are driving only.'}
           </div>
 
           {/* 3-Slot Stat Row (always 3 slots; UNKNOWN in grey when missing) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="bg-white border border-[#e5e2de] rounded-[4px] p-4">
-              <p className="font-mono text-[10px] uppercase tracking-[0.6px] text-[#5c5f5a] mb-1">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div className="bg-white border border-[#e6e1d8] rounded-[12px] atlas-shadow-sm p-4">
+              <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#7d8179] mb-1">
                 {primaryTown ? `${primaryTown.name[language]} → ACCESS` : 'TOWN → ACCESS'}
               </p>
               <p
-                className={`text-[18px] font-semibold ${
-                  primaryTown ? 'text-[#1c1c1a]' : 'text-[#8c918d] font-mono'
+                className={`text-[20px] font-semibold tabular-nums ${
+                  primaryTown ? 'text-[#181917]' : 'text-[#7d8179] font-mono text-[16px]'
                 }`}
               >
                 {primaryTown ? `${primaryTown.roadKm} km` : 'UNKNOWN'}
               </p>
             </div>
 
-            <div className="bg-white border border-[#e5e2de] rounded-[4px] p-4">
-              <p className="font-mono text-[10px] uppercase tracking-[0.6px] text-[#5c5f5a] mb-1">
+            <div className="bg-white border border-[#e6e1d8] rounded-[12px] atlas-shadow-sm p-4">
+              <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#7d8179] mb-1">
                 {language === 'ta' ? 'பயண நேரம்' : 'DRIVE TIME'}
               </p>
               <p
-                className={`text-[18px] font-semibold ${
-                  primaryTown ? 'text-[#1c1c1a]' : 'text-[#8c918d] font-mono'
+                className={`text-[20px] font-semibold tabular-nums ${
+                  primaryTown ? 'text-[#181917]' : 'text-[#7d8179] font-mono text-[16px]'
                 }`}
               >
                 {primaryTown ? `${primaryTown.driveMinutes} min` : 'UNKNOWN'}
               </p>
             </div>
 
-            <div className="bg-white border border-[#e5e2de] rounded-[4px] p-4">
-              <p className="font-mono text-[10px] uppercase tracking-[0.6px] text-[#5c5f5a] mb-1">
+            <div className="bg-white border border-[#e6e1d8] rounded-[12px] atlas-shadow-sm p-4">
+              <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#7d8179] mb-1">
                 {language === 'ta' ? 'கடைசி மைல்' : 'LAST MILE'}
               </p>
               <p
-                className={`text-[18px] font-semibold ${
+                className={`text-[20px] font-semibold tabular-nums ${
                   place.lastMile.km !== null || lastMileSurfaceLabel
-                    ? 'text-[#1c1c1a]'
-                    : 'text-[#8c918d] font-mono'
+                    ? 'text-[#181917]'
+                    : 'text-[#7d8179] font-mono text-[16px]'
                 }`}
               >
                 {place.lastMile.km !== null
@@ -469,54 +469,54 @@ export default function PlaceDossierPage() {
         </section>
 
         {/* SECTION 5: THE STORY */}
-        <section className="space-y-2 max-w-[686px]">
-          <h2 className="text-[20px] font-semibold text-[#1c1c1a]">
+        <section className="space-y-2.5 max-w-[686px]">
+          <h2 className="font-display text-[22px] font-semibold text-[#181917]">
             {language === 'ta' ? 'பின்னணி கதை' : 'The Story'}{' '}
             {language === 'en' && (
-              <span className="font-tamil text-[15px] font-normal text-[#5c5f5a] ml-1">
+              <span className="font-tamil text-[15px] font-normal text-[#525650] ml-1">
                 / பின்னணி கதை
               </span>
             )}
           </h2>
-          <p className="text-[15px] leading-[1.75] text-[#1c1c1a] font-tamil">
+          <p className={`text-[15.5px] leading-[1.75] text-[#181917] ${language === 'ta' ? 'font-tamil' : ''}`}>
             {place.story[language] || place.story.en || 'No summary story recorded yet.'}
           </p>
         </section>
 
         {/* SECTION 6: WHAT IS DOCUMENTED (claims with source + grade chip) */}
-        <section className="space-y-3">
-          <div className="flex items-baseline justify-between border-b border-[#e5e2de] pb-2">
-            <h2 className="text-[20px] font-semibold text-[#1c1c1a]">
+        <section className="space-y-3.5">
+          <div className="flex items-baseline justify-between border-b border-[#e6e1d8] pb-2.5">
+            <h2 className="font-display text-[22px] font-semibold text-[#181917]">
               {language === 'ta' ? 'ஆவணப்படுத்தப்பட்டவை' : 'What is documented'}{' '}
               {language === 'en' && (
-                <span className="font-tamil text-[15px] font-normal text-[#5c5f5a] ml-1">
+                <span className="font-tamil text-[15px] font-normal text-[#525650] ml-1">
                   / ஆவணப்படுத்தப்பட்டவை
                 </span>
               )}
             </h2>
-            <span className="font-mono text-[11px] uppercase text-[#5c5f5a]">
+            <span className="font-mono text-[10.5px] uppercase text-[#7d8179]">
               RECORD ACCREDITATION
             </span>
           </div>
 
           {place.body.documented?.[language] && (
-            <p className="text-[14px] leading-[1.75] text-[#404945] max-w-[686px] font-tamil">
+            <p className={`text-[15px] leading-[1.75] text-[#41453f] max-w-[686px] ${language === 'ta' ? 'font-tamil' : ''}`}>
               {place.body.documented[language]}
             </p>
           )}
 
           {documentedClaims.length > 0 ? (
-            <div className="bg-white border border-[#e5e2de] rounded-[6px] divide-y divide-[#e5e2de]">
+            <div className="bg-white border border-[#e6e1d8] rounded-[14px] atlas-shadow-sm divide-y divide-[#e6e1d8] overflow-hidden">
               {documentedClaims.map((claim) => {
                 const src = claim.sourceId ? sourceById.get(claim.sourceId) : null;
                 if (!src) return null;
                 return (
-                  <div key={claim.id} className="p-4 flex items-start justify-between gap-4">
+                  <div key={claim.id} className="p-4 sm:p-5 flex items-start justify-between gap-4">
                     <div className="space-y-1">
-                      <p className="font-mono text-[10px] uppercase tracking-[0.6px] text-[#5c5f5a]">
+                      <p className="font-mono text-[10.5px] uppercase tracking-[0.04em] text-[#7d8179]">
                         {src.kind} · {src.title}
                       </p>
-                      <p className="text-[14px] leading-[1.75] text-[#1c1c1a] font-tamil">
+                      <p className={`text-[14.5px] leading-[1.7] text-[#181917] ${language === 'ta' ? 'font-tamil' : ''}`}>
                         {claim.statement[language] || claim.statement.en}
                       </p>
                     </div>
@@ -527,7 +527,7 @@ export default function PlaceDossierPage() {
             </div>
           ) : (
             !place.body.documented?.[language] && (
-              <p className="font-mono text-[12px] text-[#8c918d]">
+              <p className="font-mono text-[12px] text-[#7d8179]">
                 UNKNOWN — No source-attributed claims recorded.
               </p>
             )
@@ -536,17 +536,17 @@ export default function PlaceDossierPage() {
 
         {/* SECTION 7: WHAT IS TOLD (Lore, tinted block, always attributed) */}
         {(loreClaims.length > 0 || place.body.lore?.[language]) && (
-          <section className="bg-[#e4eee9]/60 border-l-4 border-[#003729] rounded-r-[6px] p-5 space-y-2.5">
-            <h2 className="italic text-[16px] font-semibold text-[#1c1c1a]">
+          <section className="bg-[#e1ede7]/65 border-l-4 border-[#153e31] rounded-r-[12px] p-5 sm:p-6 space-y-2.5">
+            <h2 className="font-display italic text-[18px] font-semibold text-[#181917]">
               {language === 'ta' ? 'கூறப்படுபவை' : 'What is told'}{' '}
               {language === 'en' && (
-                <span className="font-tamil not-italic text-[14px] font-normal text-[#5c5f5a] ml-1">
+                <span className="font-tamil not-italic text-[14px] font-normal text-[#525650] ml-1">
                   / கூறப்படுபவை
                 </span>
               )}
             </h2>
             {place.body.lore?.[language] && (
-              <p className="text-[14px] leading-[1.75] text-[#1c1c1a] font-tamil">
+              <p className={`text-[14.5px] leading-[1.75] text-[#181917] ${language === 'ta' ? 'font-tamil' : ''}`}>
                 {place.body.lore[language]}
               </p>
             )}
@@ -555,10 +555,10 @@ export default function PlaceDossierPage() {
               if (!src) return null;
               return (
                 <div key={claim.id} className="space-y-1 pt-1">
-                  <p className="text-[14px] leading-[1.75] text-[#1c1c1a] font-tamil">
+                  <p className={`text-[14.5px] leading-[1.75] text-[#181917] ${language === 'ta' ? 'font-tamil' : ''}`}>
                     {claim.statement[language] || claim.statement.en}
                   </p>
-                  <p className="font-mono text-[11px] text-[#5c5f5a]">
+                  <p className="font-mono text-[11px] text-[#525650]">
                     Source: {src.title} (Grade {src.grade})
                   </p>
                 </div>
@@ -568,31 +568,31 @@ export default function PlaceDossierPage() {
         )}
 
         {/* SECTION 8: GETTING THERE */}
-        <section className="space-y-3">
-          <h2 className="text-[20px] font-semibold text-[#1c1c1a]">
+        <section className="space-y-3.5">
+          <h2 className="font-display text-[22px] font-semibold text-[#181917]">
             {language === 'ta' ? 'அங்கு செல்வது எப்படி' : 'Getting there'}{' '}
             {language === 'en' && (
-              <span className="font-tamil text-[15px] font-normal text-[#5c5f5a] ml-1">
+              <span className="font-tamil text-[15px] font-normal text-[#525650] ml-1">
                 / அங்கு செல்வது எப்படி
               </span>
             )}
           </h2>
-          <div className="bg-white border border-[#e5e2de] rounded-[6px] p-5 space-y-4 text-[14px]">
+          <div className="bg-white border border-[#e6e1d8] rounded-[14px] atlas-shadow-sm p-5 sm:p-6 space-y-4 text-[14.5px]">
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.6px] text-[#5c5f5a] mb-1">
+              <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#7d8179] mb-1">
                 ROUTE &amp; ACCESS POINT
               </p>
-              <p className="text-[#1c1c1a] leading-[1.7] font-tamil">
+              <p className={`text-[#181917] leading-[1.7] ${language === 'ta' ? 'font-tamil' : ''}`}>
                 {place.body.gettingThere?.[language] ||
                   place.accessPointLabel[language] ||
                   'UNKNOWN'}
               </p>
             </div>
-            <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.6px] text-[#5c5f5a] mb-1">
+            <div className="pt-3 border-t border-[#e6e1d8]">
+              <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#7d8179] mb-1">
                 LAST MILE
               </p>
-              <p className="text-[#1c1c1a] leading-[1.7] font-tamil">
+              <p className={`text-[#181917] leading-[1.7] ${language === 'ta' ? 'font-tamil' : ''}`}>
                 {place.lastMile.note?.[language] ||
                   (place.lastMile.km !== null
                     ? `${place.lastMile.km} km ${lastMileSurfaceLabel ?? ''} (${place.lastMile.minutes ?? '?'} min)`
@@ -603,38 +603,38 @@ export default function PlaceDossierPage() {
         </section>
 
         {/* SECTION 9: WHERE TO BASE YOURSELF */}
-        <section className="space-y-3">
-          <h2 className="text-[20px] font-semibold text-[#1c1c1a]">
+        <section className="space-y-3.5">
+          <h2 className="font-display text-[22px] font-semibold text-[#181917]">
             {language === 'ta' ? 'எங்கு தங்கலாம்' : 'Where to base yourself'}{' '}
             {language === 'en' && (
-              <span className="font-tamil text-[15px] font-normal text-[#5c5f5a] ml-1">
+              <span className="font-tamil text-[15px] font-normal text-[#525650] ml-1">
                 / எங்கு தங்கலாம்
               </span>
             )}
           </h2>
 
           {place.baseTowns.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
               {place.baseTowns.slice(0, 3).map((town) => (
                 <div
                   key={town.slug}
-                  className="bg-white border border-[#e5e2de] rounded-[6px] p-4 space-y-2"
+                  className="bg-white border border-[#e6e1d8] rounded-[14px] atlas-shadow-sm p-4.5 space-y-2"
                 >
-                  <div className="flex items-center gap-1.5 font-semibold text-[15px] text-[#1c1c1a]">
+                  <div className="flex items-center gap-1.5 font-display font-semibold text-[16px] text-[#181917]">
                     <img src="/assets/figma/v2/s6-imgContainer3.svg" alt="" width={11} height={13} />
                     <span>{town.name[language] || town.name.en}</span>
                   </div>
-                  <p className="font-mono text-[12px] text-[#1e4e3f]">
+                  <p className="font-mono text-[12px] text-[#153e31] font-medium tabular-nums">
                     {town.roadKm} km · {town.driveMinutes} min
                   </p>
-                  <p className="text-[13px] text-[#404945] leading-[20px] font-tamil">
+                  <p className="text-[13px] text-[#41453f] leading-[1.55] font-tamil">
                     {town.character[language] || town.character.en}
                   </p>
-                  <div className="flex flex-wrap gap-1 pt-1">
+                  <div className="flex flex-wrap gap-1.5 pt-1">
                     {town.services.slice(0, 4).map((svc) => (
                       <span
                         key={svc}
-                        className="px-1.5 py-0.5 rounded-[2px] bg-[#f6f3ef] font-mono text-[10px] text-[#5c5f5a]"
+                        className="px-2 py-0.5 rounded-[6px] bg-[#f2efe9] border border-[#e6e1d8] font-mono text-[10px] text-[#525650]"
                       >
                         {SERVICE_META[svc]?.[language] ?? svc}
                       </span>
@@ -644,39 +644,39 @@ export default function PlaceDossierPage() {
               ))}
             </div>
           ) : (
-            <p className="font-mono text-[12px] text-[#8c918d]">
+            <p className="font-mono text-[12px] text-[#7d8179]">
               UNKNOWN — No eligible base towns matched in matrix.
             </p>
           )}
         </section>
 
         {/* SECTION 10: PRACTICAL */}
-        <section className="space-y-3">
-          <h2 className="text-[20px] font-semibold text-[#1c1c1a]">
+        <section className="space-y-3.5">
+          <h2 className="font-display text-[22px] font-semibold text-[#181917]">
             {language === 'ta' ? 'நடைமுறை தகவல்' : 'Practical'}{' '}
             {language === 'en' && (
-              <span className="font-tamil text-[15px] font-normal text-[#5c5f5a] ml-1">
+              <span className="font-tamil text-[15px] font-normal text-[#525650] ml-1">
                 / நடைமுறை தகவல்
               </span>
             )}
           </h2>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="bg-white border border-[#e5e2de] rounded-[6px] p-4 space-y-1">
-              <p className="font-mono text-[10px] uppercase tracking-[0.6px] text-[#5c5f5a]">HOURS</p>
-              <p className={`text-[15px] font-semibold ${hoursText === 'UNKNOWN' ? 'text-[#8c918d] font-mono' : 'text-[#1c1c1a]'}`}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="bg-white border border-[#e6e1d8] rounded-[12px] atlas-shadow-sm p-4.5 space-y-1">
+              <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#7d8179]">HOURS</p>
+              <p className={`text-[15.5px] font-semibold ${hoursText === 'UNKNOWN' ? 'text-[#7d8179] font-mono' : 'text-[#181917]'}`}>
                 {hoursText}
               </p>
               {place.accessWindow.closedDays && (
-                <p className="text-[12px] text-[#5c5f5a]">Closed: {place.accessWindow.closedDays}</p>
+                <p className="text-[12.5px] text-[#525650]">Closed: {place.accessWindow.closedDays}</p>
               )}
             </div>
 
-            <div className="bg-white border border-[#e5e2de] rounded-[6px] p-4 space-y-1">
-              <p className="font-mono text-[10px] uppercase tracking-[0.6px] text-[#5c5f5a]">
+            <div className="bg-white border border-[#e6e1d8] rounded-[12px] atlas-shadow-sm p-4.5 space-y-1">
+              <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#7d8179]">
                 ENTRY &amp; PERMIT
               </p>
-              <p className="text-[15px] font-semibold text-[#1c1c1a]">
+              <p className="text-[15.5px] font-semibold text-[#181917]">
                 {place.accessWindow.permitRequired
                   ? language === 'ta'
                     ? 'அனுமதி தேவை'
@@ -686,24 +686,24 @@ export default function PlaceDossierPage() {
                     : 'No Prior Permit Listed'}
               </p>
               {place.accessWindow.permitNote?.[language] && (
-                <p className="text-[12px] text-[#5c5f5a] font-tamil">
+                <p className="text-[12.5px] text-[#525650] font-tamil">
                   {place.accessWindow.permitNote[language]}
                 </p>
               )}
             </div>
 
-            <div className="bg-white border border-[#e5e2de] rounded-[6px] p-4 space-y-1">
-              <p className="font-mono text-[10px] uppercase tracking-[0.6px] text-[#5c5f5a]">SEASON</p>
-              <p className={`text-[15px] font-semibold ${seasonText === 'UNKNOWN' ? 'text-[#8c918d] font-mono' : 'text-[#1c1c1a]'}`}>
+            <div className="bg-white border border-[#e6e1d8] rounded-[12px] atlas-shadow-sm p-4.5 space-y-1">
+              <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#7d8179]">SEASON</p>
+              <p className={`text-[15.5px] font-semibold ${seasonText === 'UNKNOWN' ? 'text-[#7d8179] font-mono' : 'text-[#181917]'}`}>
                 {seasonText}
               </p>
             </div>
 
-            <div className="bg-white border border-[#e5e2de] rounded-[6px] p-4 space-y-1">
-              <p className="font-mono text-[10px] uppercase tracking-[0.6px] text-[#5c5f5a]">
+            <div className="bg-white border border-[#e6e1d8] rounded-[12px] atlas-shadow-sm p-4.5 space-y-1">
+              <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#7d8179]">
                 NIGHT TRANSIT &amp; NOTES
               </p>
-              <p className="text-[14px] font-semibold text-[#1c1c1a]">
+              <p className="text-[15px] font-semibold text-[#181917]">
                 {place.accessWindow.nightDrivingBanned
                   ? language === 'ta'
                     ? 'இரவுப் பயணம் தடை'
@@ -713,7 +713,7 @@ export default function PlaceDossierPage() {
                     : 'Standard Ghat Caution'}
               </p>
               {place.body.practical?.[language] && (
-                <p className="text-[12px] text-[#5c5f5a] font-tamil">
+                <p className="text-[12.5px] text-[#525650] font-tamil">
                   {place.body.practical[language]}
                 </p>
               )}
@@ -723,11 +723,11 @@ export default function PlaceDossierPage() {
 
         {/* SECTION 11: SENSITIVITY NOTE (required when culturalStatus != SECULAR or carryingCapacityNote set) */}
         {(place.culturalStatus !== 'SECULAR' || place.carryingCapacityNote) && (
-          <section className="bg-[#fef3c7]/70 border border-[#fde68a] rounded-[6px] p-4 space-y-1">
-            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.6px] text-[#92400e]">
+          <section className="bg-[#fbf1dc]/80 border border-[#f0dba8] rounded-[12px] p-4.5 space-y-1.5">
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.04em] text-[#855108]">
               SENSITIVITY &amp; ECOLOGICAL PROTOCOL · {place.culturalStatus}
             </p>
-            <p className="text-[13px] leading-[22px] text-[#1c1c1a] font-tamil">
+            <p className="text-[13.5px] leading-[1.65] text-[#181917] font-tamil">
               {place.carryingCapacityNote?.[language] ||
                 (language === 'ta'
                   ? 'இது பண்பாட்டு / சுற்றுச்சூழல் முக்கியத்துவம் வாய்ந்த இடம். உள்ளூர் விதிகளை மதிக்கவும்.'
@@ -738,33 +738,33 @@ export default function PlaceDossierPage() {
 
         {/* SECTION 12: ARCHIVAL SOURCES & VERIFICATION */}
         <section className="space-y-4 pt-2">
-          <div className="flex items-baseline justify-between border-b border-[#e5e2de] pb-2">
-            <h2 className="text-[20px] font-semibold text-[#1c1c1a]">
+          <div className="flex items-baseline justify-between border-b border-[#e6e1d8] pb-2.5">
+            <h2 className="font-display text-[22px] font-semibold text-[#181917]">
               {language === 'ta' ? 'மூல ஆவணங்கள்' : 'Archival Sources & Verification'}
             </h2>
-            <span className="font-mono text-[11px] uppercase text-[#5c5f5a]">AUDITED RECORD</span>
+            <span className="font-mono text-[10.5px] uppercase text-[#7d8179]">AUDITED RECORD</span>
           </div>
 
-          <div className="bg-white border border-[#e5e2de] rounded-[6px] overflow-x-auto">
-            <table className="w-full text-left border-collapse text-[13px]">
+          <div className="bg-white border border-[#e6e1d8] rounded-[14px] atlas-shadow-sm overflow-x-auto">
+            <table className="w-full text-left border-collapse text-[13.5px]">
               <thead>
-                <tr className="bg-[#f6f3ef] border-b border-[#e5e2de] font-mono text-[11px] uppercase text-[#5c5f5a]">
-                  <th className="py-2.5 px-4">Citation Document</th>
-                  <th className="py-2.5 px-4">Authority / Kind</th>
-                  <th className="py-2.5 px-4 text-right">Grade</th>
+                <tr className="bg-[#f2efe9] border-b border-[#e6e1d8] font-mono text-[10.5px] uppercase text-[#525650]">
+                  <th className="py-3 px-4">Citation Document</th>
+                  <th className="py-3 px-4">Authority / Kind</th>
+                  <th className="py-3 px-4 text-right">Grade</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#e5e2de]">
+              <tbody className="divide-y divide-[#e6e1d8]">
                 {place.sources.length > 0 ? (
                   place.sources.map((src) => (
-                    <tr key={src.id}>
-                      <td className="py-3 px-4 font-medium text-[#1c1c1a]">
+                    <tr key={src.id} className="hover:bg-[#faf8f4] transition-colors">
+                      <td className="py-3.5 px-4 font-medium text-[#181917]">
                         {src.url ? (
                           <a
                             href={src.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-[#003729] hover:underline"
+                            className="text-[#153e31] hover:underline"
                           >
                             {src.title}
                           </a>
@@ -772,15 +772,15 @@ export default function PlaceDossierPage() {
                           src.title
                         )}
                       </td>
-                      <td className="py-3 px-4 text-[#5c5f5a]">{src.kind}</td>
-                      <td className="py-3 px-4 text-right">
+                      <td className="py-3.5 px-4 text-[#525650]">{src.kind}</td>
+                      <td className="py-3.5 px-4 text-right">
                         <GradeBadge grade={src.grade} />
                       </td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={3} className="py-4 px-4 font-mono text-[12px] text-[#8c918d]">
+                    <td colSpan={3} className="py-4 px-4 font-mono text-[12px] text-[#7d8179]">
                       UNKNOWN — No archival citations listed.
                     </td>
                   </tr>
@@ -789,21 +789,21 @@ export default function PlaceDossierPage() {
             </table>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-[12px] font-mono text-[#5c5f5a]">
-            <span>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-[12px] text-[#525650]">
+            <span className="tabular-nums">
               Last verified {verifiedDate} by {place.verifiedBy} ·{' '}
               <span className="font-tamil">
                 கடைசி சரிபார்ப்பு {verifiedDate} — {place.verifiedBy}
               </span>
             </span>
             <div className="flex items-center gap-4">
-              <Link href="/method" className="text-[#003729] underline">
+              <Link href="/method" className="text-[#153e31] font-medium underline">
                 {language === 'ta' ? 'ஆய்வு முறை' : 'How we verify'}
               </Link>
               <button
                 type="button"
                 onClick={() => setIsCorrectionOpen(true)}
-                className="text-[#93000a] font-semibold underline cursor-pointer"
+                className="text-[#8e2c1b] font-semibold underline cursor-pointer"
               >
                 This is wrong / இது தவறு
               </button>
@@ -813,13 +813,13 @@ export default function PlaceDossierPage() {
       </article>
 
       {/* Mobile Sticky Action Bar */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-sm border-t border-[#e5e2de] px-3 py-2 flex items-center gap-2">
+      <div className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#faf8f4]/95 backdrop-blur-md border-t border-[#e6e1d8] px-3 py-2.5 flex items-center gap-2">
         {mapsUrl && (
           <a
             href={mapsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex-1 h-[40px] rounded-[4px] bg-[#003729] text-white text-[11px] font-semibold uppercase flex items-center justify-center no-underline"
+            className="flex-1 h-[42px] rounded-[10px] bg-[#153e31] text-[#faf8f4] text-[12px] font-semibold flex items-center justify-center no-underline"
           >
             Open in maps
           </a>
@@ -827,21 +827,21 @@ export default function PlaceDossierPage() {
         <button
           type="button"
           onClick={handleToggleSave}
-          className="h-[40px] px-3 rounded-[4px] border border-[#e5e2de] bg-white text-[11px] font-semibold uppercase"
+          className="h-[42px] px-3.5 rounded-[10px] border border-[#e6e1d8] bg-white text-[12px] font-semibold"
         >
           {saved ? 'Saved' : 'Save'}
         </button>
         <button
           type="button"
           onClick={handleShare}
-          className="h-[40px] px-3 rounded-[4px] border border-[#e5e2de] bg-white text-[11px] font-semibold uppercase"
+          className="h-[42px] px-3.5 rounded-[10px] border border-[#e6e1d8] bg-white text-[12px] font-semibold"
         >
           Share
         </button>
         <button
           type="button"
           onClick={() => setIsCorrectionOpen(true)}
-          className="h-[40px] px-3 rounded-[4px] border border-[#ba1a1a]/30 text-[#93000a] text-[11px] font-semibold uppercase"
+          className="h-[42px] px-3.5 rounded-[10px] border border-[#f2c6bc] bg-[#fbe9e5]/60 text-[#8e2c1b] text-[12px] font-semibold"
         >
           Wrong?
         </button>

@@ -9,6 +9,9 @@ import { place } from './place';
 export const signalSource = [
   'YOUTUBE', 'REDDIT', 'NEWS_RSS', 'TAMIL_BLOG', 'OSM_NOTES',
   'WIKIMEDIA', 'INSTAGRAM_HASHTAG', 'FACEBOOK_GROUP', 'TIKTOK', 'USER_SUBMISSION',
+  // General open-web discovery through Firecrawl search. Stored as its own
+  // source so Scout triage can tell it apart from publisher RSS feeds.
+  'WEB_SEARCH',
 ] as const;
 
 export type SignalSource = (typeof signalSource)[number];

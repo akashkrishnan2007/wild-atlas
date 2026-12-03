@@ -1,7 +1,16 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : undefined) ||
+  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined) ||
+  'http://localhost:3000';
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: 'Wild Atlas — Coimbatore District Field Companion',
   description: 'Sourced, bilingual, access-aware dossiers for Coimbatore district and 60 km radius.',
   keywords: ['Coimbatore', 'travel', 'nature', 'waterfalls', 'temples', 'trekking', 'Tamil Nadu'],
@@ -9,10 +18,14 @@ export const metadata: Metadata = {
   creator: 'Wild Atlas',
   publisher: 'Wild Atlas',
   robots: 'index, follow',
+  icons: {
+    icon: '/assets/figma/wild-atlas-emblem.png',
+    apple: '/assets/figma/wild-atlas-emblem.png',
+  },
   openGraph: {
     type: 'website',
     locale: 'en_IN',
-    url: 'https://wildatlas.in',
+    url: '/',
     siteName: 'Wild Atlas',
     title: 'Wild Atlas — Coimbatore District Field Companion',
     description: 'Sourced, bilingual, access-aware dossiers for Coimbatore district and 60 km radius.',
@@ -39,7 +52,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#003729',
+  themeColor: '#153e31',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
@@ -58,7 +71,7 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
       </head>
-      <body className="min-h-screen bg-[#fcf9f5] text-[#1c1c1a]">
+      <body className="min-h-screen bg-[#faf8f4] text-[#181917] selection:bg-[#e1ede7] selection:text-[#153e31]">
         {children}
       </body>
     </html>

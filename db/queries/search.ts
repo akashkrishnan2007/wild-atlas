@@ -96,7 +96,7 @@ export const searchPlaceCards = async (opts: SearchQueryOptions): Promise<PlaceC
     conditions.push(textCondition(hasText ? q : '', opts.placeHint ?? null));
   }
   if (facets.length > 0) {
-    conditions.push(sql`p.facets && ${facets}::text[]`);
+    conditions.push(sql`p.facets && ${sql.param(facets)}::text[]`);
   }
   if (opts.town && opts.withinMinutes) {
     conditions.push(sql`pt.drive_minutes <= ${opts.withinMinutes}`);

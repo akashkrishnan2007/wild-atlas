@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic';
 
 export default function MapPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#fcf9f5]" />}>
+    <Suspense fallback={<div className="min-h-screen bg-[#faf8f4]" />}>
       <MapHomeClient />
     </Suspense>
   );

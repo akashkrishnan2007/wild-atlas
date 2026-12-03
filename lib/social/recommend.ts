@@ -11,6 +11,7 @@ import {
   type GooglePlace,
 } from '@/lib/places/google-places';
 import type { Facet } from '@/lib/taxonomy';
+import { discoverFacebookPosts, type FacebookRecommendationItem } from './facebook';
 import {
   analyzeInstagramUrl,
   discoverInstagramMedia,
@@ -37,7 +38,7 @@ export interface SocialRecommendedPlace {
   directionsUrl: string;
   wikipedia: WikipediaHistory | null;
   matchedSignals: Array<{
-    platform: 'YOUTUBE' | 'INSTAGRAM';
+    platform: 'YOUTUBE' | 'INSTAGRAM' | 'FACEBOOK';
     title: string;
     url: string;
   }>;
@@ -60,10 +61,12 @@ export interface SocialRecommendationsResponse {
   places: SocialRecommendedPlace[];
   youtube: YouTubeRecommendationItem[];
   instagram: InstagramSignalItem[];
+  facebook: FacebookRecommendationItem[];
   providers: {
     googlePlaces: 'active' | 'unconfigured';
     youtube: 'youtube_api' | 'firecrawl_oembed' | 'none';
     instagram: 'graph_api' | 'firecrawl' | 'none';
+    facebook: 'firecrawl' | 'none';
     instagramOAuth: {
       configuredForDeploy: boolean;
       redirectUri: string;
@@ -75,6 +78,7 @@ export interface SocialRecommendationsResponse {
 async function persistDiscoveredSignals(
   ytItems: YouTubeRecommendationItem[],
   igItems: InstagramSignalItem[],
+  fbItems: FacebookRecommendationItem[],
 ): Promise<void> {
   try {
     for (const item of ytItems.slice(0, 8)) {
@@ -112,6 +116,24 @@ async function persistDiscoveredSignals(
         )
       `);
     }
+
+    for (const item of fbItems.slice(0, 8)) {
+      await db.execute(sql`
+        INSERT INTO signal (source, source_id, url, title, raw_text, language, status, geo_hint)
+        SELECT
+          'FACEBOOK_GROUP',
+          ${item.id},
+          ${item.url},
+          ${item.title},
+          ${`${item.title}\n\n${item.caption}`},
+          'en',
+          'RAW',
+          ${JSON.stringify({ nameVariants: item.mentionedLocations })}::jsonb
+        WHERE NOT EXISTS (
+          SELECT 1 FROM signal WHERE source = 'FACEBOOK_GROUP' AND source_id = ${item.id}
+        )
+      `);
+    }
   } catch {
     // Non-blocking: recommendations still return even if signal archival skips
   }
@@ -146,44 +168,46 @@ export async function getSocialRecommendations(
       ? { lat: input.lat, lng: input.lon }
       : { lat: 11.0168, lng: 76.9558 };
 
-  const [catalogNearby, catalogSearch, googleResults, ytDiscovery, igDiscovery] = await Promise.all([
-    typeof input.lat === 'number' && typeof input.lon === 'number'
-      ? getNearbyPlaceCards({
-          lat: input.lat,
-          lon: input.lon,
-          radiusM: input.radiusM ?? 25000,
-          facets: input.facets,
-          limit: 12,
-        }).catch(() => [])
-      : Promise.resolve([]),
-    searchPlaceCards({
-      q: input.query?.trim() || '',
-      facets: input.facets ?? [],
-      limit: 12,
-    }).catch(() => []),
-    (async (): Promise<GooglePlace[]> => {
-      if (input.query?.trim() || extractedTerms.length > 0) {
-        return searchPlacesByText(
-          `${effectiveQuery} near Coimbatore Tamil Nadu`,
-          center,
-          input.radiusM ?? 50000,
-        );
-      }
-      if (typeof input.lat === 'number' && typeof input.lon === 'number') {
-        return searchPlacesNearby(
-          center.lat,
-          center.lng,
-          input.radiusM ?? 25000,
-          undefined,
-          undefined,
-          'DISTANCE',
-        );
-      }
-      return getTrendingPlacesInRegion();
-    })(),
-    discoverYouTubeVideos({ query: effectiveQuery, limit: 6 }),
-    discoverInstagramMedia({ query: effectiveQuery, limit: 6 }),
-  ]);
+  const [catalogNearby, catalogSearch, googleResults, ytDiscovery, igDiscovery, fbDiscovery] =
+    await Promise.all([
+      typeof input.lat === 'number' && typeof input.lon === 'number'
+        ? getNearbyPlaceCards({
+            lat: input.lat,
+            lon: input.lon,
+            radiusM: input.radiusM ?? 25000,
+            facets: input.facets,
+            limit: 12,
+          }).catch(() => [])
+        : Promise.resolve([]),
+      searchPlaceCards({
+        q: input.query?.trim() || '',
+        facets: input.facets ?? [],
+        limit: 12,
+      }).catch(() => []),
+      (async (): Promise<GooglePlace[]> => {
+        if (input.query?.trim() || extractedTerms.length > 0) {
+          return searchPlacesByText(
+            `${effectiveQuery} near Coimbatore Tamil Nadu`,
+            center,
+            input.radiusM ?? 50000,
+          );
+        }
+        if (typeof input.lat === 'number' && typeof input.lon === 'number') {
+          return searchPlacesNearby(
+            center.lat,
+            center.lng,
+            input.radiusM ?? 25000,
+            undefined,
+            undefined,
+            'DISTANCE',
+          );
+        }
+        return getTrendingPlacesInRegion();
+      })(),
+      discoverYouTubeVideos({ query: effectiveQuery, limit: 6 }),
+      discoverInstagramMedia({ query: effectiveQuery, limit: 6 }),
+      discoverFacebookPosts({ query: effectiveQuery, limit: 6 }),
+    ]);
 
   const combinedIg = analyzedInstagramUrl
     ? [
@@ -194,8 +218,11 @@ export async function getSocialRecommendations(
       ]
     : igDiscovery.items;
 
-  if (input.persistSignals !== false && (ytDiscovery.items.length > 0 || combinedIg.length > 0)) {
-    void persistDiscoveredSignals(ytDiscovery.items, combinedIg);
+  if (
+    input.persistSignals !== false &&
+    (ytDiscovery.items.length > 0 || combinedIg.length > 0 || fbDiscovery.items.length > 0)
+  ) {
+    void persistDiscoveredSignals(ytDiscovery.items, combinedIg, fbDiscovery.items);
   }
 
   const recommendations: SocialRecommendedPlace[] = [];
@@ -203,17 +230,41 @@ export async function getSocialRecommendations(
 
   const collectSignalsForPlace = (name: string) => {
     const matched: SocialRecommendedPlace['matchedSignals'] = [];
+    let youtubeCount = 0;
+    let instagramCount = 0;
+    let facebookCount = 0;
+
     for (const yt of ytDiscovery.items) {
-      if (matchesLocationName(name, yt.mentionedLocations) || yt.title.toLowerCase().includes(name.toLowerCase().split(' ')[0])) {
+      if (youtubeCount >= 2) break;
+      if (
+        matchesLocationName(name, yt.mentionedLocations) ||
+        yt.title.toLowerCase().includes(name.toLowerCase().split(' ')[0])
+      ) {
         matched.push({ platform: 'YOUTUBE', title: yt.title, url: yt.url });
+        youtubeCount += 1;
       }
     }
     for (const ig of combinedIg) {
-      if (matchesLocationName(name, ig.mentionedLocations) || ig.caption.toLowerCase().includes(name.toLowerCase().split(' ')[0])) {
+      if (instagramCount >= 2) break;
+      if (
+        matchesLocationName(name, ig.mentionedLocations) ||
+        ig.caption.toLowerCase().includes(name.toLowerCase().split(' ')[0])
+      ) {
         matched.push({ platform: 'INSTAGRAM', title: ig.title, url: ig.url });
+        instagramCount += 1;
       }
     }
-    return matched.slice(0, 4);
+    for (const fb of fbDiscovery.items) {
+      if (facebookCount >= 2) break;
+      if (
+        matchesLocationName(name, fb.mentionedLocations) ||
+        fb.title.toLowerCase().includes(name.toLowerCase().split(' ')[0])
+      ) {
+        matched.push({ platform: 'FACEBOOK', title: fb.title, url: fb.url });
+        facebookCount += 1;
+      }
+    }
+    return matched.slice(0, 6);
   };
 
   for (const card of [...catalogNearby, ...catalogSearch]) {
@@ -253,10 +304,10 @@ export async function getSocialRecommendations(
 
   for (const gp of googleResults) {
     const mapped = googlePlaceToPlaceCard(gp);
-    const normalizedName = mapped.name.en.toLowerCase().trim();
-    if (seenKeys.has(mapped.slug) || recommendations.some((r) => r.name.toLowerCase() === normalizedName)) {
+    if (seenKeys.has(gp.place_id) || seenKeys.has(mapped.slug)) {
       continue;
     }
+    seenKeys.add(gp.place_id);
     seenKeys.add(mapped.slug);
 
     const dist =
@@ -311,10 +362,12 @@ export async function getSocialRecommendations(
     places: topPlaces,
     youtube: ytDiscovery.items,
     instagram: combinedIg,
+    facebook: fbDiscovery.items,
     providers: {
       googlePlaces: process.env.GOOGLE_PLACES_API_KEY ? 'active' : 'unconfigured',
       youtube: ytDiscovery.mode,
       instagram: igDiscovery.mode,
+      facebook: fbDiscovery.mode,
       instagramOAuth: {
         configuredForDeploy: Boolean(metaCfg.clientId && metaCfg.configId && metaCfg.redirectUri),
         redirectUri: metaCfg.redirectUri,

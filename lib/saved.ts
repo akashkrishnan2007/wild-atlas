@@ -20,13 +20,34 @@ export type SavedPlaceEntry = {
 
 const STORAGE_KEY = 'wild-atlas-saved-places';
 
+/**
+ * Older seed content used reserved `.example` image URLs. Drop those (and any
+ * other non-http values) so a stale saved entry cannot trigger CSP errors or
+ * broken thumbnails.
+ */
+function safeThumbnailUrl(value: unknown): string | null {
+  if (typeof value !== 'string' || !value) return null;
+  try {
+    const url = new URL(value, 'https://wild-atlas.local');
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    if (url.hostname.endsWith('.example') || url.hostname.endsWith('.invalid')) return null;
+    return value;
+  } catch {
+    return null;
+  }
+}
+
 function readAll(): SavedPlaceEntry[] {
   if (typeof window === 'undefined') return [];
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    return (parsed as SavedPlaceEntry[]).map((item) => ({
+      ...item,
+      thumbnailUrl: safeThumbnailUrl(item.thumbnailUrl),
+    }));
   } catch {
     return [];
   }
@@ -74,7 +95,7 @@ export function savePlace(place: Omit<SavedPlaceEntry, 'savedAt'> | PlaceCard): 
     accessStatus: place.accessStatus,
     accessPointLabel: place.accessPointLabel,
     lastVerifiedAt: place.lastVerifiedAt,
-    thumbnailUrl: place.thumbnailUrl ?? null,
+    thumbnailUrl: safeThumbnailUrl(place.thumbnailUrl),
     distanceText,
     savedAt: new Date().toISOString(),
   };

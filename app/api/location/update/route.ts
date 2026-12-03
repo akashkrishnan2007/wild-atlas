@@ -47,17 +47,19 @@ export async function POST(request: Request): Promise<Response> {
     const facets = body.facets ?? prefs.facets;
     const inCurrentRegion = inRegion(body.lat, body.lon);
 
-    const dbPlaces = await getNearbyPlaceCards({
-      lat: body.lat,
-      lon: body.lon,
-      radiusM,
-      facets,
-      limit: body.limit ?? 30,
-      recommendableOnly: true,
-    });
+    const dbPlaces = inCurrentRegion
+      ? await getNearbyPlaceCards({
+          lat: body.lat,
+          lon: body.lon,
+          radiusM,
+          facets,
+          limit: body.limit ?? 30,
+          recommendableOnly: true,
+        })
+      : [];
 
     const places = [...dbPlaces];
-    if (places.length < 3 && inCurrentRegion) {
+    if (places.length < 3) {
       const gpNearby = await searchPlacesNearby(
         body.lat,
         body.lon,
@@ -66,10 +68,12 @@ export async function POST(request: Request): Promise<Response> {
         undefined,
         'DISTANCE',
       );
-      const seenNames = new Set(places.map((p) => p.name.en.toLowerCase().trim()));
+      const seenIds = new Set(places.map((p) => p.slug));
       for (const gp of gpNearby) {
-        if (seenNames.has(gp.name.toLowerCase().trim())) continue;
-        seenNames.add(gp.name.toLowerCase().trim());
+        const gpSlug = `google-${gp.place_id}`;
+        if (seenIds.has(gp.place_id) || seenIds.has(gpSlug)) continue;
+        seenIds.add(gp.place_id);
+        seenIds.add(gpSlug);
         places.push(toNearbyPlaceCard(gp, { lat: body.lat, lon: body.lon }));
         if (places.length >= (body.limit ?? 30)) break;
       }

@@ -1,7 +1,9 @@
-// @ts-nocheck
-import { db } from '@/db/client';
-import { signal, signalSource } from '@/db/schema/signals';
 import { sql } from 'drizzle-orm';
+import { db } from '@/db/client';
+import { place } from '@/db/schema/place';
+import { signal, signalSource } from '@/db/schema/signals';
+import type { SignalSource } from '@/db/schema/signals';
+import { firecrawlSearch, hasFirecrawl } from '@/lib/social/firecrawl';
 
 export interface HarvestResult {
   source: SignalSource;
@@ -10,7 +12,8 @@ export interface HarvestResult {
   errors: string[];
 }
 
-type SignalSource = (typeof signalSource)[number];
+export { signalSource };
+export type { SignalSource };
 
 const RATE_LIMITS: Record<SignalSource, { perMinute: number; perDay: number }> = {
   YOUTUBE: { perMinute: 1, perDay: 100 },
@@ -23,40 +26,132 @@ const RATE_LIMITS: Record<SignalSource, { perMinute: number; perDay: number }> =
   FACEBOOK_GROUP: { perMinute: 1, perDay: 50 },
   TIKTOK: { perMinute: 0, perDay: 0 },
   USER_SUBMISSION: { perMinute: 100, perDay: 10000 },
-  FIRECRAWL: { perMinute: 60, perDay: 1000 },
+  WEB_SEARCH: { perMinute: 20, perDay: 500 },
 };
 
-// Main harvest function - runs all enabled sources
-// Priority: Firecrawl first (always available), then official APIs
+type FirecrawlHarvest = { signalsFound: number; signalsNew: number; errors: string[] };
+
+const EMPTY_HARVEST = (): FirecrawlHarvest => ({
+  signalsFound: 0,
+  signalsNew: 0,
+  errors: [],
+});
+
+/**
+ * Search terms are derived from the reviewed catalog at run time instead of a
+ * hardcoded place list. Generic phrases only fill the remaining slots so the
+ * Scout pipeline keeps working before any place is published.
+ */
+const GENERIC_DISCOVERY_TERMS = [
+  'Coimbatore hidden places',
+  'Coimbatore offbeat waterfalls',
+  'Valparai hidden viewpoints',
+];
+
+const loadDynamicPlaceTerms = async (limit = 6): Promise<string[]> => {
+  try {
+    const rows = await db
+      .select({ nameEn: place.nameEn })
+      .from(place)
+      .orderBy(sql`${place.updatedAt} DESC`)
+      .limit(limit);
+
+    return rows.map((row) => row.nameEn).filter(Boolean);
+  } catch (error) {
+    console.error(
+      '[scout] could not load place terms:',
+      error instanceof Error ? error.message : error,
+    );
+    return [];
+  }
+};
+
+const dynamicQueries = async (suffixes: string[]): Promise<string[]> => {
+  const [places, generic] = await Promise.all([
+    loadDynamicPlaceTerms(),
+    Promise.resolve(GENERIC_DISCOVERY_TERMS),
+  ]);
+  const terms = [...places, ...generic].slice(0, 8);
+  const queries: string[] = [];
+  for (const suffix of suffixes) {
+    for (const term of terms) {
+      queries.push(`${suffix} ${term}`);
+    }
+  }
+  return queries;
+};
+
+const redditIdFromUrl = (url: string): string | null => {
+  const match = url.match(/reddit\.com\/r\/[^/]+\/comments\/([A-Za-z0-9]+)/i);
+  return match ? match[1] : null;
+};
+
+const instagramShortcodeFromUrl = (url: string): string | null => {
+  const match = url.match(/instagram\.com\/(?:p|reel|tv)\/([A-Za-z0-9_-]+)/i);
+  return match ? match[1] : null;
+};
+
+const facebookIdFromUrl = (url: string): string | null => {
+  const match = url.match(/facebook\.com\/(?:[^/]+\/)?(?:posts|videos|photos)\/([A-Za-z0-9._-]+)/i);
+  if (match) return match[1];
+  const fallback = url.replace(/https?:\/\/[^/]+/i, '').replace(/[^A-Za-z0-9]+/g, '-');
+  return fallback.replace(/^-+|-+$/g, '').slice(0, 200) || null;
+};
+
+const insertSignalIfNew = async (input: {
+  source: SignalSource;
+  sourceId: string;
+  url: string;
+  title?: string | null;
+  rawText: string;
+  publishedAt?: Date | null;
+  geoHint?: {
+    lat?: number;
+    lon?: number;
+    precision?: 'EXACT' | 'APPROX' | 'UNKNOWN';
+    nameVariants?: string[];
+    nearestSettlement?: string;
+    district?: string;
+  };
+}): Promise<{ found: boolean; inserted: boolean }> => {
+  const existing = await db
+    .select({ id: signal.id })
+    .from(signal)
+    .where(sql`${signal.source} = ${input.source} AND ${signal.sourceId} = ${input.sourceId}`)
+    .limit(1);
+
+  if (existing.length > 0) return { found: true, inserted: false };
+
+  const text = input.rawText.trim();
+  if (!isCoimbatoreRegionContent(text)) return { found: true, inserted: false };
+
+  await db.insert(signal).values({
+    source: input.source,
+    sourceId: input.sourceId,
+    url: input.url,
+    title: input.title ?? null,
+    rawText: text,
+    language: detectLanguage(text),
+    publishedAt: input.publishedAt ?? new Date(),
+    engagement: {},
+    geoHint: input.geoHint ?? extractGeoHints(text),
+    status: 'RAW',
+  });
+
+  return { found: true, inserted: true };
+};
+
 export async function harvestAllSources(): Promise<HarvestResult[]> {
   const results: HarvestResult[] = [];
 
-  // Firecrawl is always available with the API key
-  try {
-    const firecrawlResult = await harvestFirecrawlSources();
-    results.push(firecrawlResult);
-    console.log(`Harvested FIRECRAWL: ${firecrawlResult.signalsNew} new / ${firecrawlResult.signalsFound} total`);
-    await sleep(1000);
-  } catch (error) {
-    console.error('Harvest failed for FIRECRAWL:', error);
-    results.push({
-      source: 'FIRECRAWL',
-      signalsFound: 0,
-      signalsNew: 0,
-      errors: [error instanceof Error ? error.message : 'Unknown error'],
-    });
-    // Continue with other sources even if Firecrawl fails
-  }
-
-  // Only run official sources if configured
-  const enabledSources = getEnabledSources();
-
-  for (const source of enabledSources) {
+  for (const source of getEnabledSources()) {
     try {
       const result = await harvestSource(source);
       results.push(result);
-      console.log(`Harvested ${source}: ${result.signalsNew} new / ${result.signalsFound} total`);
-      await sleep(2000);
+      console.log(
+        `Harvested ${source}: ${result.signalsNew} new / ${result.signalsFound} total`,
+      );
+      await sleep(1_000);
     } catch (error) {
       console.error(`Harvest failed for ${source}:`, error);
       results.push({
@@ -74,424 +169,214 @@ export async function harvestAllSources(): Promise<HarvestResult[]> {
 function getEnabledSources(): SignalSource[] {
   const sources: SignalSource[] = [];
 
-  // Firecrawl is always enabled (has API key in .env.local)
-  sources.push('FIRECRAWL');
+  // One orchestrator entry runs every Firecrawl-backed harvester exactly once.
+  if (hasFirecrawl()) sources.push('WEB_SEARCH');
 
-  // Official APIs - only if configured (ignore template placeholders)
   const ytKey = process.env.YOUTUBE_API_KEY;
   if (ytKey && !ytKey.startsWith('your_')) sources.push('YOUTUBE');
-  if (process.env.REDDIT_CLIENT_ID && process.env.REDDIT_CLIENT_SECRET) sources.push('REDDIT');
   if (process.env.NEWS_RSS_FEEDS) sources.push('NEWS_RSS');
   if (process.env.TAMIL_BLOG_SOURCES) sources.push('TAMIL_BLOG');
-  // OSM_NOTES always available
   sources.push('OSM_NOTES');
-  sources.push('WIKIMEDIA');
-  // Instagram/Facebook Graph APIs will be added later by user
-  // if (process.env.INSTAGRAM_ACCESS_TOKEN) sources.push('INSTAGRAM_HASHTAG');
-  // if (process.env.FACEBOOK_ACCESS_TOKEN) sources.push('FACEBOOK_GROUP');
 
   return sources;
 }
 
-// Harvest from Firecrawl - supports Reddit, Instagram, Facebook, Google discovery
-export async function harvestFirecrawlSources(): Promise<HarvestResult> {
-  const apiKey = process.env.FIRECRAWL_API_KEY;
-  if (!apiKey) {
-    return { source: 'FIRECRAWL', signalsFound: 0, signalsNew: 0, errors: ['No Firecrawl API key'] };
-  }
+// ===== FIRECRAWL-BACKED HARVESTERS =====
 
+export async function harvestFirecrawlSources(): Promise<HarvestResult> {
   const results: HarvestResult = {
-    source: 'FIRECRAWL',
+    source: 'WEB_SEARCH',
     signalsFound: 0,
     signalsNew: 0,
-    errors: [] as string[],
+    errors: [],
   };
 
-  try {
-    // === FIRECRAWL REDDIT SCRAPING ===
-    const redditSignals = await harvestRedditViaFirecrawl(apiKey);
-    results.signalsFound += redditSignals.signalsFound;
-    results.signalsNew += redditSignals.signalsNew;
-    results.errors.push(...redditSignals.errors);
+  if (!hasFirecrawl()) {
+    results.errors.push('No Firecrawl API key configured.');
+    return results;
+  }
 
-    // === FIRECRAWL INSTAGRAM SCRAPING ===
-    const instagramSignals = await harvestInstagramViaFirecrawl(apiKey);
-    results.signalsFound += instagramSignals.signalsFound;
-    results.signalsNew += instagramSignals.signalsNew;
-    results.errors.push(...instagramSignals.errors);
-
-    // === FIRECRAWL FACEBOOK SCRAPING ===
-    const facebookSignals = await harvestFacebookViaFirecrawl(apiKey);
-    results.signalsFound += facebookSignals.signalsFound;
-    results.signalsNew += facebookSignals.signalsNew;
-    results.errors.push(...facebookSignals.errors);
-
-    // === FIRECRAWL GOOGLE DISCOVERY ===
-    const googleSignals = await harvestGoogleViaFirecrawl(apiKey);
-    results.signalsFound += googleSignals.signalsFound;
-    results.signalsNew += googleSignals.signalsNew;
-    results.errors.push(...googleSignals.errors);
-  } catch (error) {
-    results.errors.push(`Firecrawl harvest error: ${error instanceof Error ? error.message : 'Unknown'}`);
+  for (const harvest of [
+    harvestRedditViaFirecrawl,
+    harvestInstagramViaFirecrawl,
+    harvestFacebookViaFirecrawl,
+    harvestGoogleViaFirecrawl,
+  ]) {
+    try {
+      const partial = await harvest();
+      results.signalsFound += partial.signalsFound;
+      results.signalsNew += partial.signalsNew;
+      results.errors.push(...partial.errors);
+    } catch (error) {
+      results.errors.push(
+        `Firecrawl harvest error: ${error instanceof Error ? error.message : 'Unknown'}`,
+      );
+    }
   }
 
   return results;
 }
 
-// ===== FIRECRAWL REDDIT =====
-export async function harvestRedditViaFirecrawl(apiKey: string): Promise<{ signalsFound: number; signalsNew: number; errors: string[] }> {
-  const errors: string[] = [];
-  let signalsFound = 0;
-  let signalsNew = 0;
+export async function harvestRedditViaFirecrawl(): Promise<FirecrawlHarvest> {
+  const result = EMPTY_HARVEST();
+  const queries = await dynamicQueries(['site:reddit.com']);
+  const terms = queries.slice(0, 2);
 
-  // Scrape relevant subreddits
-  const subreddits = ['tamilnadu', 'indiatravel', 'chennai', 'southindia', 'travelindia'];
+  for (const query of terms) {
+    const search = await firecrawlSearch({ query, limit: 10, location: 'India' });
+    if (!search.ok) {
+      result.errors.push(`Firecrawl Reddit "${query}": ${search.error ?? 'search failed'}`);
+      continue;
+    }
 
-  for (const subreddit of subreddits) {
-    try {
-      // Firecrawl API: scrape subreddit new posts
-      const url = `https://www.reddit.com/r/${subreddit}/new.json?limit=20`;
-      const response = await fetch(url, {
-        headers: {
-          'User-Agent': 'WildAtlas/1.0',
-          'Authorization': `Bearer ${apiKey}`,
-        },
+    for (const entry of search.web) {
+      const sourceId = redditIdFromUrl(entry.url);
+      if (!sourceId) continue;
+
+      const text = `${entry.title ?? ''} ${entry.description ?? ''}`;
+      if (!isCoimbatoreRegionContent(text)) continue;
+
+      const inserted = await insertSignalIfNew({
+        source: 'REDDIT',
+        sourceId,
+        url: entry.url,
+        title: entry.title,
+        rawText: text,
       });
-
-      if (!response.ok) {
-        errors.push(`Firecrawl Reddit ${subreddit}: HTTP ${response.status}`);
-        continue;
-      }
-
-      const data = await response.json();
-
-      for (const post of data.data?.children || []) {
-        const postData = post.data;
-        signalsFound++;
-
-        // Check if already exists
-        const existing = await db
-          .select({ id: signal.id })
-          .from(signal)
-          .where(sql`${signal.source} = 'FIRECRAWL_REDDIT' AND ${signal.sourceId} = ${postData.id}`)
-          .limit(1);
-
-        if (existing.length > 0) continue;
-
-        // Filter for Coimbatore region content
-        const text = `${postData.title} ${postData.selftext || ''}`;
-        if (!isCoimbatoreRegionContent(text)) continue;
-
-        // Extract engagement from Reddit data
-        const engagement = {
-          views: 0,
-          likes: postData.score,
-          comments: postData.num_comments,
-        };
-
-        await db.insert(signal).values({
-          source: 'FIRECRAWL_REDDIT',
-          sourceId: postData.id,
-          url: `https://reddit.com${postData.permalink}`,
-          title: postData.title,
-          rawText: text,
-          language: detectLanguage(text),
-          publishedAt: new Date(postData.created_utc * 1000),
-          engagement: engagement as any,
-          geoHint: extractGeoHints(text),
-          status: 'RAW',
-        });
-
-        signalsNew++;
-      }
-
-      await sleep(500); // Rate limit between subreddits
-    } catch (error) {
-      errors.push(`Firecrawl Reddit r/${subreddit}: ${error instanceof Error ? error.message : 'Unknown'}`);
+      result.signalsFound += inserted.found ? 1 : 0;
+      result.signalsNew += inserted.inserted ? 1 : 0;
     }
   }
 
-  return { signalsFound, signalsNew, errors };
+  return result;
 }
 
-// ===== FIRECRAWL INSTAGRAM =====
-export async function harvestInstagramViaFirecrawl(apiKey: string): Promise<{ signalsFound: number; signalsNew: number; errors: string[] }> {
-  const errors: string[] = [];
-  let signalsFound = 0;
-  let signalsNew = 0;
+export async function harvestInstagramViaFirecrawl(): Promise<FirecrawlHarvest> {
+  const result = EMPTY_HARVEST();
+  const queries = await dynamicQueries(['site:instagram.com/reel']);
+  const terms = queries.slice(0, 2);
 
-  const queries = [
-    'site:instagram.com coimbatore waterfalls',
-    'site:instagram.com valparai tamil nadu',
-    'site:instagram.com siruvani falls',
-  ];
+  for (const query of terms) {
+    const search = await firecrawlSearch({ query, limit: 10, location: 'India' });
+    if (!search.ok) {
+      result.errors.push(`Firecrawl Instagram "${query}": ${search.error ?? 'search failed'}`);
+      continue;
+    }
+
+    for (const entry of search.web) {
+      const sourceId = instagramShortcodeFromUrl(entry.url);
+      if (!sourceId) continue;
+
+      const text = `${entry.title ?? ''} ${entry.description ?? ''}`;
+      if (!isCoimbatoreRegionContent(text)) continue;
+
+      const inserted = await insertSignalIfNew({
+        source: 'INSTAGRAM_HASHTAG',
+        sourceId,
+        url: entry.url,
+        title: entry.title,
+        rawText: text,
+      });
+      result.signalsFound += inserted.found ? 1 : 0;
+      result.signalsNew += inserted.inserted ? 1 : 0;
+    }
+  }
+
+  return result;
+}
+
+export async function harvestFacebookViaFirecrawl(): Promise<FirecrawlHarvest> {
+  const result = EMPTY_HARVEST();
+  const queries = await dynamicQueries(['site:facebook.com']);
+  const terms = queries.slice(0, 2);
+
+  for (const query of terms) {
+    const search = await firecrawlSearch({ query, limit: 10, location: 'India' });
+    if (!search.ok) {
+      result.errors.push(`Firecrawl Facebook "${query}": ${search.error ?? 'search failed'}`);
+      continue;
+    }
+
+    for (const entry of search.web) {
+      if (!/facebook\.com/i.test(entry.url)) continue;
+      const sourceId = facebookIdFromUrl(entry.url);
+      if (!sourceId) continue;
+
+      const text = `${entry.title ?? ''} ${entry.description ?? ''}`;
+      if (!isCoimbatoreRegionContent(text)) continue;
+
+      const inserted = await insertSignalIfNew({
+        source: 'FACEBOOK_GROUP',
+        sourceId,
+        url: entry.url,
+        title: entry.title,
+        rawText: text,
+      });
+      result.signalsFound += inserted.found ? 1 : 0;
+      result.signalsNew += inserted.inserted ? 1 : 0;
+    }
+  }
+
+  return result;
+}
+
+export async function harvestGoogleViaFirecrawl(): Promise<FirecrawlHarvest> {
+  const result = EMPTY_HARVEST();
+  const queries = (await dynamicQueries([''])).slice(0, 3);
 
   for (const query of queries) {
-    try {
-      const response = await fetch('https://api.firecrawl.dev/v1/search', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify({ query, limit: 5 }),
+    const search = await firecrawlSearch({ query, limit: 10, location: 'India' });
+    if (!search.ok) {
+      result.errors.push(`Firecrawl web "${query}": ${search.error ?? 'search failed'}`);
+      continue;
+    }
+
+    for (const entry of search.web) {
+      const text = `${entry.title ?? ''} ${entry.description ?? ''}`;
+      if (!isCoimbatoreRegionContent(text)) continue;
+
+      const sourceId = entry.url.slice(0, 256);
+      const inserted = await insertSignalIfNew({
+        source: 'WEB_SEARCH',
+        sourceId,
+        url: entry.url,
+        title: entry.title,
+        rawText: text,
       });
-
-      if (!response.ok) {
-        errors.push(`Firecrawl Instagram ${query}: HTTP ${response.status}`);
-        continue;
-      }
-
-      const json = await response.json();
-      for (const item of json.data || []) {
-        const postUrl = item.url || '';
-        if (!/instagram\.com/i.test(postUrl)) continue;
-        const match = postUrl.match(/instagram\.com\/(?:p|reel|tv)\/([A-Za-z0-9_-]+)/i);
-        const shortcode = match ? match[1] : Buffer.from(postUrl).toString('base64url').slice(0, 24);
-
-        signalsFound++;
-        const existing = await db
-          .select({ id: signal.id })
-          .from(signal)
-          .where(sql`${signal.source} = 'INSTAGRAM_HASHTAG' AND ${signal.sourceId} = ${shortcode}`)
-          .limit(1);
-
-        if (existing.length > 0) continue;
-
-        const text = `${item.title || ''} ${item.description || ''}`;
-        await db.insert(signal).values({
-          source: 'INSTAGRAM_HASHTAG',
-          sourceId: shortcode,
-          url: postUrl,
-          title: item.title || `Instagram post ${shortcode}`,
-          rawText: text,
-          language: detectLanguage(text),
-          publishedAt: new Date(),
-          engagement: {},
-          geoHint: extractGeoHints(text),
-          status: 'RAW',
-        });
-        signalsNew++;
-      }
-
-      await sleep(300);
-    } catch (error) {
-      errors.push(`Firecrawl Instagram ${query}: ${error instanceof Error ? error.message : 'Unknown'}`);
+      result.signalsFound += inserted.found ? 1 : 0;
+      result.signalsNew += inserted.inserted ? 1 : 0;
     }
   }
 
-  return { signalsFound, signalsNew, errors };
+  return result;
 }
 
-// ===== FIRECRAWL FACEBOOK =====
-export async function harvestFacebookViaFirecrawl(apiKey: string): Promise<{ signalsFound: number; signalsNew: number; errors: string[] }> {
-  const errors: string[] = [];
-  let signalsFound = 0;
-  let signalsNew = 0;
+// ===== OFFICIAL SOURCES =====
 
-  // Firecrawl can scrape Facebook groups pages (public)
-  const groups = ['tamilnadu.travel', 'coimbatore', 'valparai', 'anaimalai', 'hillstations'];
-
-  for (const group of groups) {
-    try {
-      // Search Firecrawl for Facebook group pages
-      const searchUrl = `https://www.facebook.com/groups/${group}/`;
-      const response = await fetch(searchUrl, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (WildAtlas Firecrawl)',
-          'Authorization': `Bearer ${apiKey}`,
-        },
-      });
-
-      if (!response.ok) {
-        errors.push(`Firecrawl Facebook ${group}: HTTP ${response.status}`);
-        continue;
-      }
-
-      const html = await response.text();
-
-      // Look for post links in the group
-      const postMatches = html.match(/data-testid="post"[^>]*>.*?<\/div>/gi) || [];
-
-      let postCount = 0;
-
-      for (const match of postMatches.slice(0, 3)) {
-        if (postCount >= 5) break;
-        postCount++;
-
-        // Extract post ID or link
-        const linkMatch = match.match(/href="[^\/]+\/posts\/([^\/"]+)"/);
-        if (!linkMatch) continue;
-
-        signalsFound++;
-
-        // Check if already exists
-        const existing = await db
-          .select({ id: signal.id })
-          .from(signal)
-          .where(sql`${signal.source} = 'FIRECRAWL_FACEBOOK' AND ${signal.sourceId} = ${linkMatch[1]}`)
-          .limit(1);
-
-        if (existing.length > 0) continue;
-
-        const postUrl = `https://www.facebook.com/posts/${linkMatch[1]}/`;
-
-        // Try to get post details via Firecrawl
-        const postResponse = await fetch(`https://api.firecrawl.ai/api/v1/scrape?url=${encodeURIComponent(postUrl)}`, {
-          headers: {
-            'Authorization': `Bearer ${apiKey}`,
-          },
-        });
-
-        let postData = {};
-        try {
-          const postJson = await postResponse.json();
-          postData = postJson.data || {};
-        } catch {
-          continue;
-        }
-
-        const text = `${postData.title || ''} ${postData.description || ''}`;
-
-        await db.insert(signal).values({
-          source: 'FIRECRAWL_FACEBOOK',
-          sourceId: linkMatch[1],
-          url: postUrl,
-          title: postData.title || `Facebook post ${linkMatch[1]}`,
-          rawText: text,
-          language: detectLanguage(text),
-          publishedAt: postData.created_time ? new Date(postData.created_time) : new Date(),
-          engagement: {
-            views: postData.shares ? postData.shares.count || 0 : 0,
-            likes: postData.reactions?.summary?.totalCount || 0,
-            comments: postData.comments?.count || 0,
-          },
-          geoHint: extractGeoHints(text),
-          status: 'RAW',
-        });
-
-        signalsNew++;
-      }
-
-      await sleep(1000); // Facebook rate limit
-    } catch (error) {
-      errors.push(`Firecrawl Facebook ${group}: ${error instanceof Error ? error.message : 'Unknown'}`);
-    }
-  }
-
-  return { signalsFound, signalsNew, errors };
-}
-
-// ===== FIRECRAWL GOOGLE DISCOVERY =====
-export async function harvestGoogleViaFirecrawl(apiKey: string): Promise<{ signalsFound: number; signalsNew: number; errors: string[] }> {
-  const errors: string[] = [];
-  let signalsFound = 0;
-  let signalsNew = 0;
-
-  // Use Firecrawl to search for travel/place content in Coimbatore region
-  // This discovers places that might not be in RSS/other sources
-  const searchQueries = [
-    'Coimbatore hidden places',
-    'Tamil Nadu waterfalls offbeat',
-    'Valparai secret spots',
-    'Siruvani unexplored',
-    'Coimbatore trekking trails',
-  ];
-
-  for (const query of searchQueries) {
-    try {
-      // Firecrawl search API
-      const searchResponse = await fetch(`https://api.firecrawl.dev/v1/search`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          query,
-          limit: 10,
-        }),
-      });
-
-      if (!searchResponse.ok) {
-        errors.push(`Firecrawl Google ${query}: HTTP ${searchResponse.status}`);
-        continue;
-      }
-
-      const searchData = await searchResponse.json();
-
-      for (const result of searchData.data || []) {
-        signalsFound++;
-        const url = result.url || '';
-        const title = result.title || '';
-        const description = result.description || '';
-
-        // Check if already exists
-        const existing = await db
-          .select({ id: signal.id })
-          .from(signal)
-          .where(sql`${signal.source} = 'FIRECRAWL_GOOGLE' AND ${signal.sourceId} = ${result.id || url}`)
-          .limit(1);
-
-        if (existing.length > 0) continue;
-
-        // Extract geo hints from title/description
-        const geo = extractGeoHints(`${title} ${description}`);
-
-        // Filter for Coimbatore region
-        const text = `${title} ${description}`;
-        if (!isCoimbatoreRegionContent(text)) continue;
-
-        await db.insert(signal).values({
-          source: 'FIRECRAWL_GOOGLE',
-          sourceId: result.id || url,
-          url: url,
-          title: title,
-          rawText: `${title}\n\n${description}`,
-          language: detectLanguage(text),
-          publishedAt: result.publishedAt ? new Date(result.publishedAt) : new Date(),
-          engagement: {},
-          geoHint: geo,
-          status: 'RAW',
-        });
-
-        signalsNew++;
-      }
-
-      await sleep(200); // Firecrawl search rate limit
-    } catch (error) {
-      errors.push(`Firecrawl Google ${query}: ${error instanceof Error ? error.message : 'Unknown'}`);
-    }
-  }
-
-  return { signalsFound, signalsNew, errors };
-}
-
-// ===== OFFICIAL SOURCES (existing functions, modified to work with new schema) =====
-
-// YouTube harvesting (unchanged structure)
 export async function harvestYouTube(): Promise<HarvestResult> {
-  const apiKey = process.env.YOUTUBE_API_KEY!;
-  const searchTerms = [
+  const apiKey = process.env.YOUTUBE_API_KEY;
+  if (!apiKey) {
+    return {
+      source: 'YOUTUBE',
+      signalsFound: 0,
+      signalsNew: 0,
+      errors: ['YOUTUBE_API_KEY is not configured.'],
+    };
+  }
+
+  const terms = [
+    ...(await loadDynamicPlaceTerms(5)),
     'Coimbatore waterfalls',
     'Valparai tourism',
-    'Siruvani falls',
-    'Anaimalai hills',
-    'Kovai Kutralam',
-    'Monkey Falls Tamil Nadu',
-    'Thirumoorthy Falls',
-    'Chinnakallar',
-    'Pollachi tourist places',
-    'Coimbatore district travel',
-  ];
+  ].slice(0, 7);
 
   let signalsFound = 0;
   let signalsNew = 0;
   const errors: string[] = [];
 
-  for (const term of searchTerms) {
+  for (const term of terms) {
     try {
-      const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&q=${encodeURIComponent(term)}&type=video&maxResults=20&order=date&publishedAfter=${getISODateDaysAgo(30)}&key=${apiKey}`;
+      const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&q=${encodeURIComponent(term)}&type=video&maxResults=10&order=date&publishedAfter=${getISODateDaysAgo(90)}&key=${apiKey}`;
 
       const response = await fetch(url);
       const data = await response.json();
@@ -501,144 +386,43 @@ export async function harvestYouTube(): Promise<HarvestResult> {
         continue;
       }
 
-      for (const item of data.items || []) {
+      for (const item of data.items ?? []) {
+        const videoId = item.id?.videoId;
+        if (!videoId) continue;
         signalsFound++;
-        const videoId = item.id.videoId;
 
-        const existing = await db
-          .select({ id: signal.id })
-          .from(signal)
-          .where(sql`${signal.source} = 'YOUTUBE' AND ${signal.sourceId} = ${videoId}`)
-          .limit(1);
-
-        if (existing.length > 0) continue;
-
-        // Get video details for engagement
-        const details = await getYouTubeVideoDetails(videoId, apiKey);
-
-        await db.insert(signal).values({
+        const snippet = item.snippet ?? {};
+        const inserted = await insertSignalIfNew({
           source: 'YOUTUBE',
           sourceId: videoId,
           url: `https://www.youtube.com/watch?v=${videoId}`,
-          title: item.snippet.title,
-          rawText: `${item.snippet.title}\n\n${item.snippet.description}`,
-          language: detectLanguage(item.snippet.title + ' ' + item.snippet.description),
-          publishedAt: new Date(item.snippet.publishedAt),
-          engagement: {
-            views: details.views,
-            likes: details.likes,
-            comments: details.comments,
-          },
-          geoHint: extractGeoHints(item.snippet.title + ' ' + item.snippet.description),
-          status: 'RAW',
+          title: snippet.title,
+          rawText: `${snippet.title ?? ''}\n\n${snippet.description ?? ''}`,
+          publishedAt: snippet.publishedAt ? new Date(snippet.publishedAt) : null,
         });
-
-        signalsNew++;
+        if (inserted.inserted) signalsNew++;
       }
 
-      await sleep(100); // Rate limit
+      await sleep(100);
     } catch (error) {
-      errors.push(`YouTube search "${term}": ${error instanceof Error ? error.message : 'Unknown'}`);
+      errors.push(
+        `YouTube search "${term}": ${error instanceof Error ? error.message : 'Unknown'}`,
+      );
     }
   }
 
   return { source: 'YOUTUBE', signalsFound, signalsNew, errors };
 }
 
-// Reddit harvesting (modified to use Firecrawl as fallback)
 export async function harvestReddit(): Promise<HarvestResult> {
-  // Try Firecrawl first if no official credentials
-  if (!process.env.REDDIT_CLIENT_ID) {
-    return await harvestRedditViaFirecrawlDirect();
-  }
-
-  // Original Reddit OAuth flow if credentials exist
-  const clientId = process.env.REDDIT_CLIENT_ID!;
-  const clientSecret = process.env.REDDIT_CLIENT_SECRET!;
-  // ... (rest of original implementation)
-  // For brevity, returning Firecrawl version
-  return await harvestRedditViaFirecrawlDirect();
+  const partial = await harvestRedditViaFirecrawl();
+  return { source: 'REDDIT', ...partial };
 }
 
-async function harvestRedditViaFirecrawlDirect(): Promise<HarvestResult> {
-  const apiKey = process.env.FIRECRAWL_API_KEY!;
-  const errors: string[] = [];
-  let signalsFound = 0;
-  let signalsNew = 0;
-
-  // Similar to harvestRedditViaFirecrawl but returns HarvestResult shape
-  // ... implementation same as above ...
-  // For now, return structured result
-
-  // Scrape a few key subreddits
-  const subreddits = ['tamilnadu', 'indiatravel'];
-
-  for (const subreddit of subreddits) {
-    try {
-      const url = `https://www.reddit.com/r/${subreddit}/new.json?limit=10`;
-      const response = await fetch(url, {
-        headers: {
-          'User-Agent': 'WildAtlas/1.0',
-          'Authorization': `Bearer ${apiKey}`,
-        },
-      });
-
-      if (!response.ok) {
-        errors.push(`Firecrawl Reddit r/${subreddit}: HTTP ${response.status}`);
-        continue;
-      }
-
-      const data = await response.json();
-
-      for (const post of data.data?.children || []) {
-        const postData = post.data;
-        signalsFound++;
-
-        const existing = await db
-          .select({ id: signal.id })
-          .from(signal)
-          .where(sql`${signal.source} = 'FIRECRAWL_REDDIT' AND ${signal.sourceId} = ${postData.id}`)
-          .limit(1);
-
-        if (existing.length > 0) continue;
-
-        const text = `${postData.title} ${postData.selftext || ''}`;
-        if (!isCoimbatoreRegionContent(text)) continue;
-
-        await db.insert(signal).values({
-          source: 'FIRECRAWL_REDDIT',
-          sourceId: postData.id,
-          url: `https://reddit.com${postData.permalink}`,
-          title: postData.title,
-          rawText: text,
-          language: detectLanguage(text),
-          publishedAt: new Date(postData.created_utc * 1000),
-          engagement: {
-            views: 0,
-            likes: postData.score,
-            comments: postData.num_comments,
-          },
-          geoHint: extractGeoHints(text),
-          status: 'RAW',
-        });
-
-        signalsNew++;
-      }
-
-      await sleep(500);
-    } catch (error) {
-      errors.push(`Firecrawl Reddit r/${subreddit}: ${error instanceof Error ? error.message : 'Unknown'}`);
-    }
-  }
-
-  return { source: 'FIRECRAWL', signalsFound, signalsNew, errors };
-}
-
-// Placeholder for News RSS (unchanged)
 export async function harvestNewsRSS(): Promise<HarvestResult> {
-  const feedUrls = process.env.NEWS_RSS_FEEDS?.split(',') || [
+  const feedUrls = process.env.NEWS_RSS_FEEDS?.split(',') ?? [
     'https://www.thehindu.com/news/national/tamil-nadu/feeder/default.rss',
-    'https://timesofindia.indiatimes.com/rssfeeds/2955841.cms', // Chennai
+    'https://timesofindia.indiatimes.com/rssfeeds/2955841.cms',
     'https://www.dtnext.in/feeder/default.rss',
     'https://www.newindianexpress.com/states/tamil-nadu/rssfeed/?type=rss',
   ];
@@ -655,32 +439,18 @@ export async function harvestNewsRSS(): Promise<HarvestResult> {
 
       for (const item of items) {
         signalsFound++;
-
-        const existing = await db
-          .select({ id: signal.id })
-          .from(signal)
-          .where(sql`${signal.source} = 'NEWS_RSS' AND ${signal.sourceId} = ${item.guid || item.link}`)
-          .limit(1);
-
-        if (existing.length > 0) continue;
-
-        const text = `${item.title} ${item.description || ''}`;
+        const text = `${item.title} ${item.description ?? ''}`;
         if (!isCoimbatoreRegionContent(text)) continue;
 
-        await db.insert(signal).values({
+        const inserted = await insertSignalIfNew({
           source: 'NEWS_RSS',
           sourceId: item.guid || item.link,
           url: item.link,
           title: item.title,
           rawText: text,
-          language: detectLanguage(text),
-          publishedAt: item.pubDate ? new Date(item.pubDate) : new Date(),
-          engagement: {},
-          geoHint: extractGeoHints(text),
-          status: 'RAW',
+          publishedAt: item.pubDate ? new Date(item.pubDate) : null,
         });
-
-        signalsNew++;
+        if (inserted.inserted) signalsNew++;
       }
     } catch (error) {
       errors.push(`RSS ${feedUrl}: ${error instanceof Error ? error.message : 'Unknown'}`);
@@ -690,12 +460,10 @@ export async function harvestNewsRSS(): Promise<HarvestResult> {
   return { source: 'NEWS_RSS', signalsFound, signalsNew, errors };
 }
 
-// Tamil blog (placeholder)
 export async function harvestTamilBlogs(): Promise<HarvestResult> {
   return { source: 'TAMIL_BLOG', signalsFound: 0, signalsNew: 0, errors: ['Not implemented'] };
 }
 
-// OSM Notes (unchanged)
 export async function harvestOSMNotes(): Promise<HarvestResult> {
   const bbox = process.env.REGION_BBOX || '75.8,10.2,77.8,11.8';
   const [minLon, minLat, maxLon, maxLat] = bbox.split(',').map(Number);
@@ -708,53 +476,49 @@ export async function harvestOSMNotes(): Promise<HarvestResult> {
     let signalsFound = 0;
     let signalsNew = 0;
 
-    for (const note of data.features || []) {
+    for (const note of data.features ?? []) {
       signalsFound++;
-      const noteId = note.properties.id.toString();
-
-      const existing = await db
-        .select({ id: signal.id })
-        .from(signal)
-        .where(sql`${signal.source} = 'OSM_NOTES' AND ${signal.sourceId} = ${noteId}`)
-        .limit(1);
-
-      if (existing.length > 0) continue;
-
-      const text = note.properties.comments?.map((c: any) => c.text).join(' ') || '';
+      const noteId = String(note.properties.id);
+      const text = (note.properties.comments ?? []).map((c: { text?: string }) => c.text ?? '').join(' ');
       if (!isCoimbatoreRegionContent(text)) continue;
 
-      await db.insert(signal).values({
+      const inserted = await insertSignalIfNew({
         source: 'OSM_NOTES',
         sourceId: noteId,
         url: `https://www.openstreetmap.org/note/${noteId}`,
         title: `OSM Note: ${text.substring(0, 100)}`,
         rawText: text,
-        language: detectLanguage(text),
-        publishedAt: note.properties.date_created ? new Date(note.properties.date_created) : new Date(),
-        engagement: {},
+        publishedAt: note.properties.date_created ? new Date(note.properties.date_created) : null,
         geoHint: {
           lat: note.geometry.coordinates[1],
           lon: note.geometry.coordinates[0],
           precision: 'APPROX',
         },
-        status: 'RAW',
       });
-
-      signalsNew++;
+      if (inserted.inserted) signalsNew++;
     }
 
     return { source: 'OSM_NOTES', signalsFound, signalsNew, errors: [] };
   } catch (error) {
-    return { source: 'OSM_NOTES', signalsFound: 0, signalsNew: 0, errors: [error instanceof Error ? error.message : 'Unknown'] };
+    return {
+      source: 'OSM_NOTES',
+      signalsFound: 0,
+      signalsNew: 0,
+      errors: [error instanceof Error ? error.message : 'Unknown'],
+    };
   }
 }
 
-// Wikimedia (placeholder)
 export async function harvestWikimedia(): Promise<HarvestResult> {
-  return { source: 'WIKIMEDIA', signalsFound: 0, signalsNew: 0, errors: ['Used in scoring phase'] };
+  return {
+    source: 'WIKIMEDIA',
+    signalsFound: 0,
+    signalsNew: 0,
+    errors: ['Used in scoring phase'],
+  };
 }
 
-// ===== HELPER FUNCTIONS (unchanged) =====
+// ===== HELPERS =====
 
 function getISODateDaysAgo(days: number): string {
   const date = new Date();
@@ -763,12 +527,12 @@ function getISODateDaysAgo(days: number): string {
 }
 
 function detectLanguage(text: string): 'en' | 'ta' | 'other' {
-  const tamilChars = text.match(/[\u0B80-\u0BFF]/g)?.length || 0;
+  const tamilChars = text.match(/[\u0B80-\u0BFF]/g)?.length ?? 0;
   const totalChars = text.replace(/\s/g, '').length;
   if (totalChars === 0) return 'en';
   const tamilRatio = tamilChars / totalChars;
   if (tamilRatio > 0.3) return 'ta';
-  if (tamilRatio > 0.05) return 'other'; // Mixed
+  if (tamilRatio > 0.05) return 'other';
   return 'en';
 }
 
@@ -778,45 +542,39 @@ function isCoimbatoreRegionContent(text: string): boolean {
     'anaimudi', 'topslip', 'aliyar', 'thirumoorthy', 'monkey falls',
     'kovai kutralam', 'chinnakallar', 'sholayar', 'parambikulam',
     'முப்பாள்', 'வல்பாறை', 'சிறுவாணி', 'அனைமலை', 'பொள்ளாச்சி',
-    'கோவை', 'தொppa palmíp', 'மங்காளம்', 'அழியார்',
+    'கோவை', 'மங்காளம்', 'அழியார்',
   ];
 
   const lowerText = text.toLowerCase();
-  return keywords.some(kw => lowerText.includes(kw.toLowerCase()));
+  return keywords.some((keyword) => lowerText.includes(keyword.toLowerCase()));
 }
 
-function extractGeoHints(text: string): { lat?: number; lon?: number; precision?: 'EXACT' | 'APPROX' | 'UNKNOWN'; nameVariants?: string[]; nearestSettlement?: string; district?: string } {
-  // Extract coordinate patterns
-  const coordPatterns = [
-    /(\d{1,2}\.\d+)[,\s]+(\d{1,2}\.\d+)/, // 11.0168, 76.9558
-    /(\d{1,2})°?\s*(\d{1,2})'?\s*([NS])\s*[,\s]*(\d{1,3})°?\s*(\d{1,2})'?\s*([EW])/i, // DMS
-  ];
-
-  for (const pattern of coordPatterns) {
-    const match = text.match(pattern);
-    if (match) {
-      if (pattern === coordPatterns[0]) {
-        const lat = parseFloat(match[1]);
-        const lon = parseFloat(match[2]);
-        if (lat >= 8 && lat <= 14 && lon >= 74 && lon <= 80) { // Tamil Nadu bounds
-          return { lat, lon, precision: 'APPROX' };
-        }
-      }
+function extractGeoHints(text: string): {
+  lat?: number;
+  lon?: number;
+  precision?: 'EXACT' | 'APPROX' | 'UNKNOWN';
+  nameVariants?: string[];
+  nearestSettlement?: string;
+  district?: string;
+} {
+  const coordPattern = /(\d{1,2}\.\d+)[,\s]+(\d{1,2}\.\d+)/;
+  const coordMatch = text.match(coordPattern);
+  if (coordMatch) {
+    const lat = Number(coordMatch[1]);
+    const lon = Number(coordMatch[2]);
+    if (lat >= 8 && lat <= 14 && lon >= 74 && lon <= 80) {
+      return { lat, lon, precision: 'APPROX' };
     }
   }
 
-  // Extract place name variants
   const knownPlaces = [
-    'Siruvani', 'சிறுவாணி', 'Kovai Kutralam', 'கோvai குற்றாலம்',
-    'Monkey Falls', 'மங்காளம்', 'Thirumoorthy', 'திருமూర்த்தி',
-    'Chinnakallar', 'சின்னக்கल्ल rung', 'Valparai', 'வல்பாறை',
-    'Pollachi', 'பொள்ளாச்சி', 'Anaimalai', 'அnaiMLA',
-    'Topslip', 'தొppa palmíp', 'Aliyar', 'அழியார்',
-    'Sholayar', 'சொலையாறு', 'Parambikulam', 'பரம்பிகுளம்',
+    'Siruvani', 'சிறுவாணி', 'Kovai Kutralam', 'Monkey Falls', 'மங்காளம்',
+    'Thirumoorthy', 'திருமூர்த்தி', 'Chinnakallar', 'Valparai', 'வல்பாறை',
+    'Pollachi', 'பொள்ளாச்சி', 'Anaimalai', 'Topslip', 'Aliyar', 'அழியார்',
+    'Sholayar', 'Parambikulam',
   ];
-
-  const nameVariants = knownPlaces.filter(p => 
-    text.toLowerCase().includes(p.toLowerCase())
+  const nameVariants = knownPlaces.filter((name) =>
+    text.toLowerCase().includes(name.toLowerCase()),
   );
 
   const settlements = [
@@ -828,54 +586,86 @@ function extractGeoHints(text: string): { lat?: number; lon?: number; precision?
     { name: 'Kotagiri', lat: 11.4333, lon: 76.8667 },
   ];
 
-  let nearestSettlement: string | undefined;
-
-  for (const settlement of settlements) {
-    if (text.toLowerCase().includes(settlement.name.toLowerCase())) {
-      nearestSettlement = settlement.name;
-      break;
-    }
-  }
+  const nearestSettlement = settlements.find((settlement) =>
+    text.toLowerCase().includes(settlement.name.toLowerCase()),
+  )?.name;
 
   return {
-    nameVariants: nameVariants.length > 0 ? nameVariants : undefined,
-    nearestSettlement,
+    ...(nameVariants.length > 0 ? { nameVariants } : {}),
+    ...(nearestSettlement ? { nearestSettlement } : {}),
     district: 'Coimbatore',
   };
 }
 
 function sleep(ms: number): Promise<void> {
-  return new Promise(resolve => setTimeout(resolve, ms));
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-// ===== THE MISSING FUNCTION =====
+// Minimal RSS item parser shared by the news harvester.
+type RssItem = {
+  title: string;
+  link: string;
+  description?: string;
+  pubDate?: string;
+  guid?: string;
+};
 
-/**
- * Dispatch function for harvesting from specific sources
- * Routes to the appropriate harvester based on source name
- */
+function parseRSS(xml: string): RssItem[] {
+  const items: RssItem[] = [];
+  const blocks = xml.match(/<item[\s>][\s\S]*?<\/item>/gi) ?? [];
+
+  for (const block of blocks) {
+    const value = (tag: string): string | undefined => {
+      const match = block.match(
+        new RegExp(`<${tag}[^>]*>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?<\\/${tag}>`, 'i'),
+      );
+      return match ? match[1].replace(/<[^>]+>/g, '').trim() : undefined;
+    };
+
+    const title = value('title');
+    const link = value('link');
+    if (!title || !link) continue;
+
+    items.push({
+      title,
+      link,
+      description: value('description'),
+      pubDate: value('pubDate'),
+      guid: value('guid'),
+    });
+  }
+
+  return items;
+}
+
 export async function harvestSource(source: SignalSource): Promise<HarvestResult> {
   switch (source) {
-    case 'YOUTUBE':
-      return await harvestYouTube();
+    case 'WEB_SEARCH':
+      return harvestFirecrawlSources();
     case 'REDDIT':
-      // Try Firecrawl first if no official credentials
-      if (!process.env.REDDIT_CLIENT_ID) {
-        return await harvestRedditViaFirecrawlDirect();
-      }
-      // Original Reddit OAuth flow if credentials exist
-      // For brevity, returning Firecrawl version
-      return await harvestRedditViaFirecrawlDirect();
+      return harvestReddit();
+    case 'INSTAGRAM_HASHTAG':
+      return { source, ...(await harvestInstagramViaFirecrawl()) };
+    case 'FACEBOOK_GROUP':
+      return { source, ...(await harvestFacebookViaFirecrawl()) };
+    case 'YOUTUBE':
+      return harvestYouTube();
     case 'NEWS_RSS':
-      return await harvestNewsRSS();
+      return harvestNewsRSS();
     case 'OSM_NOTES':
-      return await harvestOSMNotes();
+      return harvestOSMNotes();
     case 'WIKIMEDIA':
-      return await harvestWikimedia();
+      return harvestWikimedia();
     case 'TAMIL_BLOG':
-      return await harvestTamilBlogs();
-    case 'FIRECRAWL':
+      return harvestTamilBlogs();
     default:
-      return await harvestFirecrawlSources();
+      return {
+        source,
+        signalsFound: 0,
+        signalsNew: 0,
+        errors: [`No harvester implemented for ${source}`],
+      };
   }
 }
+
+export { RATE_LIMITS };

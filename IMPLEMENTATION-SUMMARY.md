@@ -6,17 +6,73 @@ The Scout pipeline is now fully implemented with **Firecrawl as the primary sign
 
 ---
 
+## 📸 Location Media Discovery (Instagram / Facebook / YouTube)
+
+A separate, public discovery layer turns live social posts into map tags. It is
+independent of the Scout triage queue: Scout signals can become *new* places,
+while media spots are links from existing posts to a coordinate.
+
+### Flow
+
+```
+User point + radius
+  → Nominatim reverse geocode (cached in geocode_cache)
+  → reviewed catalog anchors from Postgres/PostGIS inside the radius
+  → Firecrawl v2 search per platform using those dynamic place terms
+  → optional Firecrawl scrape for caption/thumbnail detail
+  → radius filter + label extraction from captions
+  → cluster posts into media_spot tags (or create a Scout candidate)
+  → persist media_asset + media_spot + media_spot_link
+```
+
+No static gazetteer is used. Search terms come from the geocoded locality and
+the reviewed `place` table, so the backend follows the chosen location rather
+than only Coimbatore city names.
+
+### API contract
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/media/discover?lat=&lon=&radiusM=&q=&platform=instagram` | GET | Discover live media around a point. `force=1` bypasses the cache. |
+| `/api/media/discover` | POST | Same, JSON body: `{ lat, lon, radiusM, q?, platforms?, force? }` |
+| `/api/media/spots/{uuid-or-slug}` | GET | Spot detail with all linked posts, thumbnails and source links. |
+| `/api/places/{slug}/media` | GET | All media spots and posts linked to a reviewed place. |
+| `/api/media/crawl` | POST | Authenticated crawl for a specific spot (cron/admin). |
+| `/api/integrations/instagram/status` | GET | Meta/Firecrawl credential and OAuth status. |
+| `/api/integrations/instagram/start` | GET | Start Meta OAuth (`format=json` returns the URL). |
+| `/api/integrations/instagram/callback` | GET | HTTPS OAuth callback; stores page/business credentials when `META_APP_SECRET` is set. |
+| `/api/social/recommend` | GET/POST | Live place, Instagram, Facebook and YouTube recommendations for the search survey-record stream. |
+| `/api/media/thumbnail?url=…` | GET | Allowlisted same-origin proxy for Instagram/Facebook cover images. |
+
+Provider modes are returned per platform (`graph`, `firecrawl`,
+`firecrawl (cached)`, `unavailable`). Instagram/Facebook use the official Graph
+APIs when credentials exist and fall back to Firecrawl. YouTube uses the Data
+API when `YOUTUBE_API_KEY` is set, otherwise Firecrawl search plus oEmbed.
+
+The search page (`/search?q=…`) now merges verified dossiers, extra place
+recommendations and live Instagram/Facebook/YouTube finds into the same
+**Sort Survey Records** list instead of rendering platform-specific sections.
+Facebook results without a Graph token are search-index records only; richer
+captions and thumbnails wait for a Page token.
+
+Social-only clusters become `Scout` candidates and are **never auto-published**
+as places. A spot linked to a reviewed place keeps that place's access status
+(green/yellow/orange/red/gray) on the map.
+
+---
+
 ## 📡 Signal Sources Configuration
 
 ### Firecrawl (ALWAYS ACTIVE - ✅)
-- **API Key**: `fc-4495e9a47d9b484b995be528597851f9` (set in `.env.local`)
+- **API Key**: set as `FIRECRAWL_API_KEY` in `.env.local`
 - **Always runs first** in the harvest pipeline
-- Covers: Reddit, Instagram, Facebook, Google discovery
+- Uses the v2 API only: `/v2/search` and `/v2/scrape`
+- Covers: Reddit, Instagram, Facebook, general open-web discovery
 
 ### Official APIs (RUN IF CONFIGURED)
 - **YouTube Data API** (`YOUTUBE_API_KEY`): Optional - falls back to Firecrawl
 - **Reddit API** (`REDDIT_CLIENT_ID/SECRET`): Optional - falls back to Firecrawl
-- **Google Places API** (`GOOGLE_PLACES_API_KEY`): `AIzaSyAFbgfESc0_BFH5u68ukGSoHMbwt0qKs_M` - for trending/photos
+- **Google Places API** (`GOOGLE_PLACES_API_KEY`): Disabled for now; the trending layer returns an empty state
 - **RSS Feeds** (`NEWS_RSS_FEEDS`): Always active - The Hindu, TOI, DT Next, New Indian Express
 - **OSM Notes**: Always active - OpenStreetMap notes
 - **Wikimedia**: For documentation scoring
@@ -41,28 +97,24 @@ Response: { sourcesRun, signalsFound, signalsNew, errors }
 
 ## 🌐 Firecrawl Capabilities
 
-### Reddit Scraping (`FIRECRAWL_REDDIT`)
-- Scrapes: `tamilnadu`, `indiatravel`, `chennai`, `southindia`, `travelinter`
-- Filters for Coimbatore region keywords
-- Extracts: title, text, engagement (likes, comments, score)
-- Stores with source: `FIRECRAWL_REDDIT`
+### Reddit discovery (`REDDIT`)
+- Runs `site:reddit.com` searches through Firecrawl v2
+- Search terms include reviewed place names plus generic region phrases
+- Stores with source: `REDDIT`
 
-### Instagram Scraping (`FIRECRAWL_INSTAGRAM`)
-- Scrapes: hashtags `#tamilnadu`, `#coimbatore`, `#valparai`, `#trivellamalai`, `#hillstations`
-- Uses Firecrawl API to get post metadata
-- Extracts: title, description, views, likes, comments
-- Stores with source: `FIRECRAWL_INSTAGRAM`
+### Instagram discovery (`INSTAGRAM_HASHTAG`)
+- Runs `site:instagram.com/reel` searches through Firecrawl v2
+- Extracts the shortcode and stores the public post URL
+- MedIA discovery additionally scrapes captions and cover images
+- Stores with source: `INSTAGRAM_HASHTAG`
 
-### Facebook Scraping (`FIRECRAWL_FACEBOOK`)
-- Scrapes: groups `tamilnadu.travel`, `coimbatore`, `valparai`, `anaimalai`, `hillstations`
-- Extracts: post titles, descriptions, shares, reactions, comments
-- Stores with source: `FIRECRAWL_FACEBOOK`
+### Facebook discovery (`FACEBOOK_GROUP`)
+- Runs `site:facebook.com` searches through Firecrawl v2
+- Stores public post/video URLs with source: `FACEBOOK_GROUP`
 
-### Google Discovery (`FIRECRAWL_GOOGLE`)
-- Search queries: `Coimbatore hidden places`, `Tamil Nadu waterfalls offbeat`, etc.
-- Firecrawl search API for place discovery
-- Filters for Coimbatore region content
-- Stores with source: `FIRECRAWL_GOOGLE`
+### Open-web discovery (`WEB_SEARCH`)
+- Runs dynamic place queries and filters for Coimbatore region content
+- Stores with source: `WEB_SEARCH`
 
 ---
 
@@ -103,16 +155,26 @@ VERIFY (field checklist → publish as place dossier)
 ## 🔑 Environment Configuration
 
 ```env
-# REQUIRED - Already set
-GOOGLE_PLACES_API_KEY=AIzaSyAFbgfESc0_BFH5u68ukGSoHMbwt0qKs_M
-
 # Firecrawl (ALWAYS runs)
-FIRECRAWL_API_KEY=fc-4495e9a47d9b484b995be528597851f9
+FIRECRAWL_API_KEY=your_firecrawl_key
+FIRECRAWL_API_BASE=https://api.firecrawl.dev/v2
 
 # OPTIONAL - run only if set
-YOUTUBE_API_KEY=your_youtube_key_here
-REDDIT_CLIENT_ID=your_reddit_id
-REDDIT_CLIENT_SECRET=your_reddit_secret
+GOOGLE_PLACES_API_KEY=
+YOUTUBE_API_KEY=
+REDDIT_CLIENT_ID=
+REDDIT_CLIENT_SECRET=
+
+# Meta Graph / Instagram OAuth
+META_APP_ID=2133308093945557
+META_APP_SECRET=
+META_REDIRECT_URI=https://your-domain.example/api/integrations/instagram/callback
+
+# Media discovery (safe defaults shown)
+MEDIA_DISCOVERY_CACHE_MINUTES=20
+MEDIA_DISCOVERY_MAX_TERMS=4
+MEDIA_DISCOVERY_MAX_ITEMS=60
+MEDIA_DISCOVERY_MAX_SCRAPES=3
 
 # OPTIONAL - RSS always active
 NEWS_RSS_FEEDS=https://www.thehindu.com/...
@@ -159,7 +221,7 @@ curl http://localhost:3001/api/scout/harvest
   },
   "results": [
     {
-      "source": "FIRECRAWL",
+      "source": "WEB_SEARCH",
       "signalsFound": 100,
       "signalsNew": 35,
       "errors": []
@@ -173,12 +235,13 @@ curl http://localhost:3001/api/scout/harvest
 
 ## 🎫 Trending Places Feature
 
-When you toggle "Trending Places" in the UI:
-1. Fetches from `/api/places/trending` 
-2. Uses **Google Places API** (your key: `AIzaSyAFbgfESc0_BFH5u68ukGSoHMbwt0qKs_M`)
+Google Places is currently disabled/unavailable, so this layer intentionally returns an empty state.
+When enabled later:
+1. Fetches from `/api/places/trending`
+2. Uses Google Places API
 3. Searches near candidate centroids (from Scout pipeline)
 4. Shows purple pins with photo counts and review counts
-5. **Graceful fallback**: If Places API key invalid/expired, shows empty state (no errors)
+5. **Graceful fallback**: If the key is invalid/expired, shows empty state (no errors)
 
 ---
 
@@ -186,20 +249,21 @@ When you toggle "Trending Places" in the UI:
 
 ### Immediate (This Session)
 - [x] Set Firecrawl API key ✅
-- [x] Set Google Places API key ✅  
-- [x] Implement Reddit/Instagram/Firecrawl harvesting ✅
+- [x] Refactor all harvesters to Firecrawl v2 ✅
+- [x] Implement Reddit/Instagram/Facebook harvesting ✅
 - [x] Full pipeline routes ✅
-- [ ] Run first harvest: `npm run dev` then test `/api/scout/harvest`
+- [x] Run first harvest: `/api/scout/harvest` ✅
 
 ### This Week
-- [ ] Run `npm run db:seed:scout` to insert test signals
-- [ ] Run full pipeline: `/api/scout/process`
-- [ ] Review triage queue at `/api/scout/triage`
-- [ ] Verify map shows pins from discovered signals
+- [x] Run `npm run db:seed:scout` to insert test signals ✅
+- [x] Run full pipeline: `/api/scout/process` ✅
+- [x] Review triage queue at `/api/scout/triage` ✅
+- [ ] Connect the media-spot API to the map UI (frontend pending)
 
 ### Next Sprint
+- [ ] Build the social media frontend against `/api/media/*`
+- [ ] Add Graph APIs when Meta app review and credentials are complete
 - [ ] Build admin UI for triage queue
-- [ ] Add Graph APIs when user provides Instagram/Facebook credentials
 - [ ] Migrate from Protomaps to R2 self-hosted tiles
 - [ ] Implement place dossier publishing flow
 
@@ -208,14 +272,12 @@ When you toggle "Trending Places" in the UI:
 ## 🛠️ Technical Details
 
 ### Signal Sources in Database
-New source types added:
-- `FIRECRAWL` - Primary (always present)
-- `FIRECRAWL_REDDIT` - Reddit via Firecrawl
-- `FIRECRAWL_INSTAGRAM` - Instagram via Firecrawl
-- `FIRECRAWL_FACEBOOK` - Facebook via Firecrawl
-- `FIRECRAWL_GOOGLE` - Google discovery via Firecrawl
+Source values written by the harvest pipeline:
+- `WEB_SEARCH` - General open-web discovery via Firecrawl
+- `REDDIT` - Reddit posts via Firecrawl
+- `INSTAGRAM_HASHTAG` - Instagram reels via Firecrawl
+- `FACEBOOK_GROUP` - Facebook posts/videos via Firecrawl
 - `YOUTUBE` - Official YouTube API (if key configured)
-- `REDDIT` - Official Reddit API (if keys configured)
 - `NEWS_RSS` - RSS feeds (always)
 - `OSM_NOTES` - OpenStreetMap notes (always)
 - `WIKIMEDIA` - Wikipedia/Wikidata (always)
