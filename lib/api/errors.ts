@@ -84,15 +84,44 @@ const zodDetails = (error: z.ZodError): ErrorDetail[] =>
     message: issue.message,
   }));
 
+const DATABASE_UNAVAILABLE_CODES = new Set([
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'ETIMEDOUT',
+  'CONNECT_TIMEOUT',
+  'ENETUNREACH',
+  'EHOSTUNREACH',
+  '57P01',
+  '08006',
+]);
+
+/**
+ * Drizzle wraps driver failures in a `DrizzleQueryError`, so the useful socket
+ * code (for example `CONNECT_TIMEOUT`) lives on `error.cause` rather than the
+ * top-level error. Walk the chain so a DNS/network outage becomes a retryable
+ * 503 instead of a generic 500.
+ */
 const isDatabaseUnavailable = (error: unknown): boolean => {
-  if (!(error instanceof Error)) return false;
-  const code = (error as Error & { code?: string }).code;
-  if (code && ['ECONNREFUSED', 'ENOTFOUND', 'ETIMEDOUT', '57P01', '08006'].includes(code)) {
-    return true;
+  let current: unknown = error;
+
+  for (let depth = 0; depth < 4 && current instanceof Error; depth += 1) {
+    const code = (current as Error & { code?: string }).code;
+    if (code && DATABASE_UNAVAILABLE_CODES.has(code)) return true;
+
+    if (
+      /ECONNREFUSED|ECONNRESET|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|CONNECT_TIMEOUT|ENETUNREACH|EHOSTUNREACH|connection refused|connect timeout|getaddrinfo|database .* unavailable/i.test(
+        current.message,
+      )
+    ) {
+      return true;
+    }
+
+    current = (current as Error & { cause?: unknown }).cause;
   }
-  return /ECONNREFUSED|ENOTFOUND|ETIMEDOUT|connection refused|database .* unavailable/i.test(
-    error.message,
-  );
+
+  return false;
 };
 
 export const errorResponse = (error: unknown, requestId: string): Response => {

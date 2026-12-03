@@ -137,63 +137,63 @@ export function FilterModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="filter-modal-title"
-      className="fixed inset-0 z-50 bg-[#1c1c1a]/40 backdrop-blur-[2px] flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#181917]/40 backdrop-blur-[3px] flex items-center justify-center p-4"
     >
       <div className="absolute inset-0" onClick={onClose} aria-hidden="true" />
 
       <div
         ref={modalRef}
-        className="relative w-full max-w-[580px] bg-white rounded-[8px] shadow-2xl overflow-hidden flex flex-col max-h-[calc(100dvh-2rem)]"
+        className="relative w-full max-w-[580px] bg-white rounded-[16px] border border-[#e6e1d8] atlas-shadow-float overflow-hidden flex flex-col max-h-[calc(100dvh-2rem)]"
       >
         {/* Top Metadata Ribbon */}
-        <div className="bg-[#f6f3ef] px-8 py-2.5 flex items-center justify-between border-b border-[#e5e2de]">
+        <div className="bg-[#f2efe9] px-7 sm:px-8 py-2.5 flex items-center justify-between border-b border-[#e6e1d8]">
           <div className="flex items-center gap-2">
-            <span className="size-[6px] rounded-full bg-[#1e4e3f]" />
-            <span className="font-mono text-[12px] text-[#5c5f5a] uppercase">
+            <span className="size-[6px] rounded-full bg-[#153e31]" />
+            <span className="font-mono text-[11px] text-[#525650] uppercase tracking-[0.04em]">
               QUERY PARAMETERS // 60KM PERIMETER
             </span>
           </div>
-          <span className="font-mono text-[12px] text-[#5c5f5a] tracking-[0.6px]">
+          <span className="font-mono text-[11px] text-[#7d8179] tracking-[0.04em]">
             DOC: S4-FLT
           </span>
         </div>
 
         {/* Title Row */}
-        <div className="px-8 pt-7 pb-3 flex items-baseline justify-between">
+        <div className="px-7 sm:px-8 pt-6 pb-3 flex items-baseline justify-between">
           <div className="flex items-baseline gap-2.5">
             <h2
               id="filter-modal-title"
-              className="text-[24px] font-semibold tracking-[-0.6px] text-[#1c1c1a]"
+              className={`text-[24px] font-semibold tracking-[-0.02em] text-[#181917] ${language === 'ta' ? 'font-tamil' : 'font-display'}`}
             >
               {language === 'ta' ? 'வடிகட்டி' : 'Filters'}
             </h2>
             {language === 'en' && (
-              <span className="font-tamil text-[16px] text-[#5c5f5a]">வடிகட்டி</span>
+              <span className="font-tamil text-[15px] text-[#525650]">வடிகட்டி</span>
             )}
           </div>
           <button
             type="button"
             onClick={handleReset}
-            className="text-[12px] font-semibold uppercase tracking-[0.6px] text-[#5c5f5a] hover:text-[#1c1c1a] cursor-pointer"
+            className="text-[12px] font-semibold uppercase tracking-[0.04em] text-[#525650] hover:text-[#153e31] cursor-pointer px-2 py-1 rounded-[6px] hover:bg-[#f2efe9] transition-colors"
           >
             {language === 'ta' ? 'மீட்டமை' : 'RESET'}
           </button>
         </div>
 
         {/* Scrollable Sequence: 1. Base Town -> 2. Within -> 3. Facets */}
-        <div className="flex-1 overflow-y-auto px-8 py-4 space-y-7">
+        <div className="flex-1 overflow-y-auto px-7 sm:px-8 py-4 space-y-7 atlas-scroll">
           {/* 1. Base Town (Strict First) */}
           <section>
             <div className="flex items-center justify-between mb-2">
-              <div className="flex items-baseline gap-1.5 text-[#5c5f5a]">
-                <span className="text-[12px] font-semibold uppercase tracking-[0.6px]">
+              <div className="flex items-baseline gap-1.5 text-[#525650]">
+                <span className="text-[12px] font-semibold uppercase tracking-[0.04em]">
                   {language === 'ta' ? 'அடித்தள நகரம்' : 'BASE TOWN'}
                 </span>
                 {language === 'en' && (
                   <span className="font-tamil text-[13px]">/ அடித்தள நகரம்</span>
                 )}
               </div>
-              <span className="font-mono text-[12px] text-[#5c5f5a]">REQ-01</span>
+              <span className="font-mono text-[11px] text-[#7d8179]">REQ-01</span>
             </div>
 
             <div className="relative">
@@ -201,7 +201,7 @@ export function FilterModal({
                 value={draftTown ?? ''}
                 onChange={(e) => setDraftTown(e.target.value || null)}
                 aria-label="Base town"
-                className="w-full h-[44px] bg-[#f6f3ef] border border-[#e5e2de] rounded-[4px] px-3 pr-9 text-[14px] font-medium text-[#1c1c1a] appearance-none cursor-pointer focus:outline-none focus:border-[#003729]"
+                className="w-full h-[46px] bg-[#f2efe9] border border-[#e6e1d8] rounded-[10px] px-3.5 pr-9 text-[14px] font-medium text-[#181917] appearance-none cursor-pointer focus:outline-none focus:border-[#153e31] focus:bg-white transition-colors"
               >
                 <option value="">
                   {language === 'ta' ? 'அனைத்து அடித்தள நகரங்களும் (60 கி.மீ)' : 'All Base Towns (Coimbatore 60 km)'}
@@ -243,7 +243,7 @@ export function FilterModal({
               />
             </div>
             {matrixUnavailable && (
-              <p className="mt-2 text-[12px] text-[#93000a]">
+              <p className="mt-2 text-[12px] text-[#8e2c1b]">
                 {language === 'ta'
                   ? 'இந்த நகரத்திற்கான பயண நேரம் இன்னும் சரிபார்க்கப்படவில்லை.'
                   : 'Drive times for this town are not verified yet.'}
@@ -254,19 +254,19 @@ export function FilterModal({
           {/* 2. Within */}
           <section>
             <div className="flex items-center justify-between mb-2">
-              <div className="flex items-baseline gap-1.5 text-[#5c5f5a]">
-                <span className="text-[12px] font-semibold uppercase tracking-[0.6px]">
+              <div className="flex items-baseline gap-1.5 text-[#525650]">
+                <span className="text-[12px] font-semibold uppercase tracking-[0.04em]">
                   {language === 'ta' ? 'இதற்குள்' : 'WITHIN'}
                 </span>
                 {language === 'en' && (
                   <span className="font-tamil text-[13px]">/ இதற்குள்</span>
                 )}
               </div>
-              <span className="font-mono text-[11px] uppercase text-[#5c5f5a]">
+              <span className="font-mono text-[11px] uppercase text-[#7d8179]">
                 TEMPORAL RADIAL
               </span>
             </div>
-            <div className="grid grid-cols-3 bg-[#f6f3ef] rounded-[4px] p-1 gap-1">
+            <div className="grid grid-cols-3 bg-[#f2efe9] border border-[#e6e1d8] rounded-[10px] p-1 gap-1">
               {REACH_OPTIONS.map((mins) => {
                 const selected = draftWithin === mins;
                 const disabled = !draftTown || matrixUnavailable;
@@ -276,10 +276,10 @@ export function FilterModal({
                     type="button"
                     disabled={disabled}
                     onClick={() => setDraftWithin(mins)}
-                    className={`h-[40px] rounded-[2px] text-[12px] font-semibold uppercase tracking-[0.6px] transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                    className={`h-[40px] rounded-[8px] text-[12px] font-semibold uppercase tracking-[0.03em] transition-all duration-200 atlas-ease cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                       selected && !disabled
-                        ? 'bg-[#1e4e3f] text-[#fcf9f5] shadow-sm'
-                        : 'text-[#5c5f5a] hover:text-[#1c1c1a]'
+                        ? 'bg-[#153e31] text-[#faf8f4] atlas-shadow-sm'
+                        : 'text-[#525650] hover:text-[#181917]'
                     }`}
                   >
                     {language === 'ta' ? `${mins} நிமி` : `${mins} MIN`}
@@ -288,7 +288,7 @@ export function FilterModal({
               })}
             </div>
             {!draftTown && (
-              <p className="mt-1.5 font-mono text-[11px] text-[#5c5f5a]">
+              <p className="mt-2 text-[11.5px] text-[#7d8179]">
                 {language === 'ta'
                   ? 'பயண நேர வடிகட்டிக்கு அடித்தள நகரத்தைத் தேர்ந்தெடுக்கவும்.'
                   : 'Select a base town to filter by road drive time.'}
@@ -299,15 +299,15 @@ export function FilterModal({
           {/* 3. Facets */}
           <section>
             <div className="flex items-center justify-between mb-2.5">
-              <div className="flex items-baseline gap-1.5 text-[#5c5f5a]">
-                <span className="text-[12px] font-semibold uppercase tracking-[0.6px]">
+              <div className="flex items-baseline gap-1.5 text-[#525650]">
+                <span className="text-[12px] font-semibold uppercase tracking-[0.04em]">
                   {language === 'ta' ? 'வகைகள்' : 'FACETS'}
                 </span>
                 {language === 'en' && (
                   <span className="font-tamil text-[13px]">/ வகைகள்</span>
                 )}
               </div>
-              <span className="font-mono text-[12px] text-[#5c5f5a]">
+              <span className="font-mono text-[11px] text-[#7d8179]">
                 {draftFacets.length} ACTIVE
               </span>
             </div>
@@ -322,10 +322,10 @@ export function FilterModal({
                     type="button"
                     onClick={() => toggleFacet(facet)}
                     aria-pressed={isSelected}
-                    className={`min-h-[44px] px-3.5 py-2 rounded-[4px] text-[12px] font-semibold uppercase tracking-[0.6px] inline-flex items-center gap-2 border transition-colors cursor-pointer ${
+                    className={`min-h-[42px] px-4 py-2 rounded-full text-[12px] font-semibold uppercase tracking-[0.03em] inline-flex items-center gap-2 border transition-all duration-200 atlas-ease cursor-pointer ${
                       isSelected
-                        ? 'bg-[#e4eee9] text-[#003729] border-[#bbedd9]'
-                        : 'bg-[#f6f3ef] text-[#5c5f5a] border-transparent hover:border-[#e5e2de]'
+                        ? 'bg-[#e1ede7] text-[#153e31] border-[#b9d6c8]'
+                        : 'bg-[#f2efe9] text-[#525650] border-[#e6e1d8] hover:border-[#cfc9bd] hover:text-[#181917]'
                     }`}
                   >
                     <span>{label}</span>
@@ -339,7 +339,7 @@ export function FilterModal({
           </section>
 
           {/* Spatial Scope Note */}
-          <div className="bg-[#f6f3ef] rounded-[4px] p-4 flex items-start gap-3 border border-[#e5e2de]">
+          <div className="bg-[#f2efe9] rounded-[12px] p-4 flex items-start gap-3 border border-[#e6e1d8]">
             <img
               src="/assets/figma/v2/s4-imgMargin.svg"
               alt=""
@@ -348,10 +348,10 @@ export function FilterModal({
               className="mt-0.5 shrink-0"
             />
             <div>
-              <div className="font-mono text-[11px] font-bold uppercase tracking-[0.6px] text-[#1c1c1a] mb-1">
+              <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[#181917] mb-1">
                 SPATIAL SCOPE NOTE
               </div>
-              <p className="text-[12px] leading-[18px] text-[#5c5f5a]">
+              <p className="text-[12.5px] leading-[1.5] text-[#525650]">
                 {language === 'ta'
                   ? 'கோயம்புத்தூர் மாவட்டம் மற்றும் 60 கி.மீ சுற்றளவில் உள்ள சரிபார்க்கப்பட்ட இடங்கள் மட்டுமே காண்பிக்கப்படும்.'
                   : 'Filtered records include verified gazetteer sites, reserve forest fringes, and water bodies within the Coimbatore 60 km corridor.'}
@@ -361,7 +361,7 @@ export function FilterModal({
         </div>
 
         {/* Sticky Footer CTA */}
-        <div className="p-6 bg-[#f6f3ef] border-t border-[#e5e2de]">
+        <div className="p-6 bg-[#f2efe9] border-t border-[#e6e1d8]">
           <button
             type="button"
             disabled={previewCount === 0 || isChecking}
@@ -373,7 +373,7 @@ export function FilterModal({
               });
               onClose();
             }}
-            className="w-full h-[48px] rounded-[4px] bg-[#1e4e3f] hover:bg-[#003729] disabled:opacity-50 disabled:cursor-not-allowed text-[#fcf9f5] font-semibold text-[12px] uppercase tracking-[0.6px] flex items-center justify-center gap-3 cursor-pointer transition-colors"
+            className="w-full h-[48px] rounded-[10px] bg-[#153e31] hover:bg-[#0e2c22] disabled:opacity-50 disabled:cursor-not-allowed text-[#faf8f4] font-semibold text-[13px] tracking-[0.02em] flex items-center justify-center gap-3 cursor-pointer transition-all duration-200 atlas-ease atlas-shadow-sm"
           >
             <span>{isChecking ? (language === 'ta' ? 'கணக்கிடுகிறது…' : 'CHECKING…') : labelShow}</span>
             {previewCount > 0 && !isChecking && (

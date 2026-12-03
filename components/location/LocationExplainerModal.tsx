@@ -24,7 +24,45 @@ export function LocationExplainer({
   const [status, setStatus] = useState<'idle' | 'locating' | 'locating_live' | 'denied'>('idle');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const handleStartLive = () => {
+  const acquirePosition = (): Promise<GeolocationPosition> =>
+    new Promise((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(
+        resolve,
+        (err) => {
+          if (err.code === 1) {
+            reject(err);
+            return;
+          }
+          // Retry once with network/Wi-Fi accuracy if GPS lock timed out
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: false,
+            timeout: 15_000,
+            maximumAge: 60_000,
+          });
+        },
+        { enableHighAccuracy: true, timeout: 15_000, maximumAge: 5_000 },
+      );
+    });
+
+  const handleGeolocationError = (err: unknown) => {
+    setStatus('denied');
+    const code = typeof err === 'object' && err !== null && 'code' in err ? (err as { code: number }).code : 0;
+    if (code === 1) {
+      setErrorMsg(
+        language === 'ta'
+          ? 'உலாவி இருப்பிட அனுமதி மறுக்கப்பட்டது. தள அமைப்புகளில் அனுமதியை இயக்கவும்.'
+          : 'Location permission blocked in browser. Allow location in site settings or pick a base town.',
+      );
+      return;
+    }
+    setErrorMsg(
+      language === 'ta'
+        ? 'சாதன இருப்பிடம் கிடைக்கவில்லை. சாதன GPS/Wi-Fi இருப்பிடத்தைச் சரிபார்க்கவும் அல்லது அடித்தள நகரத்தைத் தேர்ந்தெடுக்கவும்.'
+        : 'Could not read device location (ensure OS Location Services are on), or pick a base town.',
+    );
+  };
+
+  const handleStartLive = async () => {
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
       setStatus('denied');
       setErrorMsg(
@@ -38,58 +76,53 @@ export function LocationExplainer({
     setStatus('locating_live');
     setErrorMsg(null);
 
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        try {
-          const started = await api.startLocation({ source: 'PWA' });
-          const updated = await api.updateLocation({
-            lat: pos.coords.latitude,
-            lon: pos.coords.longitude,
-            accuracy: pos.coords.accuracy,
-            sessionId: started.session.id,
-          });
-          if (onStartLive) {
-            onStartLive(updated, {
-              lat: pos.coords.latitude,
-              lon: pos.coords.longitude,
-            });
-          } else {
-            onSuccess(
-              {
-                inRegion: updated.inRegion,
-                count: updated.count,
-                places: updated.places,
-                hull: updated.hull,
-                meta: {
-                  radiusM: updated.radiusM,
-                  generatedAt: new Date().toISOString(),
-                },
-              },
-              { lat: pos.coords.latitude, lon: pos.coords.longitude },
-            );
-          }
-        } catch (err) {
-          setStatus('denied');
-          setErrorMsg(
-            err instanceof Error
-              ? err.message
-              : 'Could not start live location updates. Try Allow once.',
-          );
-        }
-      },
-      () => {
-        setStatus('denied');
-        setErrorMsg(
-          language === 'ta'
-            ? 'இருப்பிடம் முடக்கப்பட்டுள்ளது. அடித்தள நகரத்தைத் தேர்ந்தெடுக்கவும் — எல்லாம் வேலை செய்யும்.'
-            : 'Location off. Pick a base town — everything still works.',
+    let pos: GeolocationPosition;
+    try {
+      pos = await acquirePosition();
+    } catch (err) {
+      handleGeolocationError(err);
+      return;
+    }
+
+    try {
+      const started = await api.startLocation({ source: 'PWA' });
+      const updated = await api.updateLocation({
+        lat: pos.coords.latitude,
+        lon: pos.coords.longitude,
+        accuracy: pos.coords.accuracy,
+        sessionId: started.session.id,
+      });
+      if (onStartLive) {
+        onStartLive(updated, {
+          lat: pos.coords.latitude,
+          lon: pos.coords.longitude,
+        });
+      } else {
+        onSuccess(
+          {
+            inRegion: updated.inRegion,
+            count: updated.count,
+            places: updated.places,
+            hull: updated.hull,
+            meta: {
+              radiusM: updated.radiusM,
+              generatedAt: new Date().toISOString(),
+            },
+          },
+          { lat: pos.coords.latitude, lon: pos.coords.longitude },
         );
-      },
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 0 },
-    );
+      }
+    } catch (err) {
+      setStatus('denied');
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'Could not start live location updates. Try Allow once.',
+      );
+    }
   };
 
-  const handleAllowOnce = () => {
+  const handleAllowOnce = async () => {
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
       setStatus('denied');
       setErrorMsg(
@@ -103,58 +136,53 @@ export function LocationExplainer({
     setStatus('locating');
     setErrorMsg(null);
 
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        try {
-          const nearby = await api.nearby({
-            lat: pos.coords.latitude,
-            lon: pos.coords.longitude,
-            radiusM: 25000,
-            lang: language,
-          });
-          onSuccess(nearby, {
-            lat: pos.coords.latitude,
-            lon: pos.coords.longitude,
-          });
-        } catch (err) {
-          setStatus('denied');
-          setErrorMsg(
-            err instanceof Error
-              ? err.message
-              : 'Could not evaluate nearby places. Choose a base town instead.',
-          );
-        }
-      },
-      () => {
-        setStatus('denied');
-        setErrorMsg(
-          language === 'ta'
-            ? 'இருப்பிடம் முடக்கப்பட்டுள்ளது. அடித்தள நகரத்தைத் தேர்ந்தெடுக்கவும் — எல்லாம் வேலை செய்யும்.'
-            : 'Location off. Pick a base town — everything still works.',
-        );
-      },
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 0 },
-    );
+    let pos: GeolocationPosition;
+    try {
+      pos = await acquirePosition();
+    } catch (err) {
+      handleGeolocationError(err);
+      return;
+    }
+
+    try {
+      const nearby = await api.nearby({
+        lat: pos.coords.latitude,
+        lon: pos.coords.longitude,
+        radiusM: 25000,
+        lang: language,
+      });
+      onSuccess(nearby, {
+        lat: pos.coords.latitude,
+        lon: pos.coords.longitude,
+      });
+    } catch (err) {
+      setStatus('denied');
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'Could not evaluate nearby places. Choose a base town instead.',
+      );
+    }
   };
 
   const card = (
-    <div className="relative bg-white rounded-[8px] shadow-2xl border border-[#e5e2de] max-w-[500px] w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 sm:p-8">
+    <div className="relative bg-white rounded-[16px] atlas-shadow-float border border-[#e6e1d8] max-w-[500px] w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 sm:p-8 atlas-scroll">
       {/* Top Meta Ribbon */}
-      <div className="flex items-center justify-between pb-3 border-b border-[#e5e2de] mb-5">
+      <div className="flex items-center justify-between pb-3 border-b border-[#e6e1d8] mb-5">
         <div className="flex items-center gap-2">
-          <span className="size-[6px] rounded-full bg-[#1e4e3f]" />
-          <span className="font-mono text-[11px] tracking-[1px] uppercase text-[#404945]">
+          <span className="size-[6px] rounded-full bg-[#153e31]" />
+          <span className="font-mono text-[10.5px] tracking-[0.06em] uppercase text-[#41453f]">
             ARCHIVE PRIVACY PROTOCOL
           </span>
         </div>
         <div className="flex items-center gap-3">
-          <span className="font-mono text-[11px] text-[#5c5f5a]">REF: LOC-EDGE-01</span>
+          <span className="font-mono text-[10.5px] text-[#7d8179]">REF: LOC-EDGE-01</span>
           {onClose && (
             <button
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="text-[#5c5f5a] hover:text-[#1c1c1a] text-sm font-mono cursor-pointer"
+              className="text-[#525650] hover:text-[#181917] text-sm font-mono cursor-pointer size-[28px] rounded-[8px] hover:bg-[#f2efe9] flex items-center justify-center transition-colors"
             >
               ✕
             </button>
@@ -164,50 +192,50 @@ export function LocationExplainer({
 
       {/* Title */}
       <div className="flex items-start gap-3.5 mb-3">
-        <div className="size-[40px] rounded-[4px] bg-[#e4eee9] flex items-center justify-center shrink-0">
+        <div className="size-[42px] rounded-[10px] bg-[#e1ede7] border border-[#b9d6c8] flex items-center justify-center shrink-0">
           <img src="/assets/figma/v2/s9-imgContainer.svg" alt="" width={17} height={17} />
         </div>
         <div>
-          <h2 className="text-[22px] font-semibold tracking-[-0.4px] text-[#1c1c1a] leading-[28px]">
+          <h2 className="font-display text-[23px] font-semibold tracking-[-0.02em] text-[#181917] leading-[1.2]">
             Use your location?
           </h2>
-          <p className="font-tamil text-[15px] text-[#5c5f5a] leading-[24px]">
+          <p className="font-tamil text-[15px] text-[#525650] leading-[24px] mt-0.5">
             உங்கள் இருப்பிடத்தைப் பயன்படுத்தவா?
           </p>
         </div>
       </div>
 
-      <p className="text-[14px] leading-[22px] text-[#404945] mb-5">
+      <p className="text-[14px] leading-[1.6] text-[#41453f] mb-5">
         Wild Atlas respects cartographic privacy and never tracks you in the background.
       </p>
 
       {/* 3 Privacy Bullets */}
-      <ul className="bg-[#f6f3ef] rounded-[4px] p-4 space-y-3 mb-6 text-[13px]">
+      <ul className="bg-[#f2efe9] border border-[#e6e1d8] rounded-[12px] p-4 space-y-3 mb-6 text-[13px]">
         <li className="flex items-start gap-2.5">
-          <span className="mt-1.5 size-[5px] rounded-full bg-[#1e4e3f] shrink-0" />
+          <span className="mt-1.5 size-[6px] rounded-full bg-[#153e31] shrink-0" />
           <div>
-            <p className="font-semibold text-[#1c1c1a]">Used once, to sort places by distance.</p>
-            <p className="font-tamil text-[12px] text-[#5c5f5a]">
+            <p className="font-semibold text-[#181917]">Used once, to sort places by distance.</p>
+            <p className="font-tamil text-[12px] text-[#525650] mt-0.5">
               ஒருமுறை மட்டும் — தூரப்படி வரிசைப்படுத்த.
             </p>
           </div>
         </li>
         <li className="flex items-start gap-2.5">
-          <span className="mt-1.5 size-[5px] rounded-full bg-[#1e4e3f] shrink-0" />
+          <span className="mt-1.5 size-[6px] rounded-full bg-[#153e31] shrink-0" />
           <div>
-            <p className="font-semibold text-[#1c1c1a]">
+            <p className="font-semibold text-[#181917]">
               Not stored. Not tracked in the background.
             </p>
-            <p className="font-tamil text-[12px] text-[#5c5f5a]">
+            <p className="font-tamil text-[12px] text-[#525650] mt-0.5">
               சேமிக்கப்படாது. பின்னணியில் கண்காணிக்கப்படாது.
             </p>
           </div>
         </li>
         <li className="flex items-start gap-2.5">
-          <span className="mt-1.5 size-[5px] rounded-full bg-[#1e4e3f] shrink-0" />
+          <span className="mt-1.5 size-[6px] rounded-full bg-[#153e31] shrink-0" />
           <div>
-            <p className="font-semibold text-[#1c1c1a]">For background alerts, link Telegram.</p>
-            <p className="font-tamil text-[12px] text-[#5c5f5a]">
+            <p className="font-semibold text-[#181917]">For background alerts, link Telegram.</p>
+            <p className="font-tamil text-[12px] text-[#525650] mt-0.5">
               பின்னணி அறிவிப்புகளுக்கு டெலிகிராமை இணைக்கவும்.
             </p>
           </div>
@@ -215,7 +243,7 @@ export function LocationExplainer({
       </ul>
 
       {errorMsg && (
-        <div className="mb-4 p-3 rounded-[4px] bg-[#ffdad6]/50 text-[#93000a] text-[13px]">
+        <div className="mb-4 p-3 rounded-[10px] bg-[#fbe9e5] border border-[#f2c6bc] text-[#8e2c1b] text-[13px]">
           {errorMsg}
         </div>
       )}
@@ -226,17 +254,17 @@ export function LocationExplainer({
           type="button"
           disabled={status === 'locating' || status === 'locating_live'}
           onClick={handleStartLive}
-          className="w-full h-[46px] mb-2.5 rounded-[4px] bg-[#1e4e3f] hover:bg-[#003729] disabled:opacity-60 text-[#fcf9f5] font-semibold text-[12px] uppercase tracking-[0.6px] flex items-center justify-center gap-2.5 cursor-pointer transition-colors"
+          className="w-full h-[46px] mb-2.5 rounded-[10px] bg-[#153e31] hover:bg-[#0e2c22] disabled:opacity-60 text-[#faf8f4] font-semibold text-[12.5px] tracking-[0.02em] flex items-center justify-center gap-2.5 cursor-pointer transition-all duration-200 atlas-ease atlas-shadow-sm"
         >
           <img src="/assets/figma/v2/s9-imgContainer1.svg" alt="" width={16} height={16} />
           <span>
             {status === 'locating_live'
               ? language === 'ta'
                 ? 'நேரலை இருப்பிடம் இயக்குகிறது…'
-                : 'STARTING LIVE LOCATION…'
+                : 'Starting live location…'
               : language === 'ta'
                 ? 'நேரலை இருப்பிடம் & Telegram அறிவிப்பு'
-                : 'TURN ON LIVE LOCATION + TELEGRAM ALERTS'}
+                : 'Turn on Live Location + Telegram Alerts'}
           </span>
         </button>
       )}
@@ -246,10 +274,10 @@ export function LocationExplainer({
         type="button"
         disabled={status === 'locating' || status === 'locating_live'}
         onClick={handleAllowOnce}
-        className={`w-full h-[46px] rounded-[4px] font-semibold text-[12px] uppercase tracking-[0.6px] flex items-center justify-center gap-2.5 cursor-pointer transition-colors disabled:opacity-60 ${
+        className={`w-full h-[46px] rounded-[10px] font-semibold text-[12.5px] tracking-[0.02em] flex items-center justify-center gap-2.5 cursor-pointer transition-all duration-200 atlas-ease disabled:opacity-60 ${
           onStartLive
-            ? 'bg-white border border-[#1e4e3f] text-[#1e4e3f] hover:bg-[#f0f5f2]'
-            : 'bg-[#1e4e3f] hover:bg-[#003729] text-[#fcf9f5]'
+            ? 'bg-white border border-[#cfc9bd] text-[#153e31] hover:bg-[#f2efe9]'
+            : 'bg-[#153e31] hover:bg-[#0e2c22] text-[#faf8f4]'
         }`}
       >
         <img src="/assets/figma/v2/s9-imgContainer1.svg" alt="" width={16} height={16} />
@@ -257,8 +285,8 @@ export function LocationExplainer({
           {status === 'locating'
             ? language === 'ta'
               ? 'இருப்பிடத்தைக் கண்டறிகிறது…'
-              : 'DETECTING LOCATION…'
-            : 'ALLOW ONCE / ஒருமுறை அனுமதி'}
+              : 'Detecting location…'
+            : 'Allow once / ஒருமுறை அனுமதி'}
         </span>
       </button>
 
@@ -266,14 +294,14 @@ export function LocationExplainer({
       <button
         type="button"
         onClick={onChooseBaseTown}
-        className="w-full mt-4 py-2 text-[13px] text-[#1c1c1a] underline underline-offset-4 hover:text-[#003729] cursor-pointer flex items-center justify-center gap-2"
+        className="w-full mt-4 py-2 text-[13px] text-[#181917] underline underline-offset-4 hover:text-[#153e31] cursor-pointer flex items-center justify-center gap-2"
       >
         <span>Choose a base town instead</span>
-        <span className="text-[#c0c8c3]">/</span>
-        <span className="font-tamil text-[#5c5f5a]">அடித்தள நகரத்தைத் தேர்ந்தெடு</span>
+        <span className="text-[#cfc9bd]">/</span>
+        <span className="font-tamil text-[#525650]">அடித்தள நகரத்தைத் தேர்ந்தெடு</span>
       </button>
 
-      <p className="mt-5 pt-4 border-t border-[#e5e2de] text-center font-mono text-[10px] text-[#5c5f5a]">
+      <p className="mt-5 pt-4 border-t border-[#e6e1d8] text-center font-mono text-[10px] text-[#7d8179]">
         Memory-only evaluation · Zero database coordinate retention · Evaluated at client edge
       </p>
     </div>
@@ -284,7 +312,7 @@ export function LocationExplainer({
       <div
         role="dialog"
         aria-modal="true"
-        className="fixed inset-0 z-50 bg-[#1c1c1a]/40 backdrop-blur-[2px] flex items-center justify-center p-4"
+        className="fixed inset-0 z-50 bg-[#181917]/40 backdrop-blur-[3px] flex items-center justify-center p-4"
       >
         {onClose && <div className="absolute inset-0" onClick={onClose} aria-hidden="true" />}
         <div className="relative z-10 w-full flex justify-center">{card}</div>
@@ -293,7 +321,7 @@ export function LocationExplainer({
   }
 
   return (
-    <div className="relative min-h-[calc(100vh-140px)] flex items-center justify-center p-4 md:p-12 overflow-hidden bg-[#f6f3ef]">
+    <div className="relative min-h-[calc(100vh-140px)] flex items-center justify-center p-4 md:p-12 overflow-hidden bg-[#f2efe9]">
       {/* Contour Underlay */}
       <div className="absolute inset-0 pointer-events-none opacity-45 mix-blend-multiply overflow-hidden">
         <img

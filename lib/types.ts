@@ -41,6 +41,7 @@ export type PlaceCard = {
   lastVerifiedAt: string;
   thumbnailUrl: string | null;
   distance: Distance | null;
+  photos?: string[];
 };
 
 export type SourceDto = {

@@ -14,11 +14,12 @@ export const getNearbyCandidates = async (options: {
   timezone?: string;
   limit?: number;
 }): Promise<RecommendationCandidate[]> => {
+  const prefilterM = Math.round(options.radiusM * 1.4);
   const conditions: SQL[] = [
     sql`ST_DWithin(
       p.access_point,
       ST_SetSRID(ST_MakePoint(${options.lon}, ${options.lat}), 4326)::geography,
-      ${options.radiusM}
+      ${prefilterM}
     )`,
     sql`is_recommendable(p.id, now(), ${options.timezone ?? 'Asia/Kolkata'})`,
   ];

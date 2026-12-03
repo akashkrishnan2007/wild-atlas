@@ -157,7 +157,7 @@ export type SocialRecommendedPlaceDto = {
     pageUrl: string;
     thumbnailUrl: string | null;
   } | null;
-  matchedSignals: Array<{ platform: 'YOUTUBE' | 'INSTAGRAM'; title: string; url: string }>;
+  matchedSignals: Array<{ platform: 'YOUTUBE' | 'INSTAGRAM' | 'FACEBOOK'; title: string; url: string }>;
   recommendationScore: number;
 };
 
@@ -183,6 +183,7 @@ export type SocialRecommendResponse = {
     thumbnailUrl?: string;
     mentionedLocations: string[];
     source: string;
+    publishedAt?: string;
   }>;
   instagram: Array<{
     id: string;
@@ -194,11 +195,25 @@ export type SocialRecommendResponse = {
     mentionedLocations: string[];
     thumbnailUrl?: string;
     source: string;
+    publishedAt?: string;
+  }>;
+  facebook: Array<{
+    id: string;
+    url: string;
+    title: string;
+    caption: string;
+    authorHandle: string | null;
+    thumbnailUrl?: string;
+    mentionedLocations: string[];
+    hashtags: string[];
+    source: string;
+    publishedAt?: string;
   }>;
   providers: {
     googlePlaces: 'active' | 'unconfigured';
     youtube: 'youtube_api' | 'firecrawl_oembed' | 'none';
     instagram: 'graph_api' | 'firecrawl' | 'none';
+    facebook: 'firecrawl' | 'none';
     instagramOAuth: {
       configuredForDeploy: boolean;
       redirectUri: string;
@@ -234,6 +249,8 @@ interface AppState {
   setActiveWithinMinutes: (minutes: number) => void;
   liveLocationEnabled: boolean;
   setLiveLocationEnabled: (enabled: boolean) => void;
+  liveUserLocation: { lat: number; lon: number; accuracy?: number } | null;
+  setLiveUserLocation: (pos: { lat: number; lon: number; accuracy?: number } | null) => void;
 }
 
 export const useAppStore = create<AppState>()(
@@ -253,6 +270,8 @@ export const useAppStore = create<AppState>()(
       setActiveWithinMinutes: (minutes) => set({ activeWithinMinutes: minutes }),
       liveLocationEnabled: false,
       setLiveLocationEnabled: (enabled) => set({ liveLocationEnabled: enabled }),
+      liveUserLocation: null,
+      setLiveUserLocation: (pos) => set({ liveUserLocation: pos }),
     }),
     {
       name: 'wild-atlas-app',

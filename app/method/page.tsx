@@ -12,92 +12,92 @@ export default function MethodPage() {
       <div className="atlas-container py-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Left 4 Columns: Sticky Archival Sidebar */}
-          <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-[76px]">
-            <div className="bg-white border border-[#e5e2de] rounded-[6px] p-5 space-y-4">
+          <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-[84px]">
+            <div className="bg-white border border-[#e6e1d8] rounded-[14px] atlas-shadow-sm p-5 space-y-4">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[11px] uppercase text-[#5c5f5a]">
+                <span className="font-mono text-[10.5px] uppercase text-[#525650]">
                   DOSSIER PROTOCOL
                 </span>
-                <span className="bg-[#bbedd9] text-[#003729] px-2 py-0.5 rounded-[2px] font-mono text-[10px] font-bold">
+                <span className="bg-[#e1ede7] border border-[#b9d6c8] text-[#153e31] px-2.5 py-0.5 rounded-full font-mono text-[10px] font-semibold">
                   AUDITED 2026
                 </span>
               </div>
               <div>
-                <p className="font-mono text-[10px] uppercase text-[#5c5f5a]">PERIMETER COVERAGE</p>
-                <p className="text-[15px] font-semibold text-[#1c1c1a] mt-0.5">
+                <p className="font-mono text-[10px] uppercase text-[#7d8179]">PERIMETER COVERAGE</p>
+                <p className="font-display text-[16px] font-semibold text-[#181917] mt-0.5">
                   Coimbatore &amp; Western Ghats (60 km)
                 </p>
-                <p className="font-tamil text-[13px] text-[#5c5f5a] mt-0.5">
+                <p className="font-tamil text-[13px] text-[#525650] mt-0.5">
                   கோயம்புத்தூர் &amp; மேற்குத் தொடர்ச்சி மலை
                 </p>
               </div>
-              <div className="grid grid-cols-2 gap-3 pt-3 border-t border-[#e5e2de] font-mono text-[11px]">
+              <div className="grid grid-cols-2 gap-3 pt-3 border-t border-[#e6e1d8] font-mono text-[11px]">
                 <div>
-                  <p className="text-[#5c5f5a]">SLA REVIEW</p>
-                  <p className="font-bold text-[#1c1c1a]">48 HOURS</p>
+                  <p className="text-[#7d8179]">SLA REVIEW</p>
+                  <p className="font-semibold text-[#181917]">48 HOURS</p>
                 </div>
                 <div>
-                  <p className="text-[#5c5f5a]">TELEMETRY</p>
-                  <p className="font-bold text-[#1e4e3f]">ZERO-TRACKING</p>
+                  <p className="text-[#7d8179]">TELEMETRY</p>
+                  <p className="font-semibold text-[#153e31]">ZERO-TRACKING</p>
                 </div>
               </div>
             </div>
 
             {/* FIG 1.0 Distance Honesty Diagram */}
-            <div className="bg-white border border-[#e5e2de] rounded-[6px] p-5 space-y-3">
-              <div className="flex items-center justify-between font-mono text-[10px] uppercase text-[#5c5f5a]">
+            <div className="bg-white border border-[#e6e1d8] rounded-[14px] atlas-shadow-sm p-5 space-y-3">
+              <div className="flex items-center justify-between font-mono text-[10px] uppercase text-[#525650]">
                 <span>FIG 1.0 // DISTANCE HONESTY</span>
                 <span>IN-TN-CBE</span>
               </div>
-              <div className="bg-[#f6f3ef] rounded-[4px] p-4 space-y-2">
+              <div className="bg-[#f2efe9] border border-[#e6e1d8] rounded-[10px] p-4 space-y-2">
                 <img
                   src="/assets/figma/v2/s19-imgVector.svg"
                   alt="Town centre to access point and separated last mile diagram"
                   className="w-full h-[54px] object-contain"
                 />
-                <div className="flex items-center justify-between font-mono text-[10px] text-[#5c5f5a]">
+                <div className="flex items-center justify-between font-mono text-[10px] text-[#525650]">
                   <span>TOWN CENTRE</span>
-                  <span className="text-[#003729]">ACCESS PT</span>
-                  <span className="text-[#93000a]">LAST MILE</span>
+                  <span className="text-[#153e31] font-semibold">ACCESS PT</span>
+                  <span className="text-[#8e2c1b] font-semibold">LAST MILE</span>
                 </div>
               </div>
-              <p className="text-[12px] text-[#5c5f5a] leading-[18px]">
+              <p className="text-[12.5px] text-[#525650] leading-[1.55]">
                 Ghat switchbacks and last-mile forest tracks are measured separately from town-centre
                 approaches.
               </p>
             </div>
 
             {/* Index Links */}
-            <div className="bg-white border border-[#e5e2de] rounded-[6px] p-5 space-y-2.5">
-              <p className="font-mono text-[10px] uppercase text-[#5c5f5a]">INDEX</p>
-              <nav className="space-y-2 text-[13px]">
+            <div className="bg-white border border-[#e6e1d8] rounded-[14px] atlas-shadow-sm p-5 space-y-2.5">
+              <p className="font-mono text-[10px] uppercase text-[#7d8179]">INDEX</p>
+              <nav className="space-y-1 text-[13px]">
                 <a
                   href="#grading"
-                  className="flex items-center justify-between text-[#1c1c1a] hover:text-[#003729] no-underline"
+                  className="flex items-center justify-between text-[#181917] hover:text-[#153e31] hover:bg-[#f2efe9] px-2.5 py-1.5 rounded-[8px] transition-colors no-underline"
                 >
                   <span>01. Source Grading Scale</span>
-                  <span className="font-mono text-[10px] text-[#5c5f5a]">4 GRADES</span>
+                  <span className="font-mono text-[10px] text-[#7d8179]">4 GRADES</span>
                 </a>
                 <a
                   href="#distance"
-                  className="flex items-center justify-between text-[#1c1c1a] hover:text-[#003729] no-underline"
+                  className="flex items-center justify-between text-[#181917] hover:text-[#153e31] hover:bg-[#f2efe9] px-2.5 py-1.5 rounded-[8px] transition-colors no-underline"
                 >
                   <span>02. Drive Time &amp; Distance</span>
-                  <span className="font-mono text-[10px] text-[#5c5f5a]">GHAT</span>
+                  <span className="font-mono text-[10px] text-[#7d8179]">GHAT</span>
                 </a>
                 <a
                   href="#corrections"
-                  className="flex items-center justify-between text-[#1c1c1a] hover:text-[#003729] no-underline"
+                  className="flex items-center justify-between text-[#181917] hover:text-[#153e31] hover:bg-[#f2efe9] px-2.5 py-1.5 rounded-[8px] transition-colors no-underline"
                 >
                   <span>03. 48-Hour Correction</span>
-                  <span className="font-mono text-[10px] text-[#5c5f5a]">SLA</span>
+                  <span className="font-mono text-[10px] text-[#7d8179]">SLA</span>
                 </a>
                 <a
                   href="#privacy"
-                  className="flex items-center justify-between text-[#1c1c1a] hover:text-[#003729] no-underline"
+                  className="flex items-center justify-between text-[#181917] hover:text-[#153e31] hover:bg-[#f2efe9] px-2.5 py-1.5 rounded-[8px] transition-colors no-underline"
                 >
                   <span>04. Zero-Tracking Privacy</span>
-                  <span className="font-mono text-[10px] text-[#5c5f5a]">LOCAL</span>
+                  <span className="font-mono text-[10px] text-[#7d8179]">LOCAL</span>
                 </a>
               </nav>
             </div>
@@ -105,110 +105,110 @@ export default function MethodPage() {
 
           {/* Right 8 Columns: Editorial 68ch Reading Measure */}
           <div className="lg:col-span-8 max-w-[686px] space-y-12">
-            <header className="border-b border-[#e5e2de] pb-6 space-y-3">
-              <p className="font-mono text-[12px] tracking-[0.6px] uppercase text-[#1e4e3f]">
+            <header className="border-b border-[#e6e1d8] pb-6 space-y-3">
+              <p className="font-mono text-[11px] tracking-[0.06em] uppercase text-[#153e31] font-semibold">
                 ARCHIVAL METHODOLOGY // REF: WA-METH-01
               </p>
-              <h1 className="text-[32px] font-semibold tracking-[-0.64px] text-[#1c1c1a] leading-[40px]">
+              <h1 className={`text-[32px] font-semibold tracking-[-0.02em] text-[#181917] leading-[1.2] ${language === 'ta' ? 'font-tamil' : 'font-display'}`}>
                 {language === 'ta'
                   ? 'வைல்ட் அட்லஸ் எப்படி சரிபார்க்கப்படுகிறது'
                   : 'Method & Verification'}
               </h1>
-              <p className="font-tamil text-[16px] text-[#5c5f5a]">
+              <p className="font-tamil text-[15.5px] text-[#525650] leading-[1.7]">
                 ஆய்வு முறை மற்றும் சரிபார்ப்பு · ஒவ்வொரு தகவலுக்கும் ஆதாரம். ஒவ்வொரு ஆதாரத்துக்கும் தரம்.
               </p>
-              <p className="text-[16px] leading-[26px] text-[#404945]">
+              <p className="text-[16px] leading-[1.68] text-[#41453f]">
                 How Wild Atlas audits places, grades archival sources, enforces the 180-day
                 re-verification rule, computes honest drive times, and protects your location
                 privacy. <strong>No AI-written descriptions.</strong>{' '}
-                <span className="font-tamil text-[#5c5f5a]">AI எழுதிய விவரங்கள் இல்லை.</span>
+                <span className="font-tamil text-[#525650]">AI எழுதிய விவரங்கள் இல்லை.</span>
               </p>
             </header>
 
             {/* 01. Source Grading Scale (A–D) */}
             <section id="grading" className="space-y-5">
-              <div className="flex items-baseline justify-between border-b border-[#e5e2de] pb-2">
-                <h2 className="text-[22px] font-semibold text-[#1c1c1a]">
+              <div className="flex items-baseline justify-between border-b border-[#e6e1d8] pb-2.5">
+                <h2 className="font-display text-[23px] font-semibold text-[#181917]">
                   01. Source Grading Scale (A–D)
                 </h2>
-                <span className="font-mono text-[12px] text-[#5c5f5a]">PROVENANCE</span>
+                <span className="font-mono text-[11px] text-[#7d8179]">PROVENANCE</span>
               </div>
 
               <div className="space-y-3">
-                <div className="bg-white border border-[#e5e2de] rounded-[4px] p-5 flex gap-5 items-start">
-                  <div className="size-[40px] rounded-[2px] bg-[#003729] text-white font-mono font-bold flex items-center justify-center shrink-0">
+                <div className="bg-white border border-[#e6e1d8] rounded-[12px] atlas-shadow-sm p-5 flex gap-5 items-start">
+                  <div className="size-[42px] rounded-[10px] bg-[#153e31] text-[#faf8f4] font-mono font-bold flex items-center justify-center shrink-0">
                     A
                   </div>
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-[16px] font-semibold text-[#1c1c1a]">
+                      <h3 className="text-[16px] font-semibold text-[#181917]">
                         Grade A — Primary Official Records
                       </h3>
-                      <span className="bg-[#bbedd9] text-[#1e4e3f] px-2 py-0.5 rounded-[2px] font-mono text-[11px]">
+                      <span className="bg-[#e1ede7] border border-[#b9d6c8] text-[#153e31] px-2.5 py-0.5 rounded-full font-mono text-[10.5px] font-semibold">
                         VERIFIED
                       </span>
                     </div>
-                    <p className="text-[14px] text-[#404945] leading-[22px]">
+                    <p className="text-[14px] text-[#41453f] leading-[1.6]">
                       Primary government gazetteers, Forest Department working plans, and PWD
                       hydrological surveys.
                     </p>
                   </div>
                 </div>
 
-                <div className="bg-white border border-[#e5e2de] rounded-[4px] p-5 flex gap-5 items-start">
-                  <div className="size-[40px] rounded-[2px] bg-[#1e4e3f] text-white font-mono font-bold flex items-center justify-center shrink-0">
+                <div className="bg-white border border-[#e6e1d8] rounded-[12px] atlas-shadow-sm p-5 flex gap-5 items-start">
+                  <div className="size-[42px] rounded-[10px] bg-[#1e4e3f] text-[#faf8f4] font-mono font-bold flex items-center justify-center shrink-0">
                     B
                   </div>
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-[16px] font-semibold text-[#1c1c1a]">
+                      <h3 className="text-[16px] font-semibold text-[#181917]">
                         Grade B — Peer-Reviewed &amp; Academic
                       </h3>
-                      <span className="bg-[#f0edea] text-[#5c5f5a] px-2 py-0.5 rounded-[2px] font-mono text-[11px]">
+                      <span className="bg-[#f2efe9] border border-[#e6e1d8] text-[#525650] px-2.5 py-0.5 rounded-full font-mono text-[10.5px]">
                         PUBLISHED
                       </span>
                     </div>
-                    <p className="text-[14px] text-[#404945] leading-[22px]">
+                    <p className="text-[14px] text-[#41453f] leading-[1.6]">
                       Peer-reviewed ecological studies, regional biodiversity registers, and academic
                       monographs.
                     </p>
                   </div>
                 </div>
 
-                <div className="bg-[#e4eee9]/60 border border-[#bbedd9] rounded-[4px] p-5 flex gap-5 items-start">
-                  <div className="size-[40px] rounded-[2px] bg-[#003729] text-white font-mono font-bold flex items-center justify-center shrink-0">
+                <div className="bg-[#e1ede7]/55 border border-[#b9d6c8] rounded-[12px] p-5 flex gap-5 items-start">
+                  <div className="size-[42px] rounded-[10px] bg-[#153e31] text-[#faf8f4] font-mono font-bold flex items-center justify-center shrink-0">
                     C
                   </div>
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-[16px] font-semibold text-[#1c1c1a]">
+                      <h3 className="text-[16px] font-semibold text-[#181917]">
                         Grade C — Oral Histories &amp; Lore
                       </h3>
-                      <span className="bg-white text-[#1e4e3f] px-2 py-0.5 rounded-[2px] font-mono text-[11px]">
+                      <span className="bg-white border border-[#b9d6c8] text-[#153e31] px-2.5 py-0.5 rounded-full font-mono text-[10.5px]">
                         TINTED LORE BLOCK
                       </span>
                     </div>
-                    <p className="text-[14px] text-[#404945] leading-[22px]">
+                    <p className="text-[14px] text-[#41453f] leading-[1.6]">
                       Documented oral histories, community records, and attributed local testimonies.
                       Always separated into tinted lore blocks and never presented as settled fact.
                     </p>
                   </div>
                 </div>
 
-                <div className="bg-[#f6f3ef] border border-[#e5e2de] rounded-[4px] p-5 flex gap-5 items-start">
-                  <div className="size-[40px] rounded-[2px] bg-[#ffdad6] text-[#93000a] font-mono font-bold flex items-center justify-center shrink-0">
+                <div className="bg-[#f2efe9] border border-[#e6e1d8] rounded-[12px] p-5 flex gap-5 items-start">
+                  <div className="size-[42px] rounded-[10px] bg-[#fbe9e5] border border-[#f2c6bc] text-[#8e2c1b] font-mono font-bold flex items-center justify-center shrink-0">
                     D
                   </div>
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-[16px] font-semibold text-[#1c1c1a]">
+                      <h3 className="text-[16px] font-semibold text-[#181917]">
                         Grade D — Unverified Field Observations
                       </h3>
-                      <span className="bg-[#ffdad6] text-[#93000a] px-2 py-0.5 rounded-[2px] font-mono text-[11px]">
+                      <span className="bg-[#fbe9e5] border border-[#f2c6bc] text-[#8e2c1b] px-2.5 py-0.5 rounded-full font-mono text-[10.5px] font-semibold">
                         QUARANTINED
                       </span>
                     </div>
-                    <p className="text-[14px] text-[#404945] leading-[22px]">
+                    <p className="text-[14px] text-[#41453f] leading-[1.6]">
                       Unverified field observations — quarantined for human auditor review and
                       excluded from public dossiers. A place disappears after 180 days without
                       re-verification.
@@ -220,35 +220,35 @@ export default function MethodPage() {
 
             {/* 02. Drive Time & Distance Honesty */}
             <section id="distance" className="space-y-5">
-              <div className="flex items-baseline justify-between border-b border-[#e5e2de] pb-2">
-                <h2 className="text-[22px] font-semibold text-[#1c1c1a]">
+              <div className="flex items-baseline justify-between border-b border-[#e6e1d8] pb-2.5">
+                <h2 className="font-display text-[23px] font-semibold text-[#181917]">
                   02. Drive Time &amp; Distance Honesty
                 </h2>
-                <span className="font-mono text-[12px] text-[#5c5f5a]">ROUTING</span>
+                <span className="font-mono text-[11px] text-[#7d8179]">ROUTING</span>
               </div>
 
-              <div className="bg-white border border-[#e5e2de] rounded-[6px] p-6 space-y-5">
-                <p className="text-[14px] leading-[22px] text-[#404945]">
+              <div className="bg-white border border-[#e6e1d8] rounded-[14px] atlas-shadow-sm p-6 space-y-5">
+                <p className="text-[14.5px] leading-[1.65] text-[#41453f]">
                   Distances are measured from base town centre to the verified access point. Drive
                   times reflect realistic ghat road speeds, never straight-line crow-flies estimates.
                   Last-mile restrictions (jeep tracks, forest shuttles, footbridges) are always
                   separated.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="bg-[#f6f3ef] rounded-[4px] p-3.5">
-                    <p className="font-mono text-[10px] uppercase text-[#5c5f5a]">ORIGIN</p>
-                    <p className="text-[15px] font-semibold text-[#1c1c1a] mt-0.5">Town Centre</p>
-                    <p className="font-mono text-[11px] text-[#5c5f5a]">To verified gate</p>
+                  <div className="bg-[#f2efe9] border border-[#e6e1d8] rounded-[10px] p-4">
+                    <p className="font-mono text-[10px] uppercase text-[#7d8179]">ORIGIN</p>
+                    <p className="font-display text-[16px] font-semibold text-[#181917] mt-0.5">Town Centre</p>
+                    <p className="font-mono text-[11px] text-[#525650] mt-0.5">To verified gate</p>
                   </div>
-                  <div className="bg-[#f6f3ef] rounded-[4px] p-3.5">
-                    <p className="font-mono text-[10px] uppercase text-[#5c5f5a]">SPEED MODEL</p>
-                    <p className="text-[15px] font-semibold text-[#1c1c1a] mt-0.5">Ghat Road</p>
-                    <p className="font-mono text-[11px] text-[#5c5f5a]">Hairpin &amp; gradient</p>
+                  <div className="bg-[#f2efe9] border border-[#e6e1d8] rounded-[10px] p-4">
+                    <p className="font-mono text-[10px] uppercase text-[#7d8179]">SPEED MODEL</p>
+                    <p className="font-display text-[16px] font-semibold text-[#181917] mt-0.5">Ghat Road</p>
+                    <p className="font-mono text-[11px] text-[#525650] mt-0.5">Hairpin &amp; gradient</p>
                   </div>
-                  <div className="bg-[#f6f3ef] rounded-[4px] p-3.5">
-                    <p className="font-mono text-[10px] uppercase text-[#5c5f5a]">LAST MILE</p>
-                    <p className="text-[15px] font-semibold text-[#1c1c1a] mt-0.5">Separated</p>
-                    <p className="font-mono text-[11px] text-[#5c5f5a]">Jeep / Shuttle / Foot</p>
+                  <div className="bg-[#f2efe9] border border-[#e6e1d8] rounded-[10px] p-4">
+                    <p className="font-mono text-[10px] uppercase text-[#7d8179]">LAST MILE</p>
+                    <p className="font-display text-[16px] font-semibold text-[#181917] mt-0.5">Separated</p>
+                    <p className="font-mono text-[11px] text-[#525650] mt-0.5">Jeep / Shuttle / Foot</p>
                   </div>
                 </div>
               </div>
@@ -256,30 +256,30 @@ export default function MethodPage() {
 
             {/* 03. 48-Hour Correction Protocol */}
             <section id="corrections" className="space-y-5">
-              <div className="flex items-baseline justify-between border-b border-[#e5e2de] pb-2">
-                <h2 className="text-[22px] font-semibold text-[#1c1c1a]">
+              <div className="flex items-baseline justify-between border-b border-[#e6e1d8] pb-2.5">
+                <h2 className="font-display text-[23px] font-semibold text-[#181917]">
                   03. 48-Hour Correction Protocol
                 </h2>
-                <span className="font-mono text-[12px] text-[#5c5f5a]">AUDIT SLA</span>
+                <span className="font-mono text-[11px] text-[#7d8179]">AUDIT SLA</span>
               </div>
 
-              <div className="bg-white border border-[#e5e2de] rounded-[6px] p-6 space-y-4">
-                <p className="text-[14px] leading-[22px] text-[#404945]">
+              <div className="bg-white border border-[#e6e1d8] rounded-[14px] atlas-shadow-sm p-6 space-y-4">
+                <p className="text-[14.5px] leading-[1.65] text-[#41453f]">
                   Every dossier includes a{' '}
-                  <code className="bg-[#f6f3ef] px-1.5 py-0.5 rounded font-mono text-[12px]">
+                  <code className="bg-[#f2efe9] px-2 py-0.5 rounded-[6px] font-mono text-[12px]">
                     This is wrong
                   </code>{' '}
                   trigger. No account is required. Field auditors review every discrepancy within 48
                   hours and update access windows, closures, or citations.
                 </p>
-                <div className="bg-[#f6f3ef] rounded-[4px] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 font-mono text-[11px] text-[#1e4e3f]">
+                <div className="bg-[#f2efe9] border border-[#e6e1d8] rounded-[10px] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 font-mono text-[11px] text-[#153e31]">
                     <img src="/assets/figma/v2/s19-imgContainer.svg" alt="" width={16} height={15} />
                     <span>NO ACCOUNT REQUIRED · 48H AUDITOR SLA</span>
                   </div>
                   <Link
                     href="/map"
-                    className="bg-white border border-[#e5e2de] hover:border-[#003729] px-3 py-1.5 rounded-[2px] font-mono text-[11px] font-bold uppercase text-[#1c1c1a] no-underline"
+                    className="bg-white border border-[#e6e1d8] hover:border-[#153e31] px-3.5 py-2 rounded-[8px] font-mono text-[11px] font-semibold uppercase text-[#181917] no-underline transition-colors"
                   >
                     OPEN MAP DOSSIERS
                   </Link>
@@ -289,23 +289,23 @@ export default function MethodPage() {
 
             {/* 04. Zero-Tracking Privacy Architecture */}
             <section id="privacy" className="space-y-5">
-              <div className="flex items-baseline justify-between border-b border-[#e5e2de] pb-2">
-                <h2 className="text-[22px] font-semibold text-[#1c1c1a]">
+              <div className="flex items-baseline justify-between border-b border-[#e6e1d8] pb-2.5">
+                <h2 className="font-display text-[23px] font-semibold text-[#181917]">
                   04. Zero-Tracking Privacy Architecture
                 </h2>
-                <span className="font-mono text-[12px] text-[#5c5f5a]">PRIVACY</span>
+                <span className="font-mono text-[11px] text-[#7d8179]">PRIVACY</span>
               </div>
 
               <div className="space-y-3">
-                <div className="bg-white border border-[#e5e2de] rounded-[4px] p-5 flex items-start gap-4">
+                <div className="bg-white border border-[#e6e1d8] rounded-[12px] atlas-shadow-sm p-5 flex items-start gap-4">
                   <img src="/assets/figma/v2/s19-imgMargin.svg" alt="" width={17} height={17} className="mt-1 shrink-0" />
                   <div>
-                    <h3 className="text-[15px] font-semibold text-[#1c1c1a]">
+                    <h3 className="text-[15.5px] font-semibold text-[#181917]">
                       Client-Only Saved Places
                     </h3>
-                    <p className="text-[13px] text-[#404945] mt-1">
+                    <p className="text-[13.5px] text-[#41453f] mt-1 leading-[1.55]">
                       Saved places live strictly in client{' '}
-                      <code className="bg-[#f6f3ef] px-1 rounded font-mono text-[12px]">
+                      <code className="bg-[#f2efe9] px-1.5 py-0.5 rounded-[5px] font-mono text-[12px]">
                         localStorage
                       </code>{' '}
                       without server sync or user accounts.
@@ -313,15 +313,15 @@ export default function MethodPage() {
                   </div>
                 </div>
 
-                <div className="bg-white border border-[#e5e2de] rounded-[4px] p-5 flex items-start gap-4">
+                <div className="bg-white border border-[#e6e1d8] rounded-[12px] atlas-shadow-sm p-5 flex items-start gap-4">
                   <img src="/assets/figma/v2/s19-imgMargin1.svg" alt="" width={17} height={18} className="mt-1 shrink-0" />
                   <div>
-                    <h3 className="text-[15px] font-semibold text-[#1c1c1a]">
+                    <h3 className="text-[15.5px] font-semibold text-[#181917]">
                       Ephemeral Location Evaluation
                     </h3>
-                    <p className="text-[13px] text-[#404945] mt-1">
+                    <p className="text-[13.5px] text-[#41453f] mt-1 leading-[1.55]">
                       Browser location is evaluated once in memory for{' '}
-                      <code className="bg-[#f6f3ef] px-1 rounded font-mono text-[12px]">
+                      <code className="bg-[#f2efe9] px-1.5 py-0.5 rounded-[5px] font-mono text-[12px]">
                         POST /api/nearby
                       </code>{' '}
                       and discarded immediately.
@@ -329,15 +329,15 @@ export default function MethodPage() {
                   </div>
                 </div>
 
-                <div className="bg-white border border-[#e5e2de] rounded-[4px] p-5 flex items-start gap-4">
+                <div className="bg-white border border-[#e6e1d8] rounded-[12px] atlas-shadow-sm p-5 flex items-start gap-4">
                   <img src="/assets/figma/v2/s19-imgMargin2.svg" alt="" width={18} height={20} className="mt-1 shrink-0" />
                   <div>
-                    <h3 className="text-[15px] font-semibold text-[#1c1c1a]">
+                    <h3 className="text-[15.5px] font-semibold text-[#181917]">
                       Coarse Anonymous Distance Bands
                     </h3>
-                    <p className="text-[13px] text-[#404945] mt-1">
+                    <p className="text-[13.5px] text-[#41453f] mt-1 leading-[1.55]">
                       Telegram arrival digests store only anonymous distance bands (
-                      <code className="bg-[#f6f3ef] px-1 rounded font-mono text-[12px]">
+                      <code className="bg-[#f2efe9] px-1.5 py-0.5 rounded-[5px] font-mono text-[12px]">
                         0-5, 5-10, 10-15, 15-25 km
                       </code>
                       ), never raw coordinates.

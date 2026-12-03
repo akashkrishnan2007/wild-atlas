@@ -219,26 +219,26 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
             : undefined
         }
       >
-        <div className="atlas-container py-8 space-y-8">
+        <div className="atlas-container py-10 space-y-8">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="space-y-2">
-              <div className="flex items-center gap-2 font-mono text-[12px] uppercase text-[#5c5f5a]">
+              <div className="flex items-center gap-2 font-mono text-[11px] uppercase text-[#525650]">
                 <span>S18</span>
                 <span>/</span>
                 <span>LOCAL CACHE MANIFEST</span>
                 <span>/</span>
                 <span>GEOID: IN-TN-CBE</span>
               </div>
-              <h1 className="text-[28px] md:text-[32px] font-semibold tracking-[-0.6px] text-[#1c1c1a]">
-                Offline Field Pack <span className="text-[#5c5f5a] font-normal">/</span>{' '}
+              <h1 className="font-display text-[30px] md:text-[34px] font-semibold tracking-[-0.02em] text-[#181917]">
+                Offline Field Pack <span className="text-[#525650] font-normal">/</span>{' '}
                 <span className="font-tamil text-[22px]">ஆஃப்லைன் களத் தொகுப்பு</span>
               </h1>
-              <p className="text-[14px] text-[#404945] max-w-[680px]">
+              <p className="text-[14.5px] text-[#41453f] max-w-[680px]">
                 You are outside cellular coverage. All downloaded dossiers and precomputed drive
                 times remain fully functional.
               </p>
             </div>
-            <div className="bg-[#f6f3ef] border border-[#e5e2de] rounded-[4px] px-3 py-1.5 font-mono text-[11px] uppercase text-[#1e4e3f]">
+            <div className="bg-[#f2efe9] border border-[#e6e1d8] rounded-full px-3.5 py-1.5 font-mono text-[11px] uppercase text-[#153e31] font-semibold">
               LOCAL CACHE: {cachedPack ? 'ACTIVE' : 'EMPTY'}
             </div>
           </div>
@@ -246,39 +246,39 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
           {cachedPack ? (
             <>
               {/* Active Local Archive Summary */}
-              <div className="bg-white border border-[#e5e2de] rounded-[8px] p-6 space-y-5">
+              <div className="bg-white border border-[#e6e1d8] rounded-[16px] atlas-shadow-card p-6 space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="font-mono text-[10px] uppercase text-[#5c5f5a]">
+                    <p className="font-mono text-[10px] uppercase text-[#7d8179]">
                       ACTIVE LOCAL ARCHIVE
                     </p>
-                    <h2 className="text-[20px] font-semibold text-[#1c1c1a]">
+                    <h2 className="font-display text-[22px] font-semibold text-[#181917]">
                       {activeCorridorObj.label[language]}
                     </h2>
                   </div>
-                  <span className="bg-[#bbedd9] text-[#003729] px-2.5 py-1 rounded-[2px] font-mono text-[11px] font-bold uppercase">
+                  <span className="bg-[#e1ede7] border border-[#b9d6c8] text-[#153e31] px-3 py-1 rounded-full font-mono text-[11px] font-semibold uppercase">
                     CACHED · {cachedDossierList.length} DOSSIERS
                   </span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-4 bg-[#f6f3ef] rounded-[4px] p-4">
+                <div className="grid grid-cols-3 gap-4 bg-[#f2efe9] border border-[#e6e1d8] rounded-[12px] p-4">
                   <div>
-                    <p className="text-[22px] font-semibold text-[#1c1c1a]">
+                    <p className="text-[22px] font-semibold text-[#181917] tabular-nums">
                       {cachedDossierList.length}
                     </p>
-                    <p className="font-mono text-[10px] uppercase text-[#5c5f5a]">
+                    <p className="font-mono text-[10px] uppercase text-[#525650]">
                       DOSSIERS AVAILABLE
                     </p>
                   </div>
                   <div>
-                    <p className="text-[22px] font-semibold text-[#1c1c1a]">
+                    <p className="text-[22px] font-semibold text-[#181917] tabular-nums">
                       {formatMb(cachedPack.bytes)}
                     </p>
-                    <p className="font-mono text-[10px] uppercase text-[#5c5f5a]">LOCAL STORAGE</p>
+                    <p className="font-mono text-[10px] uppercase text-[#525650]">LOCAL STORAGE</p>
                   </div>
                   <div>
-                    <p className="text-[22px] font-semibold text-[#1c1c1a]">0 KB</p>
-                    <p className="font-mono text-[10px] uppercase text-[#5c5f5a]">
+                    <p className="text-[22px] font-semibold text-[#181917] tabular-nums">0 KB</p>
+                    <p className="font-mono text-[10px] uppercase text-[#525650]">
                       NETWORK REQUIRED
                     </p>
                   </div>
@@ -286,7 +286,7 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
 
                 {/* Corridor Elevation Profile Visual */}
                 <div className="relative pt-2">
-                  <div className="flex items-center justify-between font-mono text-[10px] text-[#5c5f5a] mb-2">
+                  <div className="flex items-center justify-between font-mono text-[10px] text-[#525650] mb-2">
                     <span>CORRIDOR ELEVATION PROFILE</span>
                     <span>CACHED {syncedDate}</span>
                   </div>
@@ -300,7 +300,7 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
 
               {/* Cached Dossiers Grid */}
               <div className="space-y-3">
-                <div className="flex items-center justify-between font-mono text-[11px] uppercase text-[#5c5f5a]">
+                <div className="flex items-center justify-between font-mono text-[11px] uppercase text-[#525650]">
                   <span>AVAILABLE OFFLINE DOSSIERS · {cachedDossierList.length} VERIFIED PLACES</span>
                   <span>PRECOMPUTED DRIVE TIMES</span>
                 </div>
@@ -311,25 +311,25 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
                       <Link
                         key={d.slug}
                         href={`/place/${d.slug}`}
-                        className="bg-white border border-[#e5e2de] hover:border-[#003729] rounded-[6px] p-4 space-y-3 no-underline transition-colors"
+                        className="bg-white border border-[#e6e1d8] hover:border-[#153e31] rounded-[14px] atlas-shadow-sm hover:shadow-[0_8px_20px_-6px_rgba(21,62,49,0.12)] p-4.5 space-y-3 no-underline transition-all duration-200 atlas-ease"
                       >
                         <div className="flex items-center justify-between font-mono text-[10px]">
-                          <span className="px-2 py-0.5 rounded-[2px] bg-[#bbedd9] text-[#003729] font-bold">
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#e1ede7] border border-[#b9d6c8] text-[#153e31] font-semibold">
                             {d.accessStatus}
                           </span>
-                          <span className="text-[#5c5f5a]">{d.confidence}</span>
+                          <span className="text-[#525650]">{d.confidence}</span>
                         </div>
                         <div>
-                          <h3 className="text-[16px] font-semibold text-[#1c1c1a]">{d.name.en}</h3>
-                          <p className="font-tamil text-[13px] text-[#5c5f5a]">{d.name.ta}</p>
+                          <h3 className="font-display text-[17px] font-semibold text-[#181917]">{d.name.en}</h3>
+                          <p className="font-tamil text-[13px] text-[#525650] mt-0.5">{d.name.ta}</p>
                         </div>
-                        <div className="pt-2 border-t border-[#e5e2de] flex items-center justify-between font-mono text-[11px] text-[#404945]">
+                        <div className="pt-2.5 border-t border-[#e6e1d8] flex items-center justify-between font-mono text-[11px] text-[#41453f] tabular-nums">
                           <span>
                             {primaryTown
                               ? `${primaryTown.roadKm} km · ${primaryTown.driveMinutes} min`
                               : 'Offline copy'}
                           </span>
-                          <span className="text-[#003729] font-bold">OPEN DOSSIER →</span>
+                          <span className="text-[#153e31] font-semibold">OPEN DOSSIER →</span>
                         </div>
                       </Link>
                     );
@@ -338,21 +338,21 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
               </div>
             </>
           ) : (
-            <div className="bg-white border border-[#e5e2de] rounded-[8px] p-8 text-center space-y-2">
-              <p className="text-[16px] font-semibold text-[#1c1c1a]">
+            <div className="bg-white border border-[#e6e1d8] rounded-[16px] atlas-shadow-sm p-8 text-center space-y-2">
+              <p className="font-display text-[18px] font-semibold text-[#181917]">
                 No Trip Pack cached for {activeCorridorObj.label.en}.
               </p>
-              <p className="text-[13px] text-[#5c5f5a]">
+              <p className="text-[13.5px] text-[#525650]">
                 Reconnect to wifi to download offline dossiers for this corridor.
               </p>
             </div>
           )}
 
           {/* Unavailable While Offline Notice */}
-          <div className="bg-[#f6f3ef] border border-[#e5e2de] rounded-[8px] p-5 flex flex-wrap items-center justify-between gap-4">
+          <div className="bg-[#f2efe9] border border-[#e6e1d8] rounded-[16px] p-5 flex flex-wrap items-center justify-between gap-4">
             <div className="max-w-[480px]">
-              <h2 className="text-[15px] font-semibold text-[#1c1c1a]">Unavailable While Offline</h2>
-              <p className="text-[13px] text-[#5c5f5a] mt-1">
+              <h2 className="font-display text-[16px] font-semibold text-[#181917]">Unavailable While Offline</h2>
+              <p className="text-[13px] text-[#525650] mt-1">
                 Live Telegram arrival alerts, new search queries outside this pack, and submitting
                 field corrections require a connection.
               </p>
@@ -361,15 +361,15 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="h-[42px] px-4 rounded-[4px] bg-[#003729] text-white text-[12px] font-semibold uppercase tracking-[0.5px] cursor-pointer"
+                className="h-[44px] px-4 rounded-[10px] bg-[#153e31] hover:bg-[#0e2c22] text-[#faf8f4] text-[12.5px] font-semibold cursor-pointer transition-colors"
               >
-                RETRY CONNECTION / மீண்டும் முயற்சி
+                Retry Connection / மீண்டும் முயற்சி
               </button>
               <Link
                 href="/saved"
-                className="h-[42px] px-4 rounded-[4px] bg-white border border-[#e5e2de] text-[#1c1c1a] text-[12px] font-semibold uppercase tracking-[0.5px] inline-flex items-center no-underline"
+                className="h-[44px] px-4 rounded-[10px] bg-white border border-[#e6e1d8] hover:bg-[#faf8f4] text-[#181917] text-[12.5px] font-semibold inline-flex items-center no-underline transition-colors"
               >
-                VIEW SAVED PLACES / சேமித்தவை
+                View Saved Places / சேமித்தவை
               </Link>
             </div>
           </div>
@@ -381,25 +381,25 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
   // S17 Online Trip Declaration & Pack Download
   return (
     <AppShell activeNav="trip-pack">
-      <div className="max-w-[780px] mx-auto px-4 md:px-8 py-10 space-y-6">
+      <div className="max-w-[800px] mx-auto px-4 md:px-8 py-10 space-y-6">
         {/* Header Navigation & Title */}
         <div className="space-y-2">
           <Link
             href="/saved"
-            className="inline-flex items-center gap-1.5 font-mono text-[12px] tracking-[0.6px] uppercase text-[#5c5f5a] hover:text-[#1c1c1a] no-underline"
+            className="inline-flex items-center gap-1.5 font-mono text-[11.5px] tracking-[0.04em] uppercase text-[#525650] hover:text-[#153e31] no-underline transition-colors"
           >
             <img src="/assets/figma/v2/s17-imgContainer.svg" alt="" width={11} height={11} />
             <span>SAVED DOSSIERS / சேமிக்கப்பட்டவை</span>
           </Link>
 
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h1 className="text-[32px] font-semibold tracking-[-0.8px] text-[#1c1c1a]">Trip Pack</h1>
-            <span className="font-tamil text-[18px] font-semibold text-[#5c5f5a]">
+            <h1 className="font-display text-[32px] font-semibold tracking-[-0.02em] text-[#181917]">Trip Pack</h1>
+            <span className="font-tamil text-[18px] font-semibold text-[#525650]">
               பயணத் தொகுப்பு
             </span>
           </div>
 
-          <p className="font-mono text-[11px] tracking-[1px] uppercase text-[#717974]">
+          <p className="font-mono text-[11px] tracking-[0.06em] uppercase text-[#7d8179]">
             ARCHIVAL EXPEDITION PACKET • REF: {corridor.toUpperCase()} • STATUS:{' '}
             {cachedPack ? 'CACHED LOCALLY' : manifest ? 'CACHING READY' : 'UNBUILT'}
           </p>
@@ -417,10 +417,10 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
                   e.preventDefault();
                   setCorridor(c.slug);
                 }}
-                className={`px-3.5 py-2 rounded-[4px] text-[12px] font-semibold border no-underline transition-colors ${
+                className={`px-4 py-2 rounded-full text-[12.5px] font-semibold border no-underline transition-all duration-200 atlas-ease ${
                   active
-                    ? 'bg-[#003729] text-white border-[#003729]'
-                    : 'bg-white text-[#404945] border-[#e5e2de] hover:border-[#003729]'
+                    ? 'bg-[#153e31] text-[#faf8f4] border-[#153e31] atlas-shadow-sm'
+                    : 'bg-white text-[#41453f] border-[#e6e1d8] hover:border-[#153e31]/40'
                 }`}
               >
                 {c.label[language]}
@@ -430,31 +430,31 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
         </div>
 
         {/* Corridor Banner Card */}
-        <div className="bg-white rounded-[8px] border border-[#e5e2de] shadow-sm p-6 md:p-8 space-y-5">
+        <div className="bg-white rounded-[16px] border border-[#e6e1d8] atlas-shadow-card p-6 md:p-8 space-y-5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="bg-[#bbedd9] text-[#1f4f40] px-2 py-0.5 rounded-[2px] font-mono text-[10px] font-bold uppercase">
+            <span className="bg-[#e1ede7] border border-[#b9d6c8] text-[#153e31] px-2.5 py-0.5 rounded-full font-mono text-[10px] font-semibold uppercase">
               CORRIDOR TRANSECT
             </span>
-            <span className="bg-[#ebe8e4] text-[#5c5f5a] px-2 py-0.5 rounded-[2px] font-mono text-[10px] uppercase">
+            <span className="bg-[#eae6de] text-[#525650] px-2.5 py-0.5 rounded-full font-mono text-[10px] uppercase">
               PRECOMPUTED DRIVE MATRIX
             </span>
           </div>
 
           <div className="space-y-2">
-            <h2 className="text-[22px] font-semibold text-[#1c1c1a]">
+            <h2 className="font-display text-[23px] font-semibold text-[#181917]">
               {activeCorridorObj.label.en} Corridor
             </h2>
-            <p className="text-[14px] text-[#404945] leading-[22px]">
+            <p className="text-[14.5px] text-[#41453f] leading-[1.6]">
               Download before you drive.{' '}
-              <span className="font-tamil text-[#5c5f5a]">புறப்படும் முன் பதிவிறக்குங்கள்.</span>{' '}
+              <span className="font-tamil text-[#525650]">புறப்படும் முன் பதிவிறக்குங்கள்.</span>{' '}
               Cellular dead zones occur along ghat sections; cached dossiers and distances stay
               readable offline.
             </p>
           </div>
 
           {/* Transect Vector */}
-          <div className="bg-[#f6f3ef] rounded-[4px] p-4 border border-[#e5e2de] space-y-2">
-            <div className="flex items-center justify-between font-mono text-[11px] text-[#404945]">
+          <div className="bg-[#f2efe9] rounded-[12px] p-4 border border-[#e6e1d8] space-y-2">
+            <div className="flex items-center justify-between font-mono text-[11px] text-[#41453f]">
               <span>● Coimbatore Origin</span>
               <span>Ghat Checkpost</span>
               <span>{activeCorridorObj.label.en.split('→')[1]?.trim()} ●</span>
@@ -464,18 +464,18 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
               alt=""
               className="w-full h-[28px] object-contain"
             />
-            <div className="flex items-center justify-between font-mono text-[10px] text-[#5c5f5a]">
+            <div className="flex items-center justify-between font-mono text-[10px] text-[#525650]">
               <span>LOWLAND APPROACH</span>
-              <span className="text-[#93000a] font-bold">SIGNAL DROP ZONE</span>
+              <span className="text-[#8e2c1b] font-semibold">SIGNAL DROP ZONE</span>
               <span>CORRIDOR TERMINUS</span>
             </div>
           </div>
         </div>
 
         {/* Dates Card */}
-        <div className="bg-white rounded-[8px] border border-[#e5e2de] shadow-sm p-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="bg-white rounded-[14px] border border-[#e6e1d8] atlas-shadow-sm p-6 flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-2 flex-1 min-w-[260px]">
-            <p className="font-mono text-[11px] uppercase text-[#5c5f5a]">
+            <p className="font-mono text-[11px] uppercase text-[#525650]">
               DATES / <span className="font-tamil">தேதிகள்</span> (OPTIONAL)
             </p>
             <div className="flex flex-wrap items-center gap-2">
@@ -484,31 +484,31 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
                 value={startsAt}
                 onChange={(e) => setStartsAt(e.target.value)}
                 aria-label="Trip start date"
-                className="h-[40px] bg-[#f6f3ef] border border-[#e5e2de] rounded-[4px] px-3 font-mono text-[13px] text-[#1c1c1a]"
+                className="h-[42px] bg-[#f2efe9] border border-[#e6e1d8] rounded-[10px] px-3 font-mono text-[13px] text-[#181917]"
               />
-              <span className="text-[#5c5f5a]">→</span>
+              <span className="text-[#525650]">→</span>
               <input
                 type="date"
                 value={endsAt}
                 onChange={(e) => setEndsAt(e.target.value)}
                 aria-label="Trip end date"
-                className="h-[40px] bg-[#f6f3ef] border border-[#e5e2de] rounded-[4px] px-3 font-mono text-[13px] text-[#1c1c1a]"
+                className="h-[42px] bg-[#f2efe9] border border-[#e6e1d8] rounded-[10px] px-3 font-mono text-[13px] text-[#181917]"
               />
             </div>
-            <p className="font-mono text-[11px] text-[#5c5f5a]">
+            <p className="font-mono text-[11px] text-[#7d8179]">
               Optional but recommended for seasonal permit validation &amp; nocturnal ghat closure
               alerts.
             </p>
           </div>
-          <div className="bg-[#f6f3ef] border border-[#e5e2de] rounded-[4px] px-4 py-2.5">
-            <p className="font-mono text-[10px] uppercase text-[#5c5f5a] mb-0.5">GHAT GATE HOURS</p>
-            <p className="font-mono text-[13px] font-bold text-[#1c1c1a]">06:00 – 18:00 IST</p>
+          <div className="bg-[#f2efe9] border border-[#e6e1d8] rounded-[10px] px-4 py-2.5">
+            <p className="font-mono text-[10px] uppercase text-[#7d8179] mb-0.5">GHAT GATE HOURS</p>
+            <p className="font-mono text-[13px] font-semibold text-[#181917] tabular-nums">06:00 – 18:00 IST</p>
           </div>
         </div>
 
         {/* Pack Summary & Download */}
-        <div className="bg-[#f6f3ef] rounded-[8px] border border-[#e5e2de] p-6 text-center space-y-1">
-          <div className="flex items-center justify-center gap-2 text-[18px] font-semibold text-[#1c1c1a]">
+        <div className="bg-[#f2efe9] rounded-[14px] border border-[#e6e1d8] p-6 text-center space-y-1">
+          <div className="flex items-center justify-center gap-2 font-display text-[19px] font-semibold text-[#181917] tabular-nums">
             <img src="/assets/figma/v2/s17-imgContainer2.svg" alt="" width={15} height={16} />
             <span>
               {isLoading
@@ -518,13 +518,13 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
                   : 'Pack manifest not built yet'}
             </span>
           </div>
-          <p className="font-tamil text-[14px] text-[#5c5f5a]">
+          <p className="font-tamil text-[14px] text-[#525650] tabular-nums">
             {dossierCount} விவரங்கள் · {formatMb(totalBytes)} வரைபடம் · 22 நகரங்கள்
           </p>
         </div>
 
         {errorMsg && (
-          <div className="p-4 rounded-[4px] bg-[#ffdad6]/60 text-[#93000a] text-[13px]">
+          <div className="p-4 rounded-[10px] bg-[#fbe9e5] border border-[#f2c6bc] text-[#8e2c1b] text-[13px]">
             {errorMsg}
           </div>
         )}
@@ -535,7 +535,7 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
             type="button"
             disabled={downloading || isLoading || !manifest}
             onClick={handleDownloadPack}
-            className="w-full h-[50px] rounded-[4px] bg-[#1e4e3f] hover:bg-[#003729] disabled:opacity-50 text-white font-semibold text-[13px] uppercase tracking-[0.6px] flex items-center justify-center gap-2.5 cursor-pointer transition-colors"
+            className="w-full h-[50px] rounded-[12px] bg-[#153e31] hover:bg-[#0e2c22] disabled:opacity-50 text-[#faf8f4] font-semibold text-[13.5px] tracking-[0.02em] flex items-center justify-center gap-2.5 cursor-pointer transition-all duration-200 atlas-ease atlas-shadow-sm"
           >
             <img
               src="/assets/figma/v2/s17-imgContainer3.svg"
@@ -546,35 +546,35 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
             />
             <span>
               {downloading
-                ? `DOWNLOADING… ${progressPct}%`
+                ? `Downloading… ${progressPct}%`
                 : cachedPack
-                  ? 'RE-SYNC TRIP PACK / மீண்டும் பதிவிறக்கு'
-                  : 'DOWNLOAD PACK / தொகுப்பைப் பதிவிறக்கு'}
+                  ? 'Re-sync Trip Pack / மீண்டும் பதிவிறக்கு'
+                  : 'Download Pack / தொகுப்பைப் பதிவிறக்கு'}
             </span>
           </button>
 
           {downloading && (
-            <div className="bg-white border border-[#e5e2de] rounded-[6px] p-4 space-y-2">
+            <div className="bg-white border border-[#e6e1d8] rounded-[12px] p-4 space-y-2 atlas-shadow-sm">
               <div className="flex items-center justify-between text-[12px]">
-                <span className="font-mono text-[#1c1c1a]">{progressLabel}</span>
+                <span className="font-mono text-[#181917]">{progressLabel}</span>
                 <button
                   type="button"
                   onClick={handleCancelDownload}
-                  className="font-mono text-[11px] font-bold uppercase text-[#93000a] cursor-pointer"
+                  className="font-mono text-[11px] font-semibold uppercase text-[#8e2c1b] cursor-pointer"
                 >
                   CANCEL
                 </button>
               </div>
-              <div className="w-full h-2 bg-[#ebe8e4] rounded-full overflow-hidden">
+              <div className="w-full h-2 bg-[#eae6de] rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-[#1e4e3f] transition-all duration-200"
+                  className="h-full bg-[#153e31] transition-all duration-200"
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 text-[12px] text-[#5c5f5a]">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-[12px] text-[#525650]">
             <span>
               Uses about {formatMb(totalBytes || 40 * 1024 * 1024)}. {storageFreeLabel ?? ''}
             </span>
@@ -582,7 +582,7 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
               <button
                 type="button"
                 onClick={handleDeletePack}
-                className="font-mono text-[11px] font-bold uppercase text-[#93000a] hover:underline cursor-pointer"
+                className="font-mono text-[11px] font-semibold uppercase text-[#8e2c1b] hover:underline cursor-pointer"
               >
                 DELETE PACK / தொகுப்பை நீக்கு
               </button>
@@ -591,14 +591,14 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
         </div>
 
         {/* Airplane Mode Note */}
-        <div className="bg-[#e4eee9]/70 border border-[#bbedd9] rounded-[8px] p-5 flex items-start gap-3">
+        <div className="bg-[#e1ede7]/70 border border-[#b9d6c8] rounded-[14px] p-5 flex items-start gap-3">
           <img src="/assets/figma/v2/s17-imgMargin.svg" alt="" width={20} height={20} className="mt-0.5 shrink-0" />
           <div className="space-y-1">
-            <p className="text-[14px] font-semibold text-[#1c1c1a]">
+            <p className="text-[14px] font-semibold text-[#181917]">
               Works in airplane mode. Distances and drive times are precomputed. No cellular
               connection required once downloaded.
             </p>
-            <p className="font-tamil text-[13px] text-[#5c5f5a]">
+            <p className="font-tamil text-[13px] text-[#525650]">
               விமானப் பயன்முறையிலும் வேலை செய்யும். பதிவிறக்கியவுடன் இணையத் தொடர்பு தேவையில்லை.
             </p>
           </div>
@@ -606,8 +606,8 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
 
         {/* Included Dossiers */}
         {manifest && manifest.dossiers.length > 0 && (
-          <div className="bg-white rounded-[8px] border border-[#e5e2de] p-6 space-y-3">
-            <div className="flex items-center justify-between font-mono text-[11px] uppercase text-[#5c5f5a]">
+          <div className="bg-white rounded-[14px] border border-[#e6e1d8] atlas-shadow-sm p-6 space-y-3">
+            <div className="flex items-center justify-between font-mono text-[11px] uppercase text-[#525650]">
               <span>DOSSIERS INCLUDED ({manifest.dossiers.length})</span>
               <span>VERSION {manifest.version}</span>
             </div>
@@ -616,12 +616,12 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
                 <Link
                   key={d.slug}
                   href={`/place/${d.slug}`}
-                  className="bg-[#f6f3ef] hover:bg-[#ebe8e4] rounded-[4px] px-4 py-3 flex items-center justify-between no-underline transition-colors"
+                  className="bg-[#f2efe9] hover:bg-[#eae6de] border border-[#e6e1d8] rounded-[10px] px-4 py-3 flex items-center justify-between no-underline transition-colors"
                 >
-                  <span className="text-[14px] font-semibold text-[#1c1c1a] capitalize">
+                  <span className="text-[14px] font-semibold text-[#181917] capitalize">
                     {d.slug.replace(/-/g, ' ')}
                   </span>
-                  <span className="font-mono text-[11px] text-[#5c5f5a]">
+                  <span className="font-mono text-[11px] text-[#525650] tabular-nums">
                     {Math.max(1, Math.round(d.bytes / 1024))} KB
                   </span>
                 </Link>

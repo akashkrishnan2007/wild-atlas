@@ -12,7 +12,7 @@ const originOf = (value: string): string | null => {
 
 const isDev = process.env.NODE_ENV !== 'production';
 
-export function middleware(_request: NextRequest): NextResponse {
+export function middleware(request: NextRequest): NextResponse {
   const response = NextResponse.next();
 
   const assets = originOf(env.PMTILES_URL) ?? 'https://assets.protomaps.com';
@@ -21,12 +21,26 @@ export function middleware(_request: NextRequest): NextResponse {
   const posthog = 'https://eu.i.posthog.com';
   const googleFonts = 'https://fonts.googleapis.com';
   const googleFontsStatic = 'https://fonts.gstatic.com';
-  const siteUrl = isDev ? 'http://localhost:3001' : (env.SITE_URL || 'https://wildatlas.in');
+  const siteUrl = request.nextUrl.origin;
   const osmTiles = 'https://tile.openstreetmap.org';
+
+  // Live-discovered posts link to images on the platform CDNs. Keep this list
+  // explicit so img-src stays narrow instead of allowing the whole web.
+  const socialImages = [
+    'https://www.instagram.com',
+    'https://*.cdninstagram.com',
+    'https://*.fbcdn.net',
+    'https://lookaside.fbsbx.com',
+    'https://*.ytimg.com',
+    'https://img.youtube.com',
+    'https://*.ggpht.com',
+    'https://upload.wikimedia.org',
+    'https://thumb.wikimedia.org',
+  ];
 
   const extraOrigins = [packs, images].filter((value): value is string => Boolean(value));
   const connect = ["'self'", assets, posthog, siteUrl, osmTiles, 'ws:', 'wss:'].join(' ');
-  const img = ["'self'", 'data:', 'blob:', assets, posthog, osmTiles, ...extraOrigins].join(' ');
+  const img = ["'self'", 'data:', 'blob:', assets, posthog, osmTiles, ...extraOrigins, ...socialImages].join(' ');
   const font = ["'self'", googleFontsStatic].join(' ');
   const style = ["'self'", "'unsafe-inline'", googleFonts].join(' ');
   const script = isDev ? "'self' 'unsafe-inline' 'unsafe-eval'" : "'self' 'unsafe-inline'";

@@ -16,12 +16,107 @@ import {
   type PlaceCard,
   type SearchResponse,
   type SocialRecommendResponse,
+  type SocialRecommendedPlaceDto,
   type Suggestion,
   type TownCard,
 } from '@/lib/store';
 import type { PlaceGeoJSONProperties } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
+
+type SocialPlatform = 'YOUTUBE' | 'INSTAGRAM' | 'FACEBOOK';
+
+type SocialSignal = {
+  platform: SocialPlatform;
+  title: string;
+  url: string;
+};
+
+type SurveyRecord =
+  | {
+      kind: 'place';
+      key: string;
+      place: PlaceCard;
+      signals: SocialSignal[];
+      minutes: number | null;
+      date: string | null;
+      order: number;
+    }
+  | {
+      kind: 'recommendation';
+      key: string;
+      place: SocialRecommendedPlaceDto;
+      minutes: number | null;
+      date: string | null;
+      order: number;
+    }
+  | {
+      kind: 'social';
+      key: string;
+      platform: SocialPlatform;
+      title: string;
+      caption: string;
+      url: string;
+      thumbnailUrl: string | null;
+      author: string | null;
+      locations: string[];
+      publishedAt: string | null;
+      minutes: number | null;
+      date: string | null;
+      order: number;
+    };
+
+const SOCIAL_PLATFORM_META: Record<SocialPlatform, { label: string; badge: string }> = {
+  YOUTUBE: {
+    label: 'YOUTUBE',
+    badge: 'bg-[#fbe9e5] border-[#f0c7bd] text-[#8e2c1b]',
+  },
+  INSTAGRAM: {
+    label: 'INSTAGRAM',
+    badge: 'bg-[#f4e8df] border-[#e4cbb8] text-[#7b3f2a]',
+  },
+  FACEBOOK: {
+    label: 'FACEBOOK',
+    badge: 'bg-[#e5edf6] border-[#c9d9ec] text-[#284b77]',
+  },
+};
+
+function driveMinutes(place: PlaceCard): number | null {
+  return place.distance?.kind === 'ROAD' ? place.distance.driveMinutes : null;
+}
+
+function socialRecordMinutes(locations: string[], places: PlaceCard[]): number | null {
+  const terms = locations
+    .map((term) => term.toLowerCase().trim())
+    .filter((term) => term.length >= 4 && term !== 'coimbatore');
+  if (terms.length === 0) return null;
+
+  let best: number | null = null;
+  for (const place of places) {
+    const minutes = driveMinutes(place);
+    if (minutes === null) continue;
+    const name = place.name.en.toLowerCase();
+    if (terms.some((term) => term.includes(name) || name.includes(term))) {
+      if (best === null || minutes < best) best = minutes;
+    }
+  }
+  return best;
+}
+
+function formatSocialDate(value: string | null): string | null {
+  if (!value) return null;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value.slice(0, 10);
+  return parsed.toISOString().slice(0, 10);
+}
+
+function socialThumbnailUrl(url: string | null, platform: SocialPlatform): string | null {
+  if (!url) return null;
+  if (platform === 'YOUTUBE') return url;
+  // Instagram and Facebook CDNs block cross-origin embedding, so route their
+  // covers through the allowlisted same-origin image proxy.
+  return `/api/media/thumbnail?url=${encodeURIComponent(url)}`;
+}
 
 function formatDriveDuration(minutes: number): string {
   const h = Math.floor(minutes / 60);
@@ -223,6 +318,126 @@ function SearchPageContent() {
     });
   }, [results, sortBy]);
 
+  const socialPlaceBySlug = useMemo(() => {
+    const map = new Map<string, SocialRecommendedPlaceDto>();
+    for (const place of socialData?.places ?? []) map.set(place.slug, place);
+    return map;
+  }, [socialData]);
+
+  /**
+   * One chronological/distance-sorted record stream for the left column.
+   * Verified dossiers, extra place recommendations and live Instagram,
+   * Facebook and YouTube finds all share the same "Sort Survey Records" list
+   * instead of being split into platform-specific sections.
+   */
+  const surveyRecords = useMemo<SurveyRecord[]>(() => {
+    const verifiedPlaces = sortedPlaces;
+    const verifiedSlugs = new Set(verifiedPlaces.map((place) => place.slug));
+    const recommendationPlaces = (socialData?.places ?? []).filter(
+      (place) => !verifiedSlugs.has(place.slug),
+    );
+
+    const records: SurveyRecord[] = [];
+    let order = 0;
+
+    for (const place of verifiedPlaces) {
+      records.push({
+        kind: 'place',
+        key: `place:${place.slug}`,
+        place,
+        signals: socialPlaceBySlug.get(place.slug)?.matchedSignals ?? [],
+        minutes: driveMinutes(place),
+        date: place.lastVerifiedAt || null,
+        order: order++,
+      });
+    }
+
+    for (const place of recommendationPlaces) {
+      records.push({
+        kind: 'recommendation',
+        key: `recommendation:${place.slug}`,
+        place,
+        minutes: null,
+        date: null,
+        order: order++,
+      });
+    }
+
+    for (const yt of socialData?.youtube ?? []) {
+      records.push({
+        kind: 'social',
+        key: `youtube:${yt.videoId}`,
+        platform: 'YOUTUBE',
+        title: yt.title,
+        caption: yt.description,
+        url: yt.url,
+        thumbnailUrl:
+          yt.thumbnailUrl ?? `https://i.ytimg.com/vi/${yt.videoId}/hqdefault.jpg`,
+        author: yt.channelTitle,
+        locations: yt.mentionedLocations,
+        publishedAt: yt.publishedAt ?? null,
+        minutes: socialRecordMinutes(yt.mentionedLocations, verifiedPlaces),
+        date: yt.publishedAt ?? null,
+        order: order++,
+      });
+    }
+
+    for (const ig of socialData?.instagram ?? []) {
+      records.push({
+        kind: 'social',
+        key: `instagram:${ig.shortcode}`,
+        platform: 'INSTAGRAM',
+        title: ig.title,
+        caption: ig.caption,
+        url: ig.url,
+        thumbnailUrl: socialThumbnailUrl(ig.thumbnailUrl ?? null, 'INSTAGRAM'),
+        author: null,
+        locations: ig.mentionedLocations,
+        publishedAt: ig.publishedAt ?? null,
+        minutes: socialRecordMinutes(ig.mentionedLocations, verifiedPlaces),
+        date: ig.publishedAt ?? null,
+        order: order++,
+      });
+    }
+
+    for (const fb of socialData?.facebook ?? []) {
+      records.push({
+        kind: 'social',
+        key: `facebook:${fb.id}`,
+        platform: 'FACEBOOK',
+        title: fb.title,
+        caption: fb.caption,
+        url: fb.url,
+        thumbnailUrl: socialThumbnailUrl(fb.thumbnailUrl ?? null, 'FACEBOOK'),
+        author: fb.authorHandle,
+        locations: fb.mentionedLocations,
+        publishedAt: fb.publishedAt ?? null,
+        minutes: socialRecordMinutes(fb.mentionedLocations, verifiedPlaces),
+        date: fb.publishedAt ?? null,
+        order: order++,
+      });
+    }
+
+    return records.sort((a, b) => {
+      if (sortBy === 'drive') {
+        const am = a.minutes ?? Number.MAX_SAFE_INTEGER;
+        const bm = b.minutes ?? Number.MAX_SAFE_INTEGER;
+        if (am !== bm) return am - bm;
+        return a.order - b.order;
+      }
+      const ad = a.date ?? '';
+      const bd = b.date ?? '';
+      if (ad !== bd) return bd.localeCompare(ad);
+      return a.order - b.order;
+    });
+  }, [sortedPlaces, socialData, socialPlaceBySlug, sortBy]);
+
+  const socialRecordCount = surveyRecords.filter((record) => record.kind === 'social').length;
+  const recommendedPlaceCount = surveyRecords.filter(
+    (record) => record.kind === 'recommendation',
+  ).length;
+  const hasSupplementalRecords = socialRecordCount > 0 || recommendedPlaceCount > 0;
+
   const effectiveFacets = useMemo(() => {
     if (activeFacets.length > 0) return activeFacets;
     return results?.intent.facets ?? [];
@@ -254,19 +469,19 @@ function SearchPageContent() {
     return (
       <AppShell activeNav="search">
         <div className="max-w-[896px] mx-auto px-4 md:px-6 py-8">
-          <div className="bg-white rounded-[8px] border border-[#e5e2de] shadow-sm p-6 md:p-10 min-h-[540px] flex flex-col justify-between">
+          <div className="bg-white rounded-[16px] border border-[#e6e1d8] atlas-shadow-card p-6 md:p-10 min-h-[540px] flex flex-col justify-between">
             <div>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
                   if (inputQuery.trim()) navigateWithParams({ q: inputQuery });
                 }}
-                className="flex items-start gap-4 pb-6 border-b border-[#e5e2de]"
+                className="flex items-start gap-4 pb-6 border-b border-[#e6e1d8]"
               >
                 <Link
                   href="/map"
                   aria-label="Back to map"
-                  className="size-[40px] rounded-[2px] flex items-center justify-center hover:bg-[#f6f3ef] shrink-0"
+                  className="size-[42px] rounded-[10px] flex items-center justify-center hover:bg-[#f2efe9] shrink-0 transition-colors"
                 >
                   <img src="/assets/figma/v2/s2-imgContainer.svg" alt="" width={16} height={16} />
                 </Link>
@@ -278,9 +493,9 @@ function SearchPageContent() {
                     value={inputQuery}
                     onChange={(e) => setInputQuery(e.target.value)}
                     placeholder='Try "waterfall near Valparai"'
-                    className="w-full bg-transparent border-none outline-none font-semibold text-[20px] tracking-[-0.4px] text-[#1c1c1a] placeholder:text-[#5c5f5a]"
+                    className="w-full bg-transparent border-none outline-none font-display font-semibold text-[22px] tracking-[-0.015em] text-[#181917] placeholder:text-[#7d8179]"
                   />
-                  <p className="font-tamil text-[15px] text-[#5c5f5a] mt-0.5">
+                  <p className="font-tamil text-[15px] text-[#525650] mt-1">
                     &ldquo;வால்பாறை அருகில் அருவி&rdquo; என்று முயற்சிக்கவும்
                   </p>
                 </div>
@@ -292,7 +507,7 @@ function SearchPageContent() {
                       setSuggestions([]);
                     }}
                     aria-label="Clear search"
-                    className="size-[40px] rounded-[2px] flex items-center justify-center hover:bg-[#f6f3ef] cursor-pointer"
+                    className="size-[42px] rounded-[10px] flex items-center justify-center hover:bg-[#f2efe9] cursor-pointer transition-colors"
                   >
                     <img src="/assets/figma/v2/s2-imgContainer1.svg" alt="" width={13} height={13} />
                   </button>
@@ -300,10 +515,10 @@ function SearchPageContent() {
               </form>
 
               {!inputQuery.trim() ? (
-                <div className="divide-y divide-[#e5e2de]">
+                <div className="divide-y divide-[#e6e1d8]">
                   {recentSearches.length > 0 && (
                     <section className="py-6">
-                      <div className="flex items-center justify-between mb-3 font-mono text-[12px] text-[#5c5f5a]">
+                      <div className="flex items-center justify-between mb-3 font-mono text-[11px] text-[#525650]">
                         <span>RECENT SEARCHES / சமீபத்திய தேடல்கள்</span>
                         <span>SEC.00</span>
                       </div>
@@ -312,16 +527,16 @@ function SearchPageContent() {
                           key={item}
                           type="button"
                           onClick={() => navigateWithParams({ q: item })}
-                          className="w-full min-h-[44px] px-2 py-2 flex items-center justify-between hover:bg-[#f6f3ef] rounded-[2px] cursor-pointer text-left"
+                          className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between hover:bg-[#f2efe9] rounded-[10px] cursor-pointer text-left transition-colors"
                         >
-                          <span className="text-[15px] font-medium text-[#1c1c1a]">{item}</span>
+                          <span className="text-[15px] font-medium text-[#181917]">{item}</span>
                           <img src="/assets/figma/v2/s2-imgContainer2.svg" alt="" width={11} height={11} />
                         </button>
                       ))}
                     </section>
                   )}
                   <section className="py-6">
-                    <div className="flex items-center justify-between mb-3 font-mono text-[12px] text-[#5c5f5a]">
+                    <div className="flex items-center justify-between mb-3 font-mono text-[11px] text-[#525650]">
                       <span>SUGGESTED QUERIES / தலைப்புகள்</span>
                       <span>SEC.01</span>
                     </div>
@@ -334,14 +549,14 @@ function SearchPageContent() {
                         key={ex.label}
                         type="button"
                         onClick={() => navigateWithParams({ q: ex.label })}
-                        className="w-full min-h-[44px] px-2 py-2 flex items-center justify-between hover:bg-[#f6f3ef] rounded-[2px] cursor-pointer text-left"
+                        className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between hover:bg-[#f2efe9] rounded-[10px] cursor-pointer text-left transition-colors"
                       >
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[16px] font-semibold text-[#1c1c1a]">
+                          <span className="text-[15.5px] font-semibold text-[#181917]">
                             {ex.label}
                           </span>
-                          <span className="font-mono text-[#c0c8c3]">/</span>
-                          <span className="font-tamil text-[14px] text-[#5c5f5a]">{ex.sub}</span>
+                          <span className="font-mono text-[#cfc9bd]">/</span>
+                          <span className="font-tamil text-[14px] text-[#525650]">{ex.sub}</span>
                         </div>
                         <img src="/assets/figma/v2/s2-imgContainer2.svg" alt="" width={11} height={11} />
                       </button>
@@ -349,10 +564,10 @@ function SearchPageContent() {
                   </section>
                 </div>
               ) : (
-                <div className="divide-y divide-[#e5e2de]">
+                <div className="divide-y divide-[#e6e1d8]">
                   {placeSuggestions.length > 0 && (
                     <section className="py-5">
-                      <div className="flex items-center justify-between mb-2 font-mono text-[12px] text-[#5c5f5a]">
+                      <div className="flex items-center justify-between mb-2 font-mono text-[11px] text-[#525650]">
                         <span>PLACES / இடங்கள்</span>
                         <span>SEC.01</span>
                       </div>
@@ -361,10 +576,10 @@ function SearchPageContent() {
                           key={i}
                           type="button"
                           onClick={() => s.slug && router.push(`/place/${s.slug}`)}
-                          className="w-full min-h-[44px] px-2 py-2 flex items-center justify-between hover:bg-[#f6f3ef] rounded-[2px] cursor-pointer text-left"
+                          className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between hover:bg-[#f2efe9] rounded-[10px] cursor-pointer text-left transition-colors"
                         >
-                          <span className="text-[16px] font-semibold text-[#1c1c1a]">
-                            {s.label} <span className="text-[#5c5f5a] font-normal">/ {s.subLabel}</span>
+                          <span className="text-[15.5px] font-semibold text-[#181917]">
+                            {s.label} <span className="text-[#525650] font-normal">/ {s.subLabel}</span>
                           </span>
                           <img src="/assets/figma/v2/s2-imgContainer2.svg" alt="" width={11} height={11} />
                         </button>
@@ -373,7 +588,7 @@ function SearchPageContent() {
                   )}
                   {townSuggestions.length > 0 && (
                     <section className="py-5">
-                      <div className="flex items-center justify-between mb-2 font-mono text-[12px] text-[#5c5f5a]">
+                      <div className="flex items-center justify-between mb-2 font-mono text-[11px] text-[#525650]">
                         <span>TOWNS / நகரங்கள்</span>
                         <span>SEC.02</span>
                       </div>
@@ -382,9 +597,9 @@ function SearchPageContent() {
                           key={i}
                           type="button"
                           onClick={() => navigateWithParams({ q: s.label, town: s.slug })}
-                          className="w-full min-h-[44px] px-2 py-2 flex items-center justify-between hover:bg-[#f6f3ef] rounded-[2px] cursor-pointer text-left"
+                          className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between hover:bg-[#f2efe9] rounded-[10px] cursor-pointer text-left transition-colors"
                         >
-                          <span className="text-[16px] font-semibold text-[#1c1c1a]">{s.label}</span>
+                          <span className="text-[15.5px] font-semibold text-[#181917]">{s.label}</span>
                           <img src="/assets/figma/v2/s2-imgContainer2.svg" alt="" width={11} height={11} />
                         </button>
                       ))}
@@ -392,7 +607,7 @@ function SearchPageContent() {
                   )}
                   {facetSuggestions.length > 0 && (
                     <section className="py-5">
-                      <div className="flex items-center justify-between mb-2 font-mono text-[12px] text-[#5c5f5a]">
+                      <div className="flex items-center justify-between mb-2 font-mono text-[11px] text-[#525650]">
                         <span>TOPICS / தலைப்புகள்</span>
                         <span>SEC.03</span>
                       </div>
@@ -401,10 +616,10 @@ function SearchPageContent() {
                           key={i}
                           type="button"
                           onClick={() => navigateWithParams({ q: s.label })}
-                          className="w-full min-h-[44px] px-2 py-2 flex items-center justify-between hover:bg-[#f6f3ef] rounded-[2px] cursor-pointer text-left"
+                          className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between hover:bg-[#f2efe9] rounded-[10px] cursor-pointer text-left transition-colors"
                         >
-                          <span className="text-[16px] font-semibold text-[#1c1c1a]">{s.label}</span>
-                          <span className="font-mono text-[12px] text-[#5c5f5a]">{s.subLabel}</span>
+                          <span className="text-[15.5px] font-semibold text-[#181917]">{s.label}</span>
+                          <span className="font-mono text-[12px] text-[#525650]">{s.subLabel}</span>
                         </button>
                       ))}
                     </section>
@@ -413,9 +628,9 @@ function SearchPageContent() {
                     <button
                       type="button"
                       onClick={() => navigateWithParams({ q: inputQuery })}
-                      className="w-full min-h-[44px] px-4 py-2 bg-[#f6f3ef] hover:bg-[#ebe8e4] rounded-[4px] flex items-center justify-between cursor-pointer"
+                      className="w-full min-h-[46px] px-4 py-2 bg-[#f2efe9] hover:bg-[#eae6de] rounded-[10px] flex items-center justify-between cursor-pointer transition-colors"
                     >
-                      <span className="text-[14px] font-medium">
+                      <span className="text-[14px] font-medium text-[#181917]">
                         {language === 'ta' ? `"${inputQuery}" தேடு` : `Search for "${inputQuery}"`}
                       </span>
                       <img src="/assets/figma/v2/s2-imgContainer2.svg" alt="" width={11} height={11} />
@@ -425,12 +640,12 @@ function SearchPageContent() {
               )}
             </div>
 
-            <div className="pt-6 border-t border-[#e5e2de] flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#5c5f5a]">
+            <div className="pt-6 border-t border-[#e6e1d8] flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#525650]">
               <div className="flex items-center gap-2">
                 <img src="/assets/figma/v2/s2-imgContainer3.svg" alt="" width={15} height={13} />
                 <span>Tamil or English. Both work. · தமிழ் அல்லது ஆங்கிலம். இரண்டும் வேலை செய்யும்.</span>
               </div>
-              <span className="font-mono text-[11px]">QUERY PARSER ACTIVE</span>
+              <span className="font-mono text-[10.5px]">QUERY PARSER ACTIVE</span>
             </div>
           </div>
         </div>
@@ -438,17 +653,25 @@ function SearchPageContent() {
     );
   }
 
-  // S7 Zero Results / Out of Region View
-  if (!isLoading && results && results.count === 0 && results.zeroResult) {
+  // S7 Zero Results / Out of Region View. A catalog miss can still have live
+  // Instagram/Facebook/YouTube finds, so only take over the page when there is
+  // nothing left to show (or the request is genuinely outside the region).
+  if (
+    !isLoading &&
+    results &&
+    results.count === 0 &&
+    results.zeroResult &&
+    (results.zeroResult.reason === 'OUT_OF_REGION' || (!socialLoading && !hasSupplementalRecords))
+  ) {
     const zr = results.zeroResult;
     return (
       <AppShell activeNav="search">
         {/* Recessed Utility Search Strip */}
-        <div className="bg-[#f6f3ef] border-b border-[#e5e2de] py-4">
+        <div className="bg-[#f2efe9] border-b border-[#e6e1d8] py-4">
           <div className="atlas-container flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-2">
-              <span className="size-[8px] rounded-full bg-[#1e4e3f]" />
-              <span className="font-mono text-[12px] tracking-[1px] uppercase text-[#5c5f5a]">
+              <span className="size-[8px] rounded-full bg-[#153e31]" />
+              <span className="font-mono text-[11px] tracking-[0.06em] uppercase text-[#525650]">
                 QUERY DISPATCH: 11.0168° N, 76.9558° E
               </span>
             </div>
@@ -458,7 +681,7 @@ function SearchPageContent() {
                 e.preventDefault();
                 if (inputQuery.trim()) navigateWithParams({ q: inputQuery });
               }}
-              className="flex-1 max-w-[448px] bg-white border border-[#c0c8c3]/60 rounded-[2px] px-3 py-2 flex items-center justify-between gap-2 shadow-sm"
+              className="flex-1 max-w-[448px] bg-white border border-[#e6e1d8] rounded-[10px] px-3.5 py-2 flex items-center justify-between gap-2 atlas-shadow-sm"
             >
               <div className="flex items-center gap-2 flex-1 min-w-0">
                 <img src="/assets/figma/v2/s7-imgContainer.svg" alt="" width={14} height={14} />
@@ -466,41 +689,41 @@ function SearchPageContent() {
                   type="text"
                   value={inputQuery}
                   onChange={(e) => setInputQuery(e.target.value)}
-                  className="w-full bg-transparent border-none outline-none font-mono text-[14px] text-[#1c1c1a]"
+                  className="w-full bg-transparent border-none outline-none font-mono text-[13.5px] text-[#181917]"
                 />
               </div>
               <button
                 type="button"
                 onClick={() => navigateWithParams({ q: '' })}
                 aria-label="Clear search"
-                className="size-[20px] rounded-full bg-[#f0edea] flex items-center justify-center cursor-pointer"
+                className="size-[22px] rounded-full bg-[#f2efe9] flex items-center justify-center cursor-pointer"
               >
                 <img src="/assets/figma/v2/s7-imgContainer1.svg" alt="" width={8} height={8} />
               </button>
             </form>
 
-            <span className="font-mono text-[12px] text-[#5c5f5a]">
+            <span className="font-mono text-[11px] text-[#525650]">
               STATUS: {zr.reason === 'OUT_OF_REGION' ? 'OUT_OF_REGION' : 'RESOLVED_NEAREST'}
             </span>
           </div>
         </div>
 
         {/* Diagnostic Canvas */}
-        <div className="max-w-[768px] mx-auto px-4 md:px-6 py-12 space-y-8">
+        <div className="max-w-[780px] mx-auto px-4 md:px-6 py-12 space-y-8">
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <span className="bg-[#ebe8e4] px-1.5 py-0.5 rounded-[2px] font-mono text-[11px] uppercase tracking-[0.6px] text-[#5c5f5a]">
+              <span className="bg-[#eae6de] px-2 py-0.5 rounded-[6px] font-mono text-[10.5px] uppercase tracking-[0.04em] text-[#525650]">
                 DIAGNOSTIC ENTRY
               </span>
-              <span className="font-mono text-[12px] text-[#5c5f5a]">REF // INDX-ERR-00</span>
+              <span className="font-mono text-[11px] text-[#7d8179]">REF // INDX-ERR-00</span>
             </div>
-            <h1 className="text-[28px] md:text-[32px] font-semibold tracking-[-0.6px] text-[#1c1c1a]">
+            <h1 className="font-display text-[30px] md:text-[34px] font-semibold tracking-[-0.02em] text-[#181917]">
               {zr.message.en}
             </h1>
-            <p className="font-tamil text-[16px] text-[#5c5f5a] leading-[28px]">
+            <p className="font-tamil text-[16px] text-[#525650] leading-[28px]">
               {zr.message.ta}
             </p>
-            <p className="text-[14px] text-[#404945] pt-1">
+            <p className="text-[14.5px] text-[#41453f] pt-1">
               Wild Atlas records remain limited to Coimbatore district and its verified 60 km perimeter.
               {zr.nearest.length > 0 && ' Nearest geographically audited sites:'}
             </p>
@@ -508,7 +731,7 @@ function SearchPageContent() {
 
           {/* 3 Nearest Cards */}
           {zr.nearest.length > 0 && (
-            <div className="space-y-4">
+            <div className="space-y-3.5">
               {zr.nearest.slice(0, 3).map((place) => {
                 const distLabel =
                   place.distance?.kind === 'ROAD'
@@ -522,16 +745,16 @@ function SearchPageContent() {
                   <Link
                     key={place.slug}
                     href={`/place/${place.slug}`}
-                    className="block bg-white rounded-[8px] border border-[#e5e2de] p-5 hover:border-[#003729] transition-colors no-underline shadow-sm"
+                    className="block bg-white rounded-[14px] border border-[#e6e1d8] p-5 hover:border-[#153e31] hover:-translate-y-[1px] hover:shadow-[0_8px_20px_-6px_rgba(21,62,49,0.12)] transition-all duration-200 atlas-ease no-underline atlas-shadow-sm"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-4">
                       <div className="space-y-2">
-                        <h2 className="text-[18px] font-semibold text-[#1c1c1a]">
+                        <h2 className="font-display text-[19px] font-semibold text-[#181917]">
                           <span className="font-tamil">{place.name.ta}</span>
-                          <span className="text-[#c0c8c3] mx-2">/</span>
+                          <span className="text-[#cfc9bd] mx-2">/</span>
                           <span>{place.name.en}</span>
                         </h2>
-                        <div className="flex items-center gap-2 font-mono text-[12px] text-[#5c5f5a]">
+                        <div className="flex items-center gap-2 text-[12.5px] font-medium text-[#525650] tabular-nums">
                           <img src="/assets/figma/v2/s7-imgContainer2.svg" alt="" width={13} height={13} />
                           <span>{distLabel}</span>
                         </div>
@@ -540,7 +763,7 @@ function SearchPageContent() {
                             <FacetBadge key={f} facet={f} lang={language} />
                           ))}
                           {place.lastVerifiedAt && (
-                            <span className="font-mono text-[11px] text-[#5c5f5a] ml-1">
+                            <span className="font-mono text-[11px] text-[#7d8179] ml-1 tabular-nums">
                               AUDITED: {place.lastVerifiedAt}
                             </span>
                           )}
@@ -550,7 +773,7 @@ function SearchPageContent() {
                       <div className="flex flex-col items-end gap-1.5">
                         <AccessBadge status={place.accessStatus} lang={language} />
                         {place.accessStatus !== 'RESTRICTED' && (
-                          <span className="font-mono text-[11px] text-[#5c5f5a]">
+                          <span className="font-mono text-[11px] text-[#7d8179] tabular-nums">
                             {place.accessPoint.lat.toFixed(4)}° N, {place.accessPoint.lon.toFixed(4)}° E
                           </span>
                         )}
@@ -563,14 +786,14 @@ function SearchPageContent() {
           )}
 
           {/* Expand Investigation Perimeter */}
-          <div className="bg-[#e4eee9]/60 border border-[#bbedd9] rounded-[8px] p-6 space-y-4">
+          <div className="bg-[#e1ede7]/65 border border-[#b9d6c8] rounded-[16px] p-6 space-y-4">
             <div className="flex items-start gap-3">
               <img src="/assets/figma/v2/s7-imgMargin.svg" alt="" width={15} height={17} className="mt-0.5" />
               <div>
-                <h2 className="text-[16px] font-semibold text-[#1c1c1a]">
+                <h2 className="font-display text-[17px] font-semibold text-[#181917]">
                   Expand Investigation Perimeter
                 </h2>
-                <p className="text-[13px] text-[#404945] mt-1">
+                <p className="text-[13.5px] text-[#41453f] mt-1">
                   The current survey may restrict results by reach time or filters. Broaden the
                   perimeter to search across the full Coimbatore region.
                 </p>
@@ -584,9 +807,9 @@ function SearchPageContent() {
                   setActiveWithinMinutes(90);
                   navigateWithParams({ within: 90 });
                 }}
-                className="bg-[#1e4e3f] hover:bg-[#003729] text-white px-5 py-3 rounded-[4px] font-semibold text-[12px] uppercase tracking-[0.6px] cursor-pointer flex items-center gap-2"
+                className="bg-[#153e31] hover:bg-[#0e2c22] text-[#faf8f4] px-5 py-3 rounded-[10px] font-semibold text-[12.5px] cursor-pointer flex items-center gap-2 transition-colors atlas-shadow-sm"
               >
-                <span>WIDEN TO 90 MIN</span>
+                <span>Widen to 90 min</span>
                 <span>/</span>
                 <span className="font-tamil">90 நிமிடங்களாக விரிவுபடுத்து</span>
               </button>
@@ -599,9 +822,9 @@ function SearchPageContent() {
                   setActiveWithinMinutes(90);
                   navigateWithParams({ town: null, facets: [], within: 90 });
                 }}
-                className="text-[12px] font-semibold uppercase tracking-[0.6px] text-[#003729] underline underline-offset-4 cursor-pointer flex items-center gap-2"
+                className="text-[12.5px] font-semibold text-[#153e31] underline underline-offset-4 cursor-pointer flex items-center gap-2"
               >
-                <span>SEARCH THE WHOLE REGION</span>
+                <span>Search the whole region</span>
                 <span>/</span>
                 <span className="font-tamil">முழு பகுதியிலும் தேடு</span>
               </button>
@@ -617,35 +840,35 @@ function SearchPageContent() {
     <AppShell activeNav="search">
       <div className="atlas-container py-6 space-y-6">
         {/* Query Header & Intent Bar */}
-        <div className="bg-[#f6f3ef] rounded-[8px] border border-[#e5e2de] p-6 shadow-[0px_1px_1px_rgba(0,0,0,0.05)] space-y-3">
+        <div className="bg-[#f2efe9]/90 rounded-[14px] border border-[#e6e1d8] p-5 md:p-6 atlas-shadow-sm space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 if (inputQuery.trim()) navigateWithParams({ q: inputQuery });
               }}
-              className="bg-white rounded-[4px] border border-[#e5e2de] px-3 py-1.5 flex items-center gap-2 shadow-sm min-w-[260px] flex-1 max-w-[460px]"
+              className="bg-white rounded-[10px] border border-[#e6e1d8] focus-within:border-[#153e31] px-3.5 py-2 flex items-center gap-2.5 atlas-shadow-sm min-w-[260px] flex-1 max-w-[460px] transition-colors"
             >
               <img src="/assets/figma/v2/s3-imgContainer.svg" alt="" width={14} height={14} />
               <input
                 type="text"
                 value={inputQuery}
                 onChange={(e) => setInputQuery(e.target.value)}
-                className="flex-1 bg-transparent border-none outline-none font-mono text-[13px] text-[#1c1c1a]"
+                className="flex-1 bg-transparent border-none outline-none text-[13.5px] text-[#181917]"
               />
               <button
                 type="button"
                 onClick={() => navigateWithParams({ q: '' })}
                 aria-label="Clear search input"
-                className="p-1 hover:bg-[#f6f3ef] rounded cursor-pointer"
+                className="p-1 hover:bg-[#f2efe9] rounded-[6px] cursor-pointer"
               >
                 <img src="/assets/figma/v2/s3-imgContainer1.svg" alt="" width={10} height={10} />
               </button>
             </form>
 
             <div className="flex items-center gap-2">
-              <span className="size-[8px] rounded-full bg-[#386757]" />
-              <span className="font-mono text-[11px] font-bold tracking-[0.88px] uppercase text-[#5c5f5a]">
+              <span className="size-[8px] rounded-full bg-[#153e31]" />
+              <span className="font-mono text-[10.5px] font-semibold tracking-[0.06em] uppercase text-[#525650]">
                 INDEX GEODATA: {effectiveTownSlug ? `${effectiveTownSlug.toUpperCase()} QUADRANT` : 'COIMBATORE 60KM QUADRANT'}
               </span>
             </div>
@@ -653,7 +876,7 @@ function SearchPageContent() {
 
           {/* Active Filter Chips */}
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.55px] text-[#5c5f5a] mr-1">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#525650] mr-1">
               ACTIVE FILTERS:
             </span>
 
@@ -666,7 +889,7 @@ function SearchPageContent() {
                   setActiveFacets(next);
                   navigateWithParams({ facets: next });
                 }}
-                className="bg-[#bbedd9] text-[#003729] px-2.5 py-1 rounded-[12px] text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer"
+                className="bg-[#e1ede7] border border-[#b9d6c8] text-[#153e31] px-3 py-1 rounded-full text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <span className={language === 'ta' ? 'font-tamil' : ''}>
                   {language === 'ta' ? FACET_META[facet].ta : FACET_META[facet].en}
@@ -682,7 +905,7 @@ function SearchPageContent() {
                   setActiveBaseTown(null);
                   navigateWithParams({ town: null });
                 }}
-                className="bg-[#bbedd9] text-[#003729] px-2.5 py-1 rounded-[12px] text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer"
+                className="bg-[#e1ede7] border border-[#b9d6c8] text-[#153e31] px-3 py-1 rounded-full text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <span className="capitalize">{effectiveTownSlug}</span>
                 <img src="/assets/figma/v2/s3-imgContainer2.svg" alt="" width={8} height={8} />
@@ -693,7 +916,7 @@ function SearchPageContent() {
               <button
                 type="button"
                 onClick={() => setIsFilterOpen(true)}
-                className="bg-[#bbedd9] text-[#003729] px-2.5 py-1 rounded-[12px] text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer"
+                className="bg-[#e1ede7] border border-[#b9d6c8] text-[#153e31] px-3 py-1 rounded-full text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <span>&lt; {activeWithinMinutes} min drive</span>
               </button>
@@ -702,7 +925,7 @@ function SearchPageContent() {
             <button
               type="button"
               onClick={() => setIsFilterOpen(true)}
-              className="px-2.5 py-1 rounded-[12px] bg-white border border-[#e5e2de] text-[11px] font-semibold uppercase tracking-[0.6px] text-[#1c1c1a] cursor-pointer"
+              className="px-3 py-1 rounded-full bg-white border border-[#e6e1d8] hover:border-[#153e31]/40 text-[11.5px] font-semibold text-[#181917] cursor-pointer transition-colors"
             >
               + Filters
             </button>
@@ -716,7 +939,7 @@ function SearchPageContent() {
                   setActiveWithinMinutes(60);
                   navigateWithParams({ town: null, facets: [], within: 60 });
                 }}
-                className="ml-2 text-[11px] font-semibold uppercase tracking-[0.88px] text-[#5c5f5a] underline cursor-pointer"
+                className="ml-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#525650] hover:text-[#153e31] underline cursor-pointer"
               >
                 RESET ALL
               </button>
@@ -726,30 +949,35 @@ function SearchPageContent() {
           {/* Results Count Line */}
           <div
             aria-live="polite"
-            className="pt-2 flex flex-wrap items-baseline gap-3"
+            className="pt-1 flex flex-wrap items-baseline gap-3"
           >
-            <h1 className="text-[20px] font-semibold tracking-[-0.4px] text-[#1c1c1a]">
+            <h1 className="font-display text-[22px] font-semibold tracking-[-0.015em] text-[#181917] tabular-nums">
               {isLoading
                 ? language === 'ta'
                   ? 'தேடுகிறது…'
                   : 'Searching…'
-                : `${sortedPlaces.length} ${sortedPlaces.length === 1 ? 'place matches' : 'places match'} ‘${urlQuery}’`}
+                : `${surveyRecords.length} ${surveyRecords.length === 1 ? 'survey record' : 'survey records'} ‘${urlQuery}’`}
             </h1>
             {!isLoading && (
-              <span className="font-tamil text-[14px] text-[#5c5f5a]">
-                “{urlQuery}”க்கு {sortedPlaces.length} இடங்கள்
+              <span className="font-mono text-[10.5px] uppercase tracking-[0.04em] text-[#525650]">
+                {sortedPlaces.length + recommendedPlaceCount} PLACE RECORDS · {socialRecordCount} SOCIAL FINDS
+              </span>
+            )}
+            {!isLoading && (
+              <span className="font-tamil text-[14px] text-[#525650]">
+                “{urlQuery}”க்கு {surveyRecords.length} ஆய்வுப் பதிவுகள்
               </span>
             )}
           </div>
         </div>
 
         {apiError && (
-          <div className="p-4 rounded-[4px] bg-[#ffdad6]/50 border border-[#ba1a1a]/30 flex items-center justify-between gap-4 text-[13px] text-[#93000a]">
+          <div className="p-4 rounded-[10px] bg-[#fbe9e5] border border-[#f2c6bc] flex items-center justify-between gap-4 text-[13px] text-[#8e2c1b]">
             <span>Something went wrong. {apiError}</span>
             <button
               type="button"
               onClick={executeSearch}
-              className="px-3 py-1 rounded bg-[#93000a] text-white font-mono text-[11px] uppercase cursor-pointer"
+              className="px-3 py-1.5 rounded-[8px] bg-[#8e2c1b] text-white font-mono text-[11px] uppercase cursor-pointer"
             >
               Retry
             </button>
@@ -760,18 +988,97 @@ function SearchPageContent() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Column */}
           <div className="lg:col-span-7 space-y-4">
-            <div className="bg-[#f0edea] px-4 py-2 rounded-[4px] flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono text-[11px] uppercase tracking-[0.6px] text-[#5c5f5a]">
+            <details className="bg-white border border-[#e6e1d8] rounded-[12px] atlas-shadow-sm overflow-hidden">
+              <summary className="list-none cursor-pointer px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 hover:bg-[#faf8f4] transition-colors">
+                <span className="flex items-center gap-2 font-mono text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[#181917]">
+                  <span
+                    className={`size-[7px] rounded-full ${
+                      socialLoading ? 'bg-[#b58a2b] animate-pulse' : 'bg-[#153e31]'
+                    }`}
+                  />
+                  {socialLoading ? 'Sweeping social platforms…' : 'Live social sweep'}
+                </span>
+                <span className="flex flex-wrap items-center gap-1.5 font-mono text-[9.5px] uppercase text-[#525650]">
+                  {socialData ? (
+                    <>
+                      <span>IG {socialData.providers.instagram}</span>
+                      <span className="text-[#cfc9bd]">·</span>
+                      <span>FB {socialData.providers.facebook}</span>
+                      <span className="text-[#cfc9bd]">·</span>
+                      <span>YT {socialData.providers.youtube}</span>
+                      <span className="text-[#cfc9bd]">/</span>
+                    </>
+                  ) : null}
+                  <span className="text-[#153e31] font-semibold">scan a URL +</span>
+                </span>
+              </summary>
+
+              <div className="px-4 pb-4 pt-3 border-t border-[#e6e1d8] space-y-2.5">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void loadSocialRecommendations({
+                      query: inputQuery || undefined,
+                      instagramUrl: instagramUrlInput || undefined,
+                    });
+                  }}
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  <input
+                    type="url"
+                    value={instagramUrlInput}
+                    onChange={(e) => setInstagramUrlInput(e.target.value)}
+                    placeholder="Paste an Instagram reel/post URL (https://www.instagram.com/reel/...)"
+                    className="flex-1 min-w-[220px] h-[40px] px-3 rounded-[9px] border border-[#cfc9bd] bg-[#faf8f4] text-[12.5px] text-[#181917] placeholder:text-[#7d8179] focus:outline-none focus:border-[#153e31] focus:bg-white transition-colors"
+                  />
+                  <button
+                    type="submit"
+                    disabled={socialLoading}
+                    className="h-[40px] px-3.5 rounded-[9px] bg-[#153e31] hover:bg-[#0e2c22] disabled:opacity-60 text-[#faf8f4] text-[11.5px] font-semibold cursor-pointer transition-colors"
+                  >
+                    {socialLoading ? 'Analyzing…' : 'Scan URL'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={socialLoading}
+                    onClick={handleUseNearestSocial}
+                    className="h-[40px] px-3 rounded-[9px] bg-white border border-[#153e31] text-[#153e31] hover:bg-[#e1ede7]/60 disabled:opacity-60 text-[11.5px] font-semibold cursor-pointer transition-colors"
+                  >
+                    Nearest to Me
+                  </button>
+                </form>
+
+                {socialData?.analyzedInstagramUrl && (
+                  <div className="p-3 rounded-[9px] bg-[#f2efe9] border border-[#e6e1d8] text-[12.5px] space-y-0.5">
+                    <p className="font-mono text-[10px] font-semibold uppercase text-[#153e31]">
+                      EXTRACTED FROM INSTAGRAM URL
+                    </p>
+                    <p className="font-semibold text-[#181917]">
+                      {socialData.analyzedInstagramUrl.title}
+                    </p>
+                    {socialData.analyzedInstagramUrl.mentionedLocations.length > 0 && (
+                      <p className="text-[11.5px] text-[#41453f]">
+                        Matched locations:{' '}
+                        {socialData.analyzedInstagramUrl.mentionedLocations.join(', ')}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            </details>
+
+            <div className="bg-[#eae6de] px-4 py-2 rounded-[10px] border border-[#e6e1d8] flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-[10.5px] uppercase tracking-[0.04em] text-[#525650]">
                 SORT SURVEY RECORDS:
               </span>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setSortBy('drive')}
-                  className={`px-3 py-1.5 rounded-[4px] font-mono text-[11px] font-bold uppercase cursor-pointer transition-colors ${
+                  className={`px-3 py-1.5 rounded-[8px] font-mono text-[10.5px] font-semibold uppercase cursor-pointer transition-all duration-200 ${
                     sortBy === 'drive'
-                      ? 'bg-[#003729] text-white'
-                      : 'bg-white text-[#5c5f5a] hover:text-[#1c1c1a]'
+                      ? 'bg-[#153e31] text-[#faf8f4] atlas-shadow-sm'
+                      : 'bg-white text-[#525650] hover:text-[#181917]'
                   }`}
                 >
                   {language === 'ta' ? 'பயண நேரம்' : 'DRIVE TIME'}
@@ -779,10 +1086,10 @@ function SearchPageContent() {
                 <button
                   type="button"
                   onClick={() => setSortBy('verified')}
-                  className={`px-3 py-1.5 rounded-[4px] font-mono text-[11px] font-bold uppercase cursor-pointer transition-colors ${
+                  className={`px-3 py-1.5 rounded-[8px] font-mono text-[10.5px] font-semibold uppercase cursor-pointer transition-all duration-200 ${
                     sortBy === 'verified'
-                      ? 'bg-[#003729] text-white'
-                      : 'bg-white text-[#5c5f5a] hover:text-[#1c1c1a]'
+                      ? 'bg-[#153e31] text-[#faf8f4] atlas-shadow-sm'
+                      : 'bg-white text-[#525650] hover:text-[#181917]'
                   }`}
                 >
                   {language === 'ta' ? 'சமீபத்தில் சரிபார்க்கப்பட்டது' : 'RECENTLY VERIFIED'}
@@ -795,21 +1102,213 @@ function SearchPageContent() {
                 {[1, 2, 3].map((i) => (
                   <div
                     key={i}
-                    className="bg-white rounded-[8px] border border-[#e5e2de] p-5 animate-pulse flex gap-4"
+                    className="bg-white rounded-[14px] border border-[#e6e1d8] p-5 animate-pulse flex gap-4"
                   >
-                    <div className="size-[96px] rounded-[4px] bg-[#ebe8e4] shrink-0" />
+                    <div className="size-[96px] rounded-[10px] bg-[#eae6de] shrink-0" />
                     <div className="flex-1 space-y-2.5">
-                      <div className="h-5 bg-[#ebe8e4] rounded w-2/3" />
-                      <div className="h-4 bg-[#f0edea] rounded w-1/3" />
-                      <div className="h-4 bg-[#f0edea] rounded w-full" />
+                      <div className="h-5 bg-[#eae6de] rounded w-2/3" />
+                      <div className="h-4 bg-[#f2efe9] rounded w-1/3" />
+                      <div className="h-4 bg-[#f2efe9] rounded w-full" />
                     </div>
                   </div>
                 ))}
               </div>
             )}
 
+            {!isLoading && socialLoading && surveyRecords.length === 0 && (
+              <div className="bg-white rounded-[14px] border border-[#e6e1d8] p-5 flex gap-4 atlas-shadow-sm">
+                <div className="size-[96px] rounded-[10px] bg-[#eae6de] shrink-0 animate-pulse" />
+                <div className="flex-1 min-w-0 space-y-2">
+                  <div className="h-4 bg-[#eae6de] rounded w-3/5 animate-pulse" />
+                  <div className="h-3 bg-[#f2efe9] rounded w-4/5 animate-pulse" />
+                  <p className="font-mono text-[10px] uppercase tracking-[0.05em] text-[#7d8179] pt-1">
+                    Sweeping Instagram · Facebook · YouTube
+                  </p>
+                </div>
+              </div>
+            )}
+
             {!isLoading &&
-              sortedPlaces.map((place) => {
+              surveyRecords.map((record) => {
+                if (record.kind === 'social') {
+                  const meta = SOCIAL_PLATFORM_META[record.platform];
+                  const posted = formatSocialDate(record.publishedAt);
+                  return (
+                    <div
+                      key={record.key}
+                      className="group block bg-white rounded-[14px] border border-[#e6e1d8] hover:border-[#cfc9bd] hover:-translate-y-[1px] hover:shadow-[0_8px_22px_-6px_rgba(21,62,49,0.10)] p-5 transition-all duration-200 atlas-ease atlas-shadow-sm"
+                    >
+                      <div className="flex gap-4">
+                        <div className="relative size-[96px] rounded-[10px] bg-[#eae6de] border border-[#e6e1d8] overflow-hidden shrink-0 flex items-center justify-center">
+                          {record.thumbnailUrl ? (
+                            <img
+                              src={record.thumbnailUrl}
+                              alt=""
+                              loading="lazy"
+                              className="w-full h-full object-cover transition-transform duration-300 atlas-ease group-hover:scale-[1.05]"
+                            />
+                          ) : (
+                            <span className="font-mono text-[10px] text-[#7d8179]">
+                              {record.platform}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-start justify-between gap-2">
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border font-mono text-[9.5px] font-semibold uppercase tracking-[0.04em] ${meta.badge}`}
+                            >
+                              {meta.label} ↗
+                            </span>
+                            <span className="font-mono text-[10px] uppercase text-[#7d8179] tabular-nums shrink-0">
+                              {posted ?? 'LIVE FIND'}
+                            </span>
+                          </div>
+
+                          <a
+                            href={record.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block mt-1.5 no-underline"
+                          >
+                            <h2 className="text-[17.5px] font-semibold text-[#181917] leading-[1.3] line-clamp-2 hover:underline">
+                              {record.title}
+                            </h2>
+                          </a>
+
+                          {record.caption && record.caption !== record.title && (
+                            <p className="mt-1.5 text-[12.5px] leading-[1.5] text-[#41453f] line-clamp-2">
+                              {record.caption}
+                            </p>
+                          )}
+
+                          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                            {record.locations.slice(0, 3).map((location) => (
+                              <span
+                                key={location}
+                                className="px-2 py-0.5 rounded-[6px] bg-[#f2efe9] border border-[#e6e1d8] font-mono text-[9.5px] uppercase text-[#525650]"
+                              >
+                                {location}
+                              </span>
+                            ))}
+                          </div>
+
+                          <div className="mt-3 pt-2.5 border-t border-[#e6e1d8] flex flex-wrap items-center justify-between gap-2 font-mono text-[10.5px]">
+                            <span className="text-[#7d8179]">
+                              {record.author ? `@${record.author}` : meta.label}
+                            </span>
+                            <a
+                              href={record.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[#153e31] font-semibold uppercase hover:underline no-underline"
+                            >
+                              OPEN ON {meta.label} ↗
+                            </a>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }
+
+                if (record.kind === 'recommendation') {
+                  const place = record.place;
+                  return (
+                    <div
+                      key={record.key}
+                      className="bg-white rounded-[14px] border border-[#e6e1d8] p-5 atlas-shadow-sm"
+                    >
+                      <div className="flex gap-4">
+                        <div className="relative size-[96px] rounded-[10px] bg-[#eae6de] border border-[#e6e1d8] overflow-hidden shrink-0 flex items-center justify-center">
+                          <span className="font-mono text-[10px] text-[#7d8179]">
+                            {place.source === 'GOOGLE_PLACES' ? 'GOOGLE' : 'ARCHIVE'}
+                          </span>
+                        </div>
+
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="px-2 py-0.5 rounded-full bg-[#e1ede7] border border-[#b9d6c8] text-[#153e31] font-mono text-[9.5px] font-semibold uppercase">
+                                  {place.source === 'GOOGLE_PLACES' ? 'GOOGLE PLACES' : 'VERIFIED DOSSIER'}
+                                </span>
+                                {place.distanceM !== null && (
+                                  <span className="font-mono text-[10.5px] text-[#153e31] tabular-nums">
+                                    {(place.distanceM / 1000).toFixed(1)} km away
+                                  </span>
+                                )}
+                                {place.rating !== null && (
+                                  <span className="font-mono text-[10.5px] text-[#7d8179] tabular-nums">
+                                    ★ {place.rating.toFixed(1)}
+                                    {place.reviewCount ? ` (${place.reviewCount})` : ''}
+                                  </span>
+                                )}
+                              </div>
+                              <h2 className={`mt-1 text-[18.5px] font-semibold text-[#181917] leading-[1.3] ${language === 'ta' ? 'font-tamil' : 'font-display'}`}>
+                                {language === 'ta' ? place.nameTa : place.name}{' '}
+                                <span className={`text-[14.5px] font-normal text-[#525650] ${language === 'ta' ? 'font-sans' : 'font-tamil'}`}>
+                                  {language === 'ta' ? place.name : place.nameTa}
+                                </span>
+                              </h2>
+                            </div>
+                          </div>
+
+                          <p className="mt-2.5 text-[13.5px] leading-[1.55] text-[#41453f] line-clamp-2">
+                            {place.summary}
+                          </p>
+
+                          <div className="mt-3 pt-2.5 border-t border-[#e6e1d8] flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {place.matchedSignals.slice(0, 3).map((signal) => (
+                                <a
+                                  key={`${signal.platform}:${signal.url}`}
+                                  href={signal.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="font-mono text-[9.5px] px-2 py-0.5 rounded-[6px] bg-white border border-[#e6e1d8] text-[#153e31] hover:underline no-underline"
+                                >
+                                  {signal.platform} ↗
+                                </a>
+                              ))}
+                              {place.wikipedia && (
+                                <a
+                                  href={place.wikipedia.pageUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="font-mono text-[9.5px] px-2 py-0.5 rounded-[6px] bg-white border border-[#e6e1d8] text-[#153e31] hover:underline no-underline"
+                                >
+                                  WIKI ↗
+                                </a>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-3 font-mono text-[10.5px]">
+                              {place.dossierUrl && (
+                                <Link
+                                  href={place.dossierUrl}
+                                  className="text-[#153e31] font-semibold uppercase hover:underline no-underline"
+                                >
+                                  OPEN DOSSIER →
+                                </Link>
+                              )}
+                              <a
+                                href={place.directionsUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[#181917] font-semibold uppercase hover:underline no-underline"
+                              >
+                                DIRECTIONS ↗
+                              </a>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }
+
+                const place = record.place;
                 const distLine =
                   place.distance?.kind === 'ROAD'
                     ? `${place.distance.fromTown} · ${place.distance.roadKm} km · ${formatDriveDuration(place.distance.driveMinutes)}`
@@ -820,75 +1319,96 @@ function SearchPageContent() {
                         : 'Drive time not verified';
 
                 return (
-                  <Link
-                    key={place.slug}
-                    href={`/place/${place.slug}`}
-                    onMouseEnter={() => setSelectedSlug(place.slug)}
-                    className="block bg-white rounded-[8px] border border-[#e5e2de] hover:border-[#003729] p-5 transition-all no-underline shadow-[0px_1px_1px_rgba(0,0,0,0.05)]"
-                  >
-                    <div className="flex gap-4">
-                      <div className="relative size-[96px] rounded-[4px] bg-[#ebe8e4] overflow-hidden shrink-0 flex items-center justify-center">
-                        {place.thumbnailUrl ? (
-                          <img
-                            src={place.thumbnailUrl}
-                            alt={place.name[language] || place.name.en}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <span className="font-mono text-[10px] text-[#5c5f5a]">ARCHIVE</span>
-                        )}
-                      </div>
-
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <h2 className="text-[18px] font-semibold text-[#1c1c1a] leading-[24px]">
-                              {language === 'ta' ? place.name.ta : place.name.en}{' '}
-                              <span className="font-tamil text-[15px] font-normal text-[#5c5f5a]">
-                                {language === 'ta' ? place.name.en : place.name.ta}
-                              </span>
-                            </h2>
-                            <div className="mt-1 flex items-center gap-1.5 font-mono text-[12px] text-[#5c5f5a]">
-                              <img src="/assets/figma/v2/s3-imgContainer3.svg" alt="" width={11} height={10} />
-                              <span>{distLine}</span>
-                            </div>
-                          </div>
-                          <AccessBadge status={place.accessStatus} lang={language} />
-                        </div>
-
-                        <p className="mt-2.5 text-[13px] leading-[20px] text-[#404945] line-clamp-2">
-                          {place.summary[language] || place.summary.en}
-                        </p>
-
-                        <div className="mt-3 pt-2.5 border-t border-[#e5e2de] flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {place.facets.slice(0, 3).map((facet) => (
-                              <FacetBadge key={facet} facet={facet} lang={language} />
-                            ))}
-                          </div>
-                          {place.lastVerifiedAt && (
-                            <span className="flex items-center gap-1 font-mono text-[11px] text-[#5c5f5a]">
-                              <img src="/assets/figma/v2/s3-imgContainer4.svg" alt="" width={11} height={11} />
-                              <span>VERIFIED: {place.lastVerifiedAt}</span>
-                            </span>
+                  <div key={record.key} className="space-y-1.5">
+                    <Link
+                      href={`/place/${place.slug}`}
+                      onMouseEnter={() => setSelectedSlug(place.slug)}
+                      className="group block bg-white rounded-[14px] border border-[#e6e1d8] hover:border-[#cfc9bd] hover:-translate-y-[1px] hover:shadow-[0_8px_22px_-6px_rgba(21,62,49,0.10)] p-5 transition-all duration-200 atlas-ease no-underline atlas-shadow-sm"
+                    >
+                      <div className="flex gap-4">
+                        <div className="relative size-[96px] rounded-[10px] bg-[#eae6de] border border-[#e6e1d8] overflow-hidden shrink-0 flex items-center justify-center">
+                          {place.thumbnailUrl ? (
+                            <img
+                              src={place.thumbnailUrl}
+                              alt={place.name[language] || place.name.en}
+                              className="w-full h-full object-cover transition-transform duration-300 atlas-ease group-hover:scale-[1.05]"
+                            />
+                          ) : (
+                            <span className="font-mono text-[10px] text-[#7d8179]">ARCHIVE</span>
                           )}
                         </div>
+
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <h2 className={`text-[18.5px] font-semibold text-[#181917] leading-[1.3] ${language === 'ta' ? 'font-tamil' : 'font-display'}`}>
+                                {language === 'ta' ? place.name.ta : place.name.en}{' '}
+                                <span className={`text-[14.5px] font-normal text-[#525650] ${language === 'ta' ? 'font-sans' : 'font-tamil'}`}>
+                                  {language === 'ta' ? place.name.en : place.name.ta}
+                                </span>
+                              </h2>
+                              <div className="mt-1 flex items-center gap-1.5 text-[12.5px] font-medium text-[#525650] tabular-nums">
+                                <img src="/assets/figma/v2/s3-imgContainer3.svg" alt="" width={11} height={10} />
+                                <span>{distLine}</span>
+                              </div>
+                            </div>
+                            <AccessBadge status={place.accessStatus} lang={language} />
+                          </div>
+
+                          <p className="mt-2.5 text-[13.5px] leading-[1.55] text-[#41453f] line-clamp-2">
+                            {place.summary[language] || place.summary.en}
+                          </p>
+
+                          <div className="mt-3 pt-2.5 border-t border-[#e6e1d8] flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {place.facets.slice(0, 3).map((facet) => (
+                                <FacetBadge key={facet} facet={facet} lang={language} />
+                              ))}
+                            </div>
+                            {place.lastVerifiedAt && (
+                              <span className="flex items-center gap-1 text-[11.5px] text-[#7d8179] tabular-nums">
+                                <img src="/assets/figma/v2/s3-imgContainer4.svg" alt="" width={11} height={11} />
+                                <span>Verified {place.lastVerifiedAt}</span>
+                              </span>
+                            )}
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                  </Link>
+                    </Link>
+
+                    {record.signals.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5 px-1">
+                        <span className="font-mono text-[9.5px] uppercase tracking-[0.05em] text-[#7d8179]">
+                          Seen on
+                        </span>
+                        {record.signals.slice(0, 6).map((signal) => (
+                          <a
+                            key={`${signal.platform}:${signal.url}`}
+                            href={signal.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={signal.title}
+                            className="font-mono text-[9.5px] px-2 py-0.5 rounded-[6px] bg-white border border-[#e6e1d8] text-[#153e31] hover:border-[#153e31] hover:underline no-underline transition-colors"
+                          >
+                            {signal.platform} ↗
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 );
               })}
 
             {!isLoading && hasCautionPlaces && (
-              <div className="bg-[#e4eee9]/70 border border-[#bbedd9] rounded-[8px] p-4 flex items-start gap-3">
+              <div className="bg-[#e1ede7]/70 border border-[#b9d6c8] rounded-[14px] p-4.5 flex items-start gap-3">
                 <img src="/assets/figma/v2/s3-imgMargin.svg" alt="" width={18} height={15} className="mt-0.5 shrink-0" />
-                <div className="text-[13px] text-[#1c1c1a]">
+                <div className="text-[13px] text-[#181917]">
                   <p className="font-semibold mb-1">
                     {language === 'ta'
                       ? 'அணுகல் எச்சரிக்கை · Access Protocol'
                       : 'Field Access Caution · அணுகல் எச்சரிக்கை'}
                   </p>
-                  <p className="text-[#404945] leading-[20px]">
+                  <p className="text-[#41453f] leading-[1.55]">
                     {language === 'ta'
                       ? 'பருவகால அல்லது அனுமதி தேவைப்படும் இடங்களுக்கு செல்வதற்கு முன் முழு ஆவணத்தில் நேரத்தையும் சோதனைச்சாவடி விதிகளையும் சரிபார்க்கவும்.'
                       : 'Some matched records carry seasonal, permit, or restricted access conditions. Open the full dossier to review forest checkpost windows before travel.'}
@@ -899,9 +1419,9 @@ function SearchPageContent() {
           </div>
 
           {/* Right Column: Topographic Cartogram */}
-          <div className="lg:col-span-5 bg-white rounded-[8px] border border-[#e5e2de] overflow-hidden shadow-sm lg:sticky lg:top-[76px]">
-            <div className="px-4 py-3 bg-[#f6f3ef] border-b border-[#e5e2de] flex items-center justify-between font-mono text-[11px] text-[#5c5f5a]">
-              <div className="flex items-center gap-2 font-bold text-[#1c1c1a]">
+          <div className="lg:col-span-5 bg-white rounded-[14px] border border-[#e6e1d8] overflow-hidden atlas-shadow-card lg:sticky lg:top-[84px]">
+            <div className="px-4 py-3 bg-[#f2efe9] border-b border-[#e6e1d8] flex items-center justify-between font-mono text-[10.5px] text-[#525650]">
+              <div className="flex items-center gap-2 font-semibold text-[#181917]">
                 <img src="/assets/figma/v2/s3-imgContainer5.svg" alt="" width={14} height={14} />
                 <span>TOPOGRAPHIC CARTOGRAM</span>
               </div>
@@ -918,15 +1438,18 @@ function SearchPageContent() {
               />
             </div>
 
-            <div className="p-4 bg-[#f6f3ef] border-t border-[#e5e2de] grid grid-cols-2 gap-3 font-mono text-[11px] text-[#5c5f5a]">
+            <div className="p-4 bg-[#f2efe9] border-t border-[#e6e1d8] grid grid-cols-2 gap-3 font-mono text-[11px] text-[#525650] tabular-nums">
               <div>
-                <p className="text-[#1c1c1a] font-bold">
+                <p className="text-[#181917] font-semibold">
                   {mapCenter[1].toFixed(4)}° N, {mapCenter[0].toFixed(4)}° E
                 </p>
-                <p>{sortedPlaces.length} ACTIVE PINS</p>
+                <p>
+                  {sortedPlaces.length} ACTIVE PINS
+                  {socialRecordCount > 0 ? ` · ${socialRecordCount} SOCIAL` : ''}
+                </p>
               </div>
               <div className="text-right">
-                <p className="text-[#1c1c1a] font-bold">
+                <p className="text-[#181917] font-semibold">
                   {effectiveTownSlug ? effectiveTownSlug.toUpperCase() : 'COIMBATORE 60KM'}
                 </p>
                 <p>ACCESS POINTS ONLY</p>
@@ -934,233 +1457,6 @@ function SearchPageContent() {
             </div>
           </div>
         </div>
-
-        {/* Social Media & Google Places Recommendations (Google Places New + YouTube + Instagram) */}
-        <section className="bg-white border border-[#e5e2de] rounded-[8px] p-5 md:p-6 space-y-5 shadow-[0px_1px_1px_rgba(0,0,0,0.04)]">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#e5e2de]">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-[18px] font-semibold text-[#1c1c1a]">
-                  Social Media &amp; Places Recommendations
-                </h2>
-                <span className="px-2 py-0.5 rounded-[2px] bg-[#bbedd9] text-[#003729] font-mono text-[10px] font-bold uppercase">
-                  GOOGLE PLACES · YOUTUBE · INSTAGRAM
-                </span>
-              </div>
-              <p className="text-[13px] text-[#5c5f5a] mt-1">
-                Live place suggestions combining Google Places API (New), YouTube guides, and Instagram reels or pasted URLs.
-              </p>
-            </div>
-
-            {socialData && (
-              <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase">
-                <span className="px-2 py-1 rounded-[4px] bg-[#f6f3ef] border border-[#e5e2de] text-[#003729]">
-                  PLACES: {socialData.providers.googlePlaces}
-                </span>
-                <span className="px-2 py-1 rounded-[4px] bg-[#f6f3ef] border border-[#e5e2de] text-[#003729]">
-                  YT: {socialData.providers.youtube}
-                </span>
-                <span className="px-2 py-1 rounded-[4px] bg-[#f6f3ef] border border-[#e5e2de] text-[#003729]">
-                  IG: {socialData.providers.instagram}
-                </span>
-              </div>
-            )}
-          </div>
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void loadSocialRecommendations({
-                query: inputQuery || undefined,
-                instagramUrl: instagramUrlInput || undefined,
-              });
-            }}
-            className="flex flex-wrap items-center gap-2.5"
-          >
-            <input
-              type="url"
-              value={instagramUrlInput}
-              onChange={(e) => setInstagramUrlInput(e.target.value)}
-              placeholder="Paste an Instagram reel/post URL (https://www.instagram.com/reel/...)"
-              className="flex-1 min-w-[240px] h-[40px] px-3 rounded-[4px] border border-[#c0c8c3] bg-[#fcf9f5] text-[13px] text-[#1c1c1a] placeholder:text-[#717974] focus:outline-none focus:border-[#003729]"
-            />
-            <button
-              type="submit"
-              disabled={socialLoading}
-              className="h-[40px] px-4 rounded-[4px] bg-[#003729] hover:bg-[#1e4e3f] disabled:opacity-60 text-[#fcf9f5] text-[11px] font-semibold uppercase tracking-[0.6px] cursor-pointer"
-            >
-              {socialLoading ? 'ANALYZING…' : 'RECOMMEND FROM SOCIAL'}
-            </button>
-            <button
-              type="button"
-              disabled={socialLoading}
-              onClick={handleUseNearestSocial}
-              className="h-[40px] px-3.5 rounded-[4px] bg-white border border-[#003729] text-[#003729] hover:bg-[#f0f5f2] disabled:opacity-60 text-[11px] font-semibold uppercase tracking-[0.5px] cursor-pointer"
-            >
-              NEAREST TO ME
-            </button>
-          </form>
-
-          {socialData?.analyzedInstagramUrl && (
-            <div className="p-3.5 rounded-[6px] bg-[#f6f3ef] border border-[#e5e2de] text-[13px] space-y-1">
-              <p className="font-mono text-[11px] font-bold uppercase text-[#1e4e3f]">
-                EXTRACTED FROM INSTAGRAM URL
-              </p>
-              <p className="font-semibold text-[#1c1c1a]">{socialData.analyzedInstagramUrl.title}</p>
-              {socialData.analyzedInstagramUrl.mentionedLocations.length > 0 && (
-                <p className="text-[12px] text-[#404945]">
-                  Matched locations: {socialData.analyzedInstagramUrl.mentionedLocations.join(', ')}
-                </p>
-              )}
-            </div>
-          )}
-
-          {socialData && socialData.places.length > 0 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {socialData.places.slice(0, 6).map((place) => (
-                <div
-                  key={place.id}
-                  className="border border-[#e5e2de] rounded-[6px] p-4 bg-[#fcf9f5] flex flex-col justify-between gap-3"
-                >
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase text-[#5c5f5a]">
-                      <span className="px-1.5 py-0.5 rounded-[2px] bg-[#e4eee9] text-[#003729] font-bold">
-                        {place.source === 'GOOGLE_PLACES' ? 'GOOGLE PLACES' : 'VERIFIED DOSSIER'}
-                      </span>
-                      {place.rating !== null && (
-                        <span>
-                          ★ {place.rating.toFixed(1)}
-                          {place.reviewCount ? ` (${place.reviewCount})` : ''}
-                        </span>
-                      )}
-                    </div>
-                    <h3 className="text-[15px] font-semibold text-[#1c1c1a] leading-snug">
-                      {place.name}
-                    </h3>
-                    {place.distanceM !== null && (
-                      <p className="font-mono text-[10px] text-[#1e4e3f]">
-                        {(place.distanceM / 1000).toFixed(1)} km away
-                      </p>
-                    )}
-                    {place.summary && (
-                      <p className="text-[12px] text-[#5c5f5a] line-clamp-2">{place.summary}</p>
-                    )}
-                    {place.wikipedia && (
-                      <div className="mt-1.5 p-2 rounded-[4px] bg-[#f6f3ef] border border-[#e5e2de] space-y-1">
-                        <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-[#404945]">
-                          <span className="font-bold uppercase">WIKIPEDIA HISTORY</span>
-                          <a
-                            href={place.wikipedia.pageUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-[#003729] hover:underline no-underline"
-                          >
-                            WIKI ↗
-                          </a>
-                        </div>
-                        <p className="text-[11px] text-[#1c1c1a] line-clamp-3 leading-relaxed">
-                          {place.wikipedia.historyExcerpt || place.wikipedia.summary}
-                        </p>
-                      </div>
-                    )}
-                    {place.matchedSignals.length > 0 && (
-                      <div className="pt-1 flex flex-wrap gap-1.5">
-                        {place.matchedSignals.map((sig) => (
-                          <a
-                            key={sig.url}
-                            href={sig.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="font-mono text-[10px] px-1.5 py-0.5 rounded-[2px] bg-white border border-[#e5e2de] text-[#1e4e3f] hover:underline no-underline"
-                          >
-                            {sig.platform} ↗
-                          </a>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex items-center justify-between gap-3 pt-2 border-t border-[#e5e2de] font-mono text-[11px]">
-                    {place.dossierUrl ? (
-                      <Link
-                        href={place.dossierUrl}
-                        className="text-[#003729] font-bold uppercase hover:underline no-underline"
-                      >
-                        OPEN DOSSIER →
-                      </Link>
-                    ) : (
-                      <span className="text-[#5c5f5a]">SCORE {place.recommendationScore}</span>
-                    )}
-                    <a
-                      href={place.directionsUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[#1c1c1a] font-semibold uppercase hover:underline no-underline"
-                    >
-                      DIRECTIONS ↗
-                    </a>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {socialData && (socialData.youtube.length > 0 || socialData.instagram.length > 0) && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2">
-              {socialData.youtube.length > 0 && (
-                <div className="border border-[#e5e2de] rounded-[6px] p-4 bg-[#f6f3ef]/60 space-y-2.5">
-                  <h3 className="font-mono text-[11px] font-bold uppercase text-[#1c1c1a]">
-                    YOUTUBE GUIDES ({socialData.youtube.length})
-                  </h3>
-                  <div className="space-y-2">
-                    {socialData.youtube.slice(0, 4).map((yt) => (
-                      <a
-                        key={yt.videoId}
-                        href={yt.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="block p-2.5 rounded-[4px] bg-white border border-[#e5e2de] hover:border-[#003729] no-underline"
-                      >
-                        <p className="text-[13px] font-semibold text-[#1c1c1a] line-clamp-1">
-                          {yt.title}
-                        </p>
-                        <p className="font-mono text-[10px] text-[#5c5f5a] mt-0.5">
-                          {yt.channelTitle} · {yt.mentionedLocations.join(', ') || 'Coimbatore'}
-                        </p>
-                      </a>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {socialData.instagram.length > 0 && (
-                <div className="border border-[#e5e2de] rounded-[6px] p-4 bg-[#f6f3ef]/60 space-y-2.5">
-                  <h3 className="font-mono text-[11px] font-bold uppercase text-[#1c1c1a]">
-                    INSTAGRAM POSTS &amp; REELS ({socialData.instagram.length})
-                  </h3>
-                  <div className="space-y-2">
-                    {socialData.instagram.slice(0, 4).map((ig) => (
-                      <a
-                        key={ig.shortcode}
-                        href={ig.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="block p-2.5 rounded-[4px] bg-white border border-[#e5e2de] hover:border-[#003729] no-underline"
-                      >
-                        <p className="text-[13px] font-semibold text-[#1c1c1a] line-clamp-1">
-                          {ig.title}
-                        </p>
-                        <p className="font-mono text-[10px] text-[#5c5f5a] mt-0.5">
-                          {ig.source} · {ig.mentionedLocations.join(', ') || 'Coimbatore'}
-                        </p>
-                      </a>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-        </section>
       </div>
 
       <FilterModal
@@ -1189,7 +1485,7 @@ function SearchPageContent() {
 
 export default function SearchPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#fcf9f5]" />}>
+    <Suspense fallback={<div className="min-h-screen bg-[#faf8f4]" />}>
       <SearchPageContent />
     </Suspense>
   );

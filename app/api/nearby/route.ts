@@ -29,24 +29,16 @@ export async function POST(request: Request): Promise<Response> {
 
     const meta = { radiusM: parsed.radiusM, generatedAt: new Date().toISOString() };
 
-    if (!inRegion(parsed.lat, parsed.lon)) {
-      const body: NearbyResponse = {
-        inRegion: false,
-        count: 0,
-        places: [],
-        hull: null,
-        meta,
-      };
-      return jsonResponse(body, { cache: CACHE_CONTROL.noStore, headers: rateHeaders });
-    }
-
-    const dbPlaces = await getNearbyPlaceCards({
-      lat: parsed.lat,
-      lon: parsed.lon,
-      radiusM: parsed.radiusM,
-      facets: parsed.facets ?? [],
-      limit: 50,
-    });
+    const regionInside = inRegion(parsed.lat, parsed.lon);
+    const dbPlaces = regionInside
+      ? await getNearbyPlaceCards({
+          lat: parsed.lat,
+          lon: parsed.lon,
+          radiusM: parsed.radiusM,
+          facets: parsed.facets ?? [],
+          limit: 50,
+        })
+      : [];
 
     const places = [...dbPlaces];
     if (places.length < 3) {
@@ -58,21 +50,23 @@ export async function POST(request: Request): Promise<Response> {
         undefined,
         'DISTANCE',
       );
-      const seenNames = new Set(places.map((p) => p.name.en.toLowerCase().trim()));
+      const seenIds = new Set(places.map((p) => p.slug));
       for (const gp of gpNearby) {
-        if (seenNames.has(gp.name.toLowerCase().trim())) continue;
+        const gpSlug = `google-${gp.place_id}`;
+        if (seenIds.has(gp.place_id) || seenIds.has(gpSlug)) continue;
         const card = toNearbyPlaceCard(gp, { lat: parsed.lat, lon: parsed.lon });
         if (parsed.facets && parsed.facets.length > 0) {
           if (!card.facets.some((f) => parsed.facets!.includes(f))) continue;
         }
-        seenNames.add(gp.name.toLowerCase().trim());
+        seenIds.add(gp.place_id);
+        seenIds.add(gpSlug);
         places.push(card);
         if (places.length >= 25) break;
       }
     }
 
     const body: NearbyResponse = {
-      inRegion: true,
+      inRegion: regionInside,
       count: places.length,
       places,
       hull: convexHull(places.map((place) => place.accessPoint)),

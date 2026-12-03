@@ -34,18 +34,51 @@ const envSchema = z.object({
   GOOGLE_PLACES_API_KEY: z.string().default(''),
   YOUTUBE_API_KEY: z.string().default(''),
   FIRECRAWL_API_KEY: z.string().default(''),
+  FIRECRAWL_API_BASE: z.string().default('https://api.firecrawl.dev/v2'),
   META_APP_ID: z.string().default('2133308093945557'),
   META_CONFIG_ID: z.string().default('2229863315080135'),
-  META_REDIRECT_URI: z.string().default('https://urimaiguide-ten.vercel.app/'),
+  META_REDIRECT_URI: z.string().default('https://urimaiguide-ten.vercel.app/api/integrations/instagram/callback'),
   META_APP_SECRET: z.string().default(''),
   INSTAGRAM_ACCESS_TOKEN: z.string().default(''),
   INSTAGRAM_BUSINESS_ACCOUNT_ID: z.string().default(''),
+  FACEBOOK_ACCESS_TOKEN: z.string().default(''),
+
+  // Location media discovery. These are intentionally conservative so a public
+  // request cannot burn the whole Firecrawl/Graph quota in one call.
+  MEDIA_DISCOVERY_CACHE_MINUTES: z.coerce.number().int().min(0).max(1440).default(20),
+  MEDIA_DISCOVERY_MAX_TERMS: z.coerce.number().int().min(1).max(8).default(4),
+  MEDIA_DISCOVERY_MAX_ITEMS: z.coerce.number().int().min(1).max(120).default(60),
+  MEDIA_DISCOVERY_MAX_SCRAPES: z.coerce.number().int().min(0).max(12).default(3),
+  MEDIA_DISCOVERY_ENRICH_IMAGES: z
+    .string()
+    .default('true')
+    .transform((value) => value.toLowerCase() !== 'false'),
+  NOMINATIM_URL: z.string().default('https://nominatim.openstreetmap.org'),
+  NOMINATIM_USER_AGENT: z.string().default('WildAtlas/1.0 (field-companion; contact@wildatlas.app)'),
 });
 
 export type ServerEnv = z.infer<typeof envSchema>;
 
+const CLOUDFLARE_CONTEXT_SYMBOL = Symbol.for('__cloudflare-context__');
+
+const readProcessAndCloudflareEnv = (): Record<string, unknown> => {
+  const cfCtx = (
+    globalThis as Record<symbol, { env?: Record<string, unknown> } | undefined>
+  )[CLOUDFLARE_CONTEXT_SYMBOL];
+
+  if (!cfCtx?.env) return process.env;
+
+  const merged: Record<string, unknown> = { ...process.env };
+  for (const [key, value] of Object.entries(cfCtx.env)) {
+    if (typeof value === 'string') {
+      merged[key] = value;
+    }
+  }
+  return merged;
+};
+
 function readEnv(): ServerEnv {
-  const parsed = envSchema.safeParse(process.env);
+  const parsed = envSchema.safeParse(readProcessAndCloudflareEnv());
   if (parsed.success) return parsed.data;
 
   // A malformed value should not take down the whole server. Fall back to
@@ -54,9 +87,36 @@ function readEnv(): ServerEnv {
   return fallback;
 }
 
-export const env: ServerEnv = readEnv();
+/**
+ * Dynamic proxy over runtime environment so Cloudflare Worker secrets and
+ * request-scoped bindings are resolved at request time rather than frozen
+ * during `next build` or isolate cold start.
+ */
+export const env: ServerEnv = new Proxy({} as ServerEnv, {
+  get(_target, prop) {
+    if (typeof prop !== 'string') return undefined;
+    return readEnv()[prop as keyof ServerEnv];
+  },
+  has(_target, prop) {
+    return typeof prop === 'string' && prop in readEnv();
+  },
+  ownKeys() {
+    return Reflect.ownKeys(readEnv());
+  },
+  getOwnPropertyDescriptor(_target, prop) {
+    const current = readEnv();
+    if (typeof prop === 'string' && prop in current) {
+      return {
+        enumerable: true,
+        configurable: true,
+        value: current[prop as keyof ServerEnv],
+      };
+    }
+    return undefined;
+  },
+});
 
-export const isProduction = env.NODE_ENV === 'production';
+export const isProduction = process.env.NODE_ENV === 'production';
 
 export const hasDatabase = () => env.DATABASE_URL.length > 0;
 

@@ -1,4 +1,5 @@
 import { env } from '@/lib/env';
+import { firecrawlScrape, firecrawlSearch } from './firecrawl';
 
 export interface InstagramSignalItem {
   id: string;
@@ -20,6 +21,14 @@ export interface MetaOAuthConfig {
   hasAppSecret: boolean;
   hasInstagramToken: boolean;
   hasBusinessAccountId: boolean;
+}
+
+export interface MetaOAuthPage {
+  id: string;
+  name?: string;
+  accessToken?: string;
+  instagramBusinessAccountId?: string | null;
+  instagramUsername?: string | null;
 }
 
 const REGION_PLACE_HINTS = [
@@ -55,7 +64,9 @@ const REGION_PLACE_HINTS = [
 export const getMetaOAuthConfig = (): MetaOAuthConfig => ({
   clientId: env.META_APP_ID || '2133308093945557',
   configId: env.META_CONFIG_ID || '2229863315080135',
-  redirectUri: env.META_REDIRECT_URI || 'https://urimaiguide-ten.vercel.app/',
+  redirectUri:
+    env.META_REDIRECT_URI ||
+    'https://urimaiguide-ten.vercel.app/api/integrations/instagram/callback',
   hasAppSecret: Boolean(env.META_APP_SECRET),
   hasInstagramToken: Boolean(env.INSTAGRAM_ACCESS_TOKEN),
   hasBusinessAccountId: Boolean(env.INSTAGRAM_BUSINESS_ACCOUNT_ID),
@@ -63,15 +74,16 @@ export const getMetaOAuthConfig = (): MetaOAuthConfig => ({
 
 /**
  * Builds the exact Meta Business Login OAuth dialog URL configured for Instagram integration.
+ * Pass `redirectUri` when the callback route must use the current HTTPS origin.
  */
-export const buildMetaInstagramOAuthUrl = (state: string): string => {
+export const buildMetaInstagramOAuthUrl = (state: string, redirectUri?: string): string => {
   const cfg = getMetaOAuthConfig();
   const params = new URLSearchParams({
     client_id: cfg.clientId,
     config_id: cfg.configId,
     display: 'popup',
     override_default_response_type: 'true',
-    redirect_uri: cfg.redirectUri,
+    redirect_uri: redirectUri || cfg.redirectUri,
     response_type: 'code',
     state,
     prompt: 'login',
@@ -83,9 +95,11 @@ export type MetaTokenExchangeResult =
   | {
       ok: true;
       accessToken: string;
+      expiresInSeconds: number | null;
       instagramBusinessAccountId: string | null;
       instagramUsername: string | null;
       pagesCount: number;
+      pages: MetaOAuthPage[];
     }
   | {
       ok: false;
@@ -97,21 +111,25 @@ export type MetaTokenExchangeResult =
  * Exchanges an authorization code from Meta Business Login redirect (`redirect_uri`)
  * for an access token and resolves linked Instagram Business Account when deployed with META_APP_SECRET.
  */
-export const exchangeMetaOAuthCode = async (code: string): Promise<MetaTokenExchangeResult> => {
+export const exchangeMetaOAuthCode = async (
+  code: string,
+  redirectUriOverride?: string,
+): Promise<MetaTokenExchangeResult> => {
   const cfg = getMetaOAuthConfig();
   if (!env.META_APP_SECRET) {
     return {
       ok: false,
       reason: 'MISSING_SECRET',
       message:
-        'Instagram OAuth URL is ready for https://urimaiguide-ten.vercel.app/. Add META_APP_SECRET in Vercel project env vars after deploying to exchange OAuth codes.',
+        'Add META_APP_SECRET in the deployment environment to exchange Meta OAuth codes. The redirect URI itself can be configured now.',
     };
   }
 
   try {
+    const redirectUri = redirectUriOverride || cfg.redirectUri;
     const tokenParams = new URLSearchParams({
       client_id: cfg.clientId,
-      redirect_uri: cfg.redirectUri,
+      redirect_uri: redirectUri,
       client_secret: env.META_APP_SECRET,
       code,
     });
@@ -121,6 +139,7 @@ export const exchangeMetaOAuthCode = async (code: string): Promise<MetaTokenExch
     );
     const tokenJson = (await tokenRes.json()) as {
       access_token?: string;
+      expires_in?: number;
       error?: { message?: string };
     };
 
@@ -133,26 +152,36 @@ export const exchangeMetaOAuthCode = async (code: string): Promise<MetaTokenExch
     }
 
     const pagesRes = await fetch(
-      `https://graph.facebook.com/v21.0/me/accounts?fields=id,name,instagram_business_account{id,username}&access_token=${encodeURIComponent(tokenJson.access_token)}`,
+      `https://graph.facebook.com/v21.0/me/accounts?fields=id,name,access_token,instagram_business_account{id,username}&access_token=${encodeURIComponent(tokenJson.access_token)}`,
       { cache: 'no-store' },
     );
     const pagesJson = (await pagesRes.json()) as {
       data?: Array<{
         id: string;
         name?: string;
+        access_token?: string;
         instagram_business_account?: { id: string; username?: string };
       }>;
+      error?: { message?: string };
     };
 
-    const pages = pagesJson.data ?? [];
-    const igPage = pages.find((p) => p.instagram_business_account?.id);
+    const pages: MetaOAuthPage[] = (pagesJson.data ?? []).map((page) => ({
+      id: page.id,
+      name: page.name,
+      accessToken: page.access_token,
+      instagramBusinessAccountId: page.instagram_business_account?.id ?? null,
+      instagramUsername: page.instagram_business_account?.username ?? null,
+    }));
+    const igPage = pages.find((page) => page.instagramBusinessAccountId);
 
     return {
       ok: true,
       accessToken: tokenJson.access_token,
-      instagramBusinessAccountId: igPage?.instagram_business_account?.id ?? null,
-      instagramUsername: igPage?.instagram_business_account?.username ?? null,
+      expiresInSeconds: tokenJson.expires_in ?? null,
+      instagramBusinessAccountId: igPage?.instagramBusinessAccountId ?? null,
+      instagramUsername: igPage?.instagramUsername ?? null,
       pagesCount: pages.length,
+      pages,
     };
   } catch (error) {
     return {
@@ -265,59 +294,42 @@ export async function discoverInstagramMedia(options: {
     return { items: [], mode: 'none' };
   }
 
-  try {
-    const response = await fetch('https://api.firecrawl.dev/v1/search', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${fcKey}`,
-      },
-      body: JSON.stringify({
-        query: `site:instagram.com (${queryText}) Coimbatore`,
-        limit,
-      }),
-      signal: AbortSignal.timeout(12_000),
-      cache: 'no-store',
-    });
-
-    const data = (await response.json()) as {
-      success?: boolean;
-      data?: Array<{
-        url?: string;
-        title?: string;
-        description?: string;
-      }>;
-    };
-
-    if (!response.ok || !data.data) {
-      return { items: [], mode: 'firecrawl' };
-    }
-
-    const items: InstagramSignalItem[] = data.data
-      .filter((entry) => entry.url && /instagram\.com/i.test(entry.url))
-      .slice(0, limit)
-      .map((entry) => {
-        const url = entry.url!;
-        const title = entry.title ?? 'Instagram travel highlight';
-        const caption = entry.description ?? title;
-        const combined = `${title} ${caption}`;
-        const shortcode = extractShortcode(url);
-        return {
-          id: shortcode,
-          shortcode,
-          url,
-          title,
-          caption,
-          hashtags: extractHashtags(combined),
-          mentionedLocations: extractMentionedLocations(combined),
-          source: 'firecrawl' as const,
-        };
-      });
-
-    return { items, mode: 'firecrawl' };
-  } catch {
+  const search = await firecrawlSearch({
+    query: `site:instagram.com (${queryText}) Coimbatore`,
+    limit,
+    sources: ['web'],
+  });
+  if (!search.ok) {
     return { items: [], mode: 'firecrawl' };
   }
+
+  const items: InstagramSignalItem[] = search.web
+    .filter((entry) => /instagram\.com/i.test(entry.url))
+    .slice(0, limit)
+    .map((entry) => {
+      const url = entry.url;
+      const title = entry.title ?? 'Instagram travel highlight';
+      const caption = entry.description ?? title;
+      const combined = `${title} ${caption}`;
+      const shortcode = extractShortcode(url);
+      const isPostUrl = /instagram\.com\/(?:p|reel|tv)\//i.test(url);
+      return {
+        id: shortcode,
+        shortcode,
+        url,
+        title,
+        caption,
+        hashtags: extractHashtags(combined),
+        mentionedLocations: extractMentionedLocations(combined),
+        // Instagram serves the public cover without a token for post/reel URLs.
+        thumbnailUrl: isPostUrl
+          ? `https://www.instagram.com/p/${shortcode}/media/?size=l`
+          : undefined,
+        source: 'firecrawl' as const,
+      };
+    });
+
+  return { items, mode: 'firecrawl' };
 }
 
 /**
@@ -331,62 +343,31 @@ export async function analyzeInstagramUrl(postUrl: string): Promise<InstagramSig
   let caption = '';
 
   if (env.FIRECRAWL_API_KEY) {
-    try {
-      const scrapeRes = await fetch('https://api.firecrawl.dev/v1/scrape', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${env.FIRECRAWL_API_KEY}`,
-        },
-        body: JSON.stringify({
-          url: cleanUrl,
-          formats: ['markdown'],
-        }),
-        signal: AbortSignal.timeout(12_000),
-        cache: 'no-store',
-      });
-      const json = (await scrapeRes.json()) as {
-        success?: boolean;
-        data?: {
-          markdown?: string;
-          metadata?: { title?: string; description?: string; ogDescription?: string };
-        };
-      };
-      if (json.data) {
-        title = json.data.metadata?.title || title;
-        caption =
-          json.data.metadata?.ogDescription ||
-          json.data.metadata?.description ||
-          json.data.markdown?.slice(0, 600) ||
-          '';
-      }
-    } catch {
-      // Fallback to search index lookup if direct scrape is blocked
+    const scraped = await firecrawlScrape({ url: cleanUrl, timeoutMs: 20_000 });
+    if (scraped.ok) {
+      const metadata = scraped.metadata ?? {};
+      const metaTitle = typeof metadata.title === 'string' ? metadata.title : '';
+      const metaDescription =
+        typeof metadata.ogDescription === 'string'
+          ? metadata.ogDescription
+          : typeof metadata.description === 'string'
+            ? metadata.description
+            : '';
+      title = metaTitle || title;
+      caption = metaDescription || scraped.markdown?.slice(0, 900) || '';
     }
   }
 
   if (!caption && env.FIRECRAWL_API_KEY) {
-    try {
-      const searchRes = await fetch('https://api.firecrawl.dev/v1/search', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${env.FIRECRAWL_API_KEY}`,
-        },
-        body: JSON.stringify({ query: `site:instagram.com "${shortcode}"`, limit: 3 }),
-        signal: AbortSignal.timeout(8_000),
-        cache: 'no-store',
-      });
-      const searchJson = (await searchRes.json()) as {
-        data?: Array<{ title?: string; description?: string }>;
-      };
-      const first = searchJson.data?.[0];
-      if (first) {
-        title = first.title || title;
-        caption = first.description || '';
-      }
-    } catch {
-      // Ignore search fallback error
+    const search = await firecrawlSearch({
+      query: `site:instagram.com "${shortcode}"`,
+      limit: 3,
+      sources: ['web'],
+    });
+    const first = search.web[0];
+    if (first) {
+      title = first.title || title;
+      caption = first.description || '';
     }
   }
 

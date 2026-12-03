@@ -118,51 +118,51 @@ export default function TelegramLinkPage() {
 
   return (
     <AppShell activeNav="settings">
-      <div className="max-w-[680px] mx-auto px-4 md:px-6 py-8 space-y-6">
+      <div className="max-w-[680px] mx-auto px-4 md:px-6 py-10 space-y-6">
         {/* Back Link */}
         <div className="flex items-center justify-between">
           <Link
             href="/settings"
-            className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.72px] text-[#5c5f5a] hover:text-[#1c1c1a] no-underline"
+            className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.04em] text-[#525650] hover:text-[#153e31] no-underline transition-colors"
           >
             <img src="/assets/figma/v2/s10-imgContainer.svg" alt="" width={12} height={12} />
             <span>BACK TO SETTINGS</span>
           </Link>
-          <span className="font-mono text-[12px] text-[#717974]">SEC-ID: 941-CBE</span>
+          <span className="font-mono text-[11px] text-[#7d8179]">SEC-ID: 941-CBE</span>
         </div>
 
         {/* Header */}
         <div className="space-y-2">
           <div className="flex flex-wrap items-baseline gap-3">
-            <h1 className="text-[24px] font-semibold tracking-[-0.6px] text-[#1c1c1a]">
+            <h1 className="font-display text-[28px] font-semibold tracking-[-0.02em] text-[#181917]">
               Link Telegram
             </h1>
-            <span className="font-tamil text-[16px] text-[#5c5f5a]">டெலிகிராமை இணை</span>
+            <span className="font-tamil text-[16px] text-[#525650]">டெலிகிராமை இணை</span>
           </div>
-          <p className="text-[14px] leading-[22px] text-[#5c5f5a]">
+          <p className="text-[14.5px] leading-[1.6] text-[#525650]">
             Connect Telegram for verified arrival alerts, geofence field dispatches, and nearby
             archival record digests while operating in the Western Ghats perimeter.
           </p>
         </div>
 
         {/* Protocol System Badge */}
-        <div className="bg-[#f6f3ef] rounded-[2px] px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="bg-[#f2efe9] border border-[#e6e1d8] rounded-[10px] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <img src="/assets/figma/v2/s10-imgContainer1.svg" alt="" width={11} height={13} />
-            <span className="font-mono text-[11px] font-bold uppercase tracking-[0.88px] text-[#5c5f5a]">
+            <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[#525650]">
               ENCRYPTED SYNC PROTOCOL · REF: TLG-AUTH-44
             </span>
           </div>
-          <span className="font-mono text-[11px] text-[#717974]">NODE: TN-W-04</span>
+          <span className="font-mono text-[10.5px] text-[#7d8179]">NODE: TN-W-04</span>
         </div>
 
         {error && (
-          <div className="p-4 rounded-[4px] bg-[#ffdad6]/60 text-[#93000a] text-[13px] flex items-center justify-between gap-3">
+          <div className="p-4 rounded-[10px] bg-[#fbe9e5] border border-[#f2c6bc] text-[#8e2c1b] text-[13px] flex items-center justify-between gap-3">
             <span>{error}</span>
             <button
               type="button"
               onClick={createNewLink}
-              className="px-3 py-1 rounded bg-[#93000a] text-white font-mono text-[11px] uppercase cursor-pointer"
+              className="px-3 py-1.5 rounded-[8px] bg-[#8e2c1b] text-white font-mono text-[11px] uppercase cursor-pointer"
             >
               Retry
             </button>
@@ -170,16 +170,16 @@ export default function TelegramLinkPage() {
         )}
 
         {/* Core Authorization Card */}
-        <div className="bg-white rounded-[8px] border border-[#e5e2de] shadow-[0px_1px_1px_rgba(0,0,0,0.05)] p-6 md:p-8 space-y-6">
+        <div className="bg-white rounded-[16px] border border-[#e6e1d8] atlas-shadow-card p-6 md:p-8 space-y-6">
           {alreadyLinked || status === 'LINKED' ? (
-            <div className="bg-[#e4eee9] border border-[#1e4e3f]/20 rounded-[6px] p-5 space-y-4">
+            <div className="bg-[#e1ede7] border border-[#b9d6c8] rounded-[12px] p-5 space-y-4">
               <div className="flex items-center gap-3">
-                <span className="size-[10px] rounded-full bg-[#1e7a4c]" />
+                <span className="size-[10px] rounded-full bg-[#1d7a4c]" />
                 <div>
-                  <p className="text-[16px] font-semibold text-[#1c1c1a]">
+                  <p className="text-[16px] font-semibold text-[#181917]">
                     Linked. At most 3 digests a day.
                   </p>
-                  <p className="font-tamil text-[13px] text-[#5c5f5a]">
+                  <p className="font-tamil text-[13px] text-[#525650]">
                     இணைக்கப்பட்டது. நாளொன்றுக்கு அதிகபட்சம் 3 அறிவிப்புகள்.
                   </p>
                 </div>
@@ -187,14 +187,14 @@ export default function TelegramLinkPage() {
               <div className="flex flex-wrap items-center gap-3">
                 <Link
                   href="/settings"
-                  className="px-4 py-2.5 rounded-[4px] bg-[#003729] text-white text-[12px] font-semibold uppercase tracking-[0.6px] no-underline"
+                  className="px-4 py-2.5 rounded-[10px] bg-[#153e31] hover:bg-[#0e2c22] text-[#faf8f4] text-[12.5px] font-semibold tracking-[0.02em] no-underline transition-colors"
                 >
                   Configure Alert Settings
                 </Link>
                 <button
                   type="button"
                   onClick={handleUnlink}
-                  className="px-4 py-2.5 rounded-[4px] bg-white border border-[#ba1a1a]/30 text-[#93000a] text-[12px] font-semibold uppercase tracking-[0.6px] cursor-pointer"
+                  className="px-4 py-2.5 rounded-[10px] bg-white border border-[#f2c6bc] text-[#8e2c1b] hover:bg-[#fbe9e5]/40 text-[12.5px] font-semibold cursor-pointer transition-colors"
                 >
                   Unlink / இணைப்பை நீக்கு
                 </button>
@@ -204,54 +204,54 @@ export default function TelegramLinkPage() {
             <>
               {/* 3 Numbered Instructions */}
               <div className="space-y-3">
-                <div className="bg-[#f6f3ef]/60 rounded-[4px] p-3 flex items-start gap-3.5">
-                  <div className="size-[28px] rounded-full bg-[#bbedd9] text-[#1e4e3f] font-semibold flex items-center justify-center shrink-0">
+                <div className="bg-[#f2efe9]/75 border border-[#e6e1d8] rounded-[12px] p-3.5 flex items-start gap-3.5">
+                  <div className="size-[28px] rounded-full bg-[#e1ede7] border border-[#b9d6c8] text-[#153e31] font-semibold text-[13px] flex items-center justify-center shrink-0">
                     1
                   </div>
                   <div>
-                    <p className="text-[15px] font-semibold text-[#1c1c1a]">
+                    <p className="text-[15px] font-semibold text-[#181917]">
                       Open Telegram and press Start.
                     </p>
-                    <p className="font-tamil text-[13px] text-[#5c5f5a]">
+                    <p className="font-tamil text-[13px] text-[#525650]">
                       டெலிகிராமைத் திறந்து Start அழுத்துங்கள்.
                     </p>
                     {linkData && (
-                      <p className="font-mono text-[11px] text-[#717974] mt-0.5">
+                      <p className="font-mono text-[11px] text-[#7d8179] mt-0.5">
                         Bot: @{linkData.botUsername}
                       </p>
                     )}
                   </div>
                 </div>
 
-                <div className="bg-[#f6f3ef]/60 rounded-[4px] p-3 flex items-start gap-3.5">
-                  <div className="size-[28px] rounded-full bg-[#bbedd9] text-[#1e4e3f] font-semibold flex items-center justify-center shrink-0">
+                <div className="bg-[#f2efe9]/75 border border-[#e6e1d8] rounded-[12px] p-3.5 flex items-start gap-3.5">
+                  <div className="size-[28px] rounded-full bg-[#e1ede7] border border-[#b9d6c8] text-[#153e31] font-semibold text-[13px] flex items-center justify-center shrink-0">
                     2
                   </div>
                   <div>
-                    <p className="text-[15px] font-semibold text-[#1c1c1a]">
+                    <p className="text-[15px] font-semibold text-[#181917]">
                       Enter this code in the chat.
                     </p>
-                    <p className="font-tamil text-[13px] text-[#5c5f5a]">
+                    <p className="font-tamil text-[13px] text-[#525650]">
                       இந்தக் குறியீட்டை அரட்டையில் உள்ளிடுங்கள்.
                     </p>
-                    <p className="font-mono text-[11px] text-[#717974] mt-0.5">
+                    <p className="font-mono text-[11px] text-[#7d8179] mt-0.5">
                       Temporary single-session pairing token
                     </p>
                   </div>
                 </div>
 
-                <div className="bg-[#f6f3ef]/60 rounded-[4px] p-3 flex items-start gap-3.5">
-                  <div className="size-[28px] rounded-full bg-[#bbedd9] text-[#1e4e3f] font-semibold flex items-center justify-center shrink-0">
+                <div className="bg-[#f2efe9]/75 border border-[#e6e1d8] rounded-[12px] p-3.5 flex items-start gap-3.5">
+                  <div className="size-[28px] rounded-full bg-[#e1ede7] border border-[#b9d6c8] text-[#153e31] font-semibold text-[13px] flex items-center justify-center shrink-0">
                     3
                   </div>
                   <div>
-                    <p className="text-[15px] font-semibold text-[#1c1c1a]">
+                    <p className="text-[15px] font-semibold text-[#181917]">
                       Come back here. This page updates itself.
                     </p>
-                    <p className="font-tamil text-[13px] text-[#5c5f5a]">
+                    <p className="font-tamil text-[13px] text-[#525650]">
                       இங்கே திரும்பி வாருங்கள். இந்தப் பக்கம் தானாக புதுப்பிக்கும்.
                     </p>
-                    <p className="font-mono text-[11px] text-[#717974] mt-0.5">
+                    <p className="font-mono text-[11px] text-[#7d8179] mt-0.5">
                       Automated webhook handshake active
                     </p>
                   </div>
@@ -259,12 +259,12 @@ export default function TelegramLinkPage() {
               </div>
 
               {/* 4-Character Code Box */}
-              <div className="bg-[#f6f3ef] rounded-[6px] p-5 flex flex-wrap items-center justify-between gap-4 border border-[#e5e2de]">
+              <div className="bg-[#f2efe9] rounded-[12px] p-5 flex flex-wrap items-center justify-between gap-4 border border-[#e6e1d8]">
                 <div>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.8px] text-[#5c5f5a] mb-1">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#525650] mb-1">
                     SYNC TOKEN
                   </p>
-                  <p className="font-mono text-[28px] font-bold tracking-[0.18em] text-[#1c1c1a]">
+                  <p className="font-mono text-[28px] font-bold tracking-[0.18em] text-[#181917] tabular-nums">
                     {isCreating ? '…' : spacedCode}
                   </p>
                 </div>
@@ -272,7 +272,7 @@ export default function TelegramLinkPage() {
                   type="button"
                   onClick={handleCopyCode}
                   disabled={!linkData}
-                  className="bg-white border border-[#e5e2de] hover:border-[#003729] rounded-[4px] px-4 py-2 font-mono text-[11px] font-bold uppercase text-[#1c1c1a] cursor-pointer"
+                  className="bg-white border border-[#e6e1d8] hover:border-[#153e31] rounded-[10px] px-4 py-2 font-mono text-[11px] font-semibold uppercase text-[#181917] cursor-pointer transition-colors"
                 >
                   {copied ? 'COPIED ✓' : 'COPY'}
                 </button>
@@ -284,7 +284,7 @@ export default function TelegramLinkPage() {
                   href={linkData.deepLink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full h-[48px] rounded-[4px] bg-[#1e4e3f] hover:bg-[#003729] text-white font-semibold text-[14px] flex items-center justify-center gap-2 no-underline transition-colors"
+                  className="w-full h-[48px] rounded-[10px] bg-[#153e31] hover:bg-[#0e2c22] text-[#faf8f4] font-semibold text-[14px] flex items-center justify-center gap-2 no-underline transition-all duration-200 atlas-ease atlas-shadow-sm"
                 >
                   <span>Open Telegram</span>
                   <span>↗</span>
@@ -294,7 +294,7 @@ export default function TelegramLinkPage() {
                   type="button"
                   onClick={createNewLink}
                   disabled={isCreating}
-                  className="w-full h-[48px] rounded-[4px] bg-[#1e4e3f] hover:bg-[#003729] disabled:opacity-60 disabled:cursor-wait text-white font-semibold text-[13px] uppercase tracking-[0.6px] cursor-pointer"
+                  className="w-full h-[48px] rounded-[10px] bg-[#153e31] hover:bg-[#0e2c22] disabled:opacity-60 disabled:cursor-wait text-[#faf8f4] font-semibold text-[13px] tracking-[0.02em] cursor-pointer transition-all duration-200 atlas-ease"
                 >
                   {isCreating
                     ? language === 'ta'
@@ -308,9 +308,9 @@ export default function TelegramLinkPage() {
 
               {/* Countdown & Polling Status */}
               <div className="space-y-3 text-center">
-                <p className="text-[12px] text-[#5c5f5a] font-mono">
+                <p className="text-[12px] text-[#525650] font-mono tabular-nums">
                   {status === 'EXPIRED' || status === 'INVALID' ? (
-                    <span className="text-[#93000a]">Code expired. Get a new one.</span>
+                    <span className="text-[#8e2c1b]">Code expired. Get a new one.</span>
                   ) : (
                     <>
                       Expires in <strong>{mm}:{ss}</strong> ·{' '}
@@ -319,15 +319,15 @@ export default function TelegramLinkPage() {
                   )}
                 </p>
 
-                <div className="bg-[#f6f3ef] rounded-[4px] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[12px]">
+                <div className="bg-[#f2efe9] border border-[#e6e1d8] rounded-[10px] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[12px]">
                   <div className="flex items-center gap-2">
-                    <span className="size-[7px] rounded-full bg-[#1e7a4c] animate-pulse" />
-                    <span className="text-[#1c1c1a]">Waiting for Telegram…</span>
-                    <span className="font-tamil text-[#5c5f5a]">
+                    <span className="size-[7px] rounded-full bg-[#1d7a4c] animate-pulse" />
+                    <span className="text-[#181917]">Waiting for Telegram…</span>
+                    <span className="font-tamil text-[#525650]">
                       டெலிகிராமிற்காக காத்திருக்கிறது…
                     </span>
                   </div>
-                  <span className="font-mono text-[10px] text-[#717974]">POLL: 2000MS</span>
+                  <span className="font-mono text-[10px] text-[#7d8179]">POLL: 2000MS</span>
                 </div>
               </div>
             </>
@@ -335,9 +335,9 @@ export default function TelegramLinkPage() {
         </div>
 
         {/* Privacy Note */}
-        <div className="bg-[#e4eee9]/70 border border-[#bbedd9] rounded-[6px] p-4 flex items-start gap-3 text-[13px] text-[#1c1c1a]">
+        <div className="bg-[#e1ede7]/70 border border-[#b9d6c8] rounded-[12px] p-4 flex items-start gap-3 text-[13px] text-[#181917]">
           <img src="/assets/figma/v2/s10-imgContainer5.svg" alt="" width={16} height={16} className="mt-0.5 shrink-0" />
-          <p>
+          <p className="leading-[1.55]">
             <strong>Privacy Note:</strong> <code className="font-mono text-[12px]">chat_id</code>{' '}
             is never exposed to the client. Token expires after 5 minutes or 3 failed attempts. No
             user coordinates are permanently stored in the Telegram gateway logs.
@@ -345,10 +345,10 @@ export default function TelegramLinkPage() {
         </div>
 
         {/* Existing Connections */}
-        <div className="bg-[#f6f3ef] border border-[#e5e2de] rounded-[6px] p-4 flex flex-wrap items-center justify-between gap-3 font-mono text-[12px]">
+        <div className="bg-[#f2efe9] border border-[#e6e1d8] rounded-[12px] p-4 flex flex-wrap items-center justify-between gap-3 font-mono text-[12px]">
           <div className="space-y-1">
-            <p className="text-[10px] uppercase text-[#5c5f5a]">EXISTING CONNECTIONS</p>
-            <p className="text-[#1c1c1a]">
+            <p className="text-[10px] uppercase text-[#525650]">EXISTING CONNECTIONS</p>
+            <p className="text-[#181917]">
               Linked device: {alreadyLinked ? 'Active' : 'None (Waiting)'}
             </p>
           </div>
@@ -356,12 +356,12 @@ export default function TelegramLinkPage() {
             <button
               type="button"
               onClick={handleUnlink}
-              className="text-[#93000a] font-bold uppercase cursor-pointer hover:underline"
+              className="text-[#8e2c1b] font-semibold uppercase cursor-pointer hover:underline"
             >
               UNLINK / இணைப்பை நீக்கு
             </button>
           ) : (
-            <span className="text-[#717974] uppercase">STATUS: DETACHED</span>
+            <span className="text-[#7d8179] uppercase">STATUS: DETACHED</span>
           )}
         </div>
       </div>

@@ -6,12 +6,25 @@ import {
   GeoJSONSource,
   Map as MapLibreMap,
   addProtocol,
+  setWorkerUrl,
   type MapLayerMouseEvent,
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { Protocol } from 'pmtiles';
 import type { GeoJSONGeometry, PlaceGeoJSONProperties } from '@/lib/types';
-import type { PlaceCard } from '@/lib/store';
+import type { PlaceCard, SocialRecommendedPlaceDto } from '@/lib/store';
+
+export interface SocialMediaPin {
+  id: string;
+  type: 'youtube' | 'instagram' | 'facebook';
+  title: string;
+  url: string;
+  thumbnailUrl?: string;
+  lat: number;
+  lon: number;
+  locationName: string;
+  channelTitle?: string;
+}
 
 export interface MapCanvasProps {
   initialCenter?: [number, number];
@@ -25,9 +38,15 @@ export interface MapCanvasProps {
   onUseLocationClick?: () => void;
   userLocation?: { lat: number; lon: number } | null;
   nearbyRadiusM?: number | null;
+  socialPlaces?: SocialRecommendedPlaceDto[];
+  socialMediaPins?: SocialMediaPin[];
 }
 
 const DEFAULT_CENTER: [number, number] = [76.9558, 10.66];
+
+// MapLibre v6 loads its vector-tile worker as a standalone module. Next's
+// chunked bundler does not emit that file, so serve the shipped copy.
+setWorkerUrl('/vendor/maplibre-gl-worker.mjs');
 
 const METERS_PER_DEGREE = 111_320;
 
@@ -63,6 +82,8 @@ export function MapCanvas({
   onUseLocationClick,
   userLocation = null,
   nearbyRadiusM = null,
+  socialPlaces = [],
+  socialMediaPins = [],
 }: MapCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -103,8 +124,8 @@ export function MapCanvas({
               maxzoom: 19,
               paint:
                 variant === 'contour'
-                  ? { 'raster-saturation': -0.85, 'raster-contrast': -0.1, 'raster-opacity': 0.55 }
-                  : { 'raster-saturation': -0.35, 'raster-opacity': 0.9 },
+                  ? { 'raster-saturation': -0.88, 'raster-contrast': -0.1, 'raster-opacity': 0.52 }
+                  : { 'raster-saturation': -0.55, 'raster-contrast': -0.06, 'raster-brightness-min': 0.06, 'raster-opacity': 0.88 },
             },
           ],
         },
@@ -128,8 +149,8 @@ export function MapCanvas({
           type: 'fill',
           source: 'reach-hull',
           paint: {
-            'fill-color': '#1e4e3f',
-            'fill-opacity': 0.08,
+            'fill-color': '#153e31',
+            'fill-opacity': 0.07,
           },
         });
         map.addLayer({
@@ -137,7 +158,7 @@ export function MapCanvas({
           type: 'line',
           source: 'reach-hull',
           paint: {
-            'line-color': '#1e4e3f',
+            'line-color': '#153e31',
             'line-width': 1.5,
             'line-dasharray': [4, 3],
           },
@@ -153,7 +174,7 @@ export function MapCanvas({
           type: 'fill',
           source: 'nearby-radius',
           paint: {
-            'fill-color': '#1e4e3f',
+            'fill-color': '#153e31',
             'fill-opacity': 0.06,
           },
         });
@@ -162,7 +183,7 @@ export function MapCanvas({
           type: 'line',
           source: 'nearby-radius',
           paint: {
-            'line-color': '#1e4e3f',
+            'line-color': '#153e31',
             'line-width': 1.4,
             'line-dasharray': [3, 2],
           },
@@ -182,27 +203,41 @@ export function MapCanvas({
             'circle-radius': [
               'case',
               ['==', ['get', 'slug'], ''],
-              10,
-              7.5,
+              10.5,
+              8,
             ],
             'circle-color': [
-              'match',
-              ['get', 'accessStatus'],
-              'OPEN',
-              '#003729',
-              'SEASONAL',
-              '#b45309',
-              'PERMIT',
-              '#c2410c',
-              'RESTRICTED',
-              '#ba1a1a',
-              'CLOSED',
-              '#5c5f5a',
-              '#003729',
+              'case',
+              // Social media pins - color by platform
+              ['all', ['==', ['get', 'social'], true], ['==', ['get', 'mediaType'], 'youtube']],
+              '#ff0000',
+              ['all', ['==', ['get', 'social'], true], ['==', ['get', 'mediaType'], 'instagram']],
+              '#e1306c',
+              ['all', ['==', ['get', 'social'], true], ['==', ['get', 'mediaType'], 'facebook']],
+              '#1877f2',
+              // Social recommendations (existing)
+              ['==', ['get', 'social'], true],
+              '#b58a2b',
+              // Verified places - color by access status
+              [
+                'match',
+                ['get', 'accessStatus'],
+                'OPEN',
+                '#153e31',
+                'SEASONAL',
+                '#c98212',
+                'PERMIT',
+                '#2b6cb0',
+                'RESTRICTED',
+                '#c53924',
+                'CLOSED',
+                '#747872',
+                '#153e31',
+              ],
             ],
             'circle-stroke-width': 2.5,
             'circle-stroke-color': '#ffffff',
-            'circle-opacity': 0.95,
+            'circle-opacity': 0.96,
           },
         });
 
@@ -218,9 +253,9 @@ export function MapCanvas({
             'text-allow-overlap': false,
           },
           paint: {
-            'text-color': '#1c1c1a',
-            'text-halo-color': '#fcf9f5',
-            'text-halo-width': 1.5,
+            'text-color': '#181917',
+            'text-halo-color': '#faf8f4',
+            'text-halo-width': 1.6,
           },
           minzoom: 9.5,
         });
@@ -290,7 +325,7 @@ export function MapCanvas({
         });
 
         // Fallback load from /api/places/geojson if places prop not supplied
-        if (!places) {
+        if (!places && socialPlaces.length === 0 && socialMediaPins.length === 0) {
           fetch('/api/places/geojson')
             .then((r) => (r.ok ? r.json() : null))
             .then((geojson) => {
@@ -333,20 +368,24 @@ export function MapCanvas({
     const map = mapRef.current;
     if (!map || !mapReady || !map.getLayer('osm-basemap')) return;
     if (variant === 'contour') {
-      map.setPaintProperty('osm-basemap', 'raster-saturation', -0.85);
-      map.setPaintProperty('osm-basemap', 'raster-opacity', 0.55);
+      map.setPaintProperty('osm-basemap', 'raster-saturation', -0.88);
+      map.setPaintProperty('osm-basemap', 'raster-brightness-min', 0.04);
+      map.setPaintProperty('osm-basemap', 'raster-opacity', 0.52);
     } else {
-      map.setPaintProperty('osm-basemap', 'raster-saturation', -0.35);
-      map.setPaintProperty('osm-basemap', 'raster-opacity', 0.9);
+      map.setPaintProperty('osm-basemap', 'raster-saturation', -0.55);
+      map.setPaintProperty('osm-basemap', 'raster-brightness-min', 0.06);
+      map.setPaintProperty('osm-basemap', 'raster-opacity', 0.88);
     }
   }, [variant, mapReady]);
 
-  // Sync places prop into GeoJSON source
+  // Sync verified places, social recommendations, and social media pins into one GeoJSON source.
+  // Social pins carry `social: true` and `mediaType` so the layer can style them distinctly.
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapReady || !places || !map.getSource('places')) return;
+    if (!map || !mapReady || !map.getSource('places')) return;
+    if (!places && socialPlaces.length === 0 && socialMediaPins.length === 0) return;
 
-    const features = places
+    const verifiedFeatures = (places ?? [])
       .filter((p) => Number.isFinite(p.accessPoint.lon) && Number.isFinite(p.accessPoint.lat))
       .map((p) => ({
         type: 'Feature' as const,
@@ -362,14 +401,61 @@ export function MapCanvas({
           accessStatus: p.accessStatus,
           lastVerifiedAt: p.lastVerifiedAt,
           thumbnailUrl: p.thumbnailUrl,
+          social: false,
+          mediaType: null,
+        },
+      }));
+
+    const socialFeatures = socialPlaces
+      .filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon))
+      .map((p) => ({
+        type: 'Feature' as const,
+        geometry: {
+          type: 'Point' as const,
+          coordinates: [p.lon, p.lat] as [number, number],
+        },
+        properties: {
+          slug: p.slug,
+          nameEn: p.name,
+          nameTa: p.nameTa,
+          facets: [],
+          accessStatus: 'OPEN',
+          lastVerifiedAt: null,
+          thumbnailUrl: p.photos[0] ?? p.wikipedia?.thumbnailUrl ?? null,
+          social: true,
+          mediaType: 'recommendation',
+        },
+      }));
+
+    const mediaFeatures = socialMediaPins
+      .filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon))
+      .map((p) => ({
+        type: 'Feature' as const,
+        geometry: {
+          type: 'Point' as const,
+          coordinates: [p.lon, p.lat] as [number, number],
+        },
+        properties: {
+          slug: p.id,
+          nameEn: p.title,
+          nameTa: p.title,
+          facets: [],
+          accessStatus: 'OPEN',
+          lastVerifiedAt: null,
+          thumbnailUrl: p.thumbnailUrl ?? null,
+          social: true,
+          mediaType: p.type,
+          mediaUrl: p.url,
+          locationName: p.locationName,
+          channelTitle: p.channelTitle ?? null,
         },
       }));
 
     (map.getSource('places') as GeoJSONSource).setData({
       type: 'FeatureCollection',
-      features,
+      features: [...verifiedFeatures, ...socialFeatures, ...mediaFeatures],
     });
-  }, [places, mapReady]);
+  }, [places, socialPlaces, socialMediaPins, mapReady]);
 
   // Highlight selected pin and fly to it
   useEffect(() => {
@@ -389,17 +475,25 @@ export function MapCanvas({
       2,
     ]);
 
-    if (selectedSlug && places) {
-      const target = places.find((p) => p.slug === selectedSlug);
-      if (target && target.accessPoint.lon !== 0 && target.accessPoint.lat !== 0) {
+    if (selectedSlug) {
+      const verifiedTarget = places?.find((p) => p.slug === selectedSlug);
+      const socialTarget = verifiedTarget
+        ? null
+        : socialPlaces.find((p) => p.slug === selectedSlug);
+      const mediaTarget = (!verifiedTarget && !socialTarget)
+        ? socialMediaPins.find((p) => p.id === selectedSlug)
+        : null;
+      const lon = verifiedTarget?.accessPoint.lon ?? socialTarget?.lon ?? mediaTarget?.lon;
+      const lat = verifiedTarget?.accessPoint.lat ?? socialTarget?.lat ?? mediaTarget?.lat;
+      if (lon !== undefined && lat !== undefined && lon !== 0 && lat !== 0) {
         map.flyTo({
-          center: [target.accessPoint.lon, target.accessPoint.lat],
+          center: [lon, lat],
           zoom: Math.max(map.getZoom(), 11),
           duration: 500,
         });
       }
     }
-  }, [selectedSlug, places, mapReady]);
+  }, [selectedSlug, places, socialPlaces, socialMediaPins, mapReady]);
 
   // Sync hull polygon
   useEffect(() => {
@@ -475,12 +569,12 @@ export function MapCanvas({
 
   if (webglError) {
     return (
-      <div className="w-full h-full flex items-center justify-center bg-[#f6f3ef] border border-[#e5e2de] rounded-[4px] p-6 text-center">
+      <div className="w-full h-full flex items-center justify-center bg-[#f2efe9] border border-[#e6e1d8] rounded-[14px] p-6 text-center">
         <div className="max-w-sm">
-          <p className="font-mono text-[12px] uppercase tracking-[0.6px] text-[#5c5f5a] mb-1">
+          <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#525650] mb-1.5">
             CARTOGRAPHIC CANVAS
           </p>
-          <p className="text-[14px] text-[#1c1c1a] font-medium">
+          <p className="text-[14px] text-[#181917] font-medium">
             Map unavailable on this device. The list below has everything.
           </p>
         </div>
@@ -493,13 +587,13 @@ export function MapCanvas({
       <div ref={containerRef} className="w-full h-full" />
 
       {showZoomControls && (
-        <div className="absolute bottom-5 right-5 z-20 flex flex-col gap-1.5">
-          <div className="bg-white/95 border border-[#e5e2de] rounded-[4px] shadow-md flex flex-col overflow-hidden">
+        <div className="absolute bottom-5 right-5 z-20 flex flex-col gap-2">
+          <div className="bg-white/95 backdrop-blur-md border border-[#e6e1d8] rounded-[10px] atlas-shadow-card flex flex-col overflow-hidden">
             <button
               type="button"
               onClick={() => mapRef.current?.zoomIn({ duration: 250 })}
               aria-label="Zoom in"
-              className="size-[36px] flex items-center justify-center hover:bg-[#f6f3ef] border-b border-[#e5e2de] cursor-pointer"
+              className="size-[38px] flex items-center justify-center hover:bg-[#f2efe9] border-b border-[#e6e1d8] cursor-pointer transition-colors"
             >
               <img src="/assets/figma/v2/s1-imgContainer11.svg" alt="" width={11} height={11} />
             </button>
@@ -507,7 +601,7 @@ export function MapCanvas({
               type="button"
               onClick={() => mapRef.current?.zoomOut({ duration: 250 })}
               aria-label="Zoom out"
-              className="size-[36px] flex items-center justify-center hover:bg-[#f6f3ef] cursor-pointer"
+              className="size-[38px] flex items-center justify-center hover:bg-[#f2efe9] cursor-pointer transition-colors"
             >
               <img src="/assets/figma/v2/s1-imgContainer12.svg" alt="" width={11} height={2} />
             </button>
@@ -518,7 +612,7 @@ export function MapCanvas({
               onClick={onUseLocationClick}
               title="Use my location"
               aria-label="Use my location"
-              className="size-[36px] bg-white/95 border border-[#e5e2de] rounded-[4px] shadow-md flex items-center justify-center hover:bg-[#f6f3ef] cursor-pointer"
+              className="size-[38px] bg-white/95 backdrop-blur-md border border-[#e6e1d8] rounded-[10px] atlas-shadow-card flex items-center justify-center hover:bg-[#f2efe9] cursor-pointer transition-colors"
             >
               <img src="/assets/figma/v2/s1-imgContainer13.svg" alt="" width={14} height={14} />
             </button>

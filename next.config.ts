@@ -1,5 +1,14 @@
 import path from "path";
 import type { NextConfig } from "next";
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
+
+const [nodeMajor, nodeMinor] = process.versions.node.split(".").map(Number);
+if (
+  process.env.NODE_ENV === "development" &&
+  (nodeMajor > 22 || (nodeMajor === 22 && nodeMinor >= 12))
+) {
+  initOpenNextCloudflareForDev();
+}
 
 const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname),
@@ -7,6 +16,7 @@ const nextConfig: NextConfig = {
     optimizePackageImports: ['maplibre-gl', 'pmtiles', '@protomaps/basemaps'],
   },
   images: {
+    unoptimized: true,
     remotePatterns: [
       {
         protocol: 'https',

@@ -3,6 +3,7 @@ import { db } from '@/db/client';
 import type { Bbox } from '@/lib/geo';
 import type { Facet } from '@/lib/taxonomy';
 import type { Distance, GeoPoint, PlaceCard } from '@/lib/types';
+import { routeMetricsForShortlist } from '@/lib/telegram/route';
 import { dateOnly, int, iso, localized, num, stringArray, toRows } from './util';
 
 export type PlaceCardQuery = {
@@ -129,7 +130,7 @@ export const listPlaceCards = async (opts: PlaceCardQuery): Promise<PlaceCard[]>
     conditions.push(sql`pt.drive_minutes <= ${opts.withinMinutes}`);
   }
   if (opts.facets && opts.facets.length > 0) {
-    conditions.push(sql`p.facets && ${opts.facets}::text[]`);
+    conditions.push(sql`p.facets && ${sql.param(opts.facets)}::text[]`);
   }
   if (opts.bbox) {
     conditions.push(sql`
@@ -172,28 +173,76 @@ export type NearbyOptions = {
 };
 
 export const getNearbyPlaceCards = async (opts: NearbyOptions): Promise<PlaceCard[]> => {
+  const prefilterM = Math.round(opts.radiusM * 1.4);
   const conditions: SQL[] = [
     sql`ST_DWithin(
       p.access_point,
       ST_SetSRID(ST_MakePoint(${opts.lon}, ${opts.lat}), 4326)::geography,
-      ${opts.radiusM}
+      ${prefilterM}
     )`,
   ];
   if (opts.facets && opts.facets.length > 0) {
-    conditions.push(sql`p.facets && ${opts.facets}::text[]`);
+    conditions.push(sql`p.facets && ${sql.param(opts.facets)}::text[]`);
   }
   if (opts.recommendableOnly) {
     conditions.push(sql`is_recommendable(p.id, now(), ${opts.timezone ?? 'Asia/Kolkata'})`);
   }
 
   const result = await db.execute(sql`
-    ${placeCardSelect({ nearest: { lon: opts.lon, lat: opts.lat }, limit: opts.limit ?? 50 })}
+    ${placeCardSelect({ nearest: { lon: opts.lon, lat: opts.lat }, limit: 30 })}
     WHERE ${sql.join(conditions, sql` AND `)}
     ORDER BY crow_m ASC NULLS LAST, p.name_en ASC
-    LIMIT ${Math.min(50, Math.max(1, opts.limit ?? 50))}
+    LIMIT 30
   `);
 
-  return toRows<PlaceCardRow>(result).map(mapPlaceCard);
+  const rows = toRows<PlaceCardRow>(result);
+  if (rows.length === 0) return [];
+
+  const routeMap = await routeMetricsForShortlist(
+    { lat: opts.lat, lon: opts.lon },
+    rows.map((row) => ({
+      placeId: row.id,
+      lat: num(row.lat) ?? 0,
+      lon: num(row.lon) ?? 0,
+    })),
+  );
+
+  const enriched = rows
+    .map((row) => {
+      const card = mapPlaceCard(row);
+      const crowM = num(row.crow_m) ?? 0;
+      const metric = routeMap.get(row.id);
+
+      if (metric) {
+        return {
+          card: {
+            ...card,
+            distance: {
+              kind: 'ROAD' as const,
+              roadKm: metric.roadKm,
+              driveMinutes: metric.driveMinutes,
+              fromTown: 'your location',
+              computedAt: new Date().toISOString(),
+            },
+          },
+          sortMinutes: metric.driveMinutes,
+          withinRadius: metric.roadKm * 1000 <= opts.radiusM || crowM <= opts.radiusM,
+        };
+      }
+
+      const estimatedRoadMinutes = Math.max(1, Math.round(((crowM * 1.35) / 1000 / 35) * 60));
+      return {
+        card,
+        sortMinutes: estimatedRoadMinutes,
+        withinRadius: crowM <= opts.radiusM,
+      };
+    })
+    .filter((entry) => entry.withinRadius)
+    .sort((a, b) => a.sortMinutes - b.sortMinutes);
+
+  return enriched
+    .slice(0, Math.min(50, Math.max(1, opts.limit ?? 50)))
+    .map((entry) => entry.card);
 };
 
 export const getPlaceCardsBySlugs = async (
@@ -203,7 +252,7 @@ export const getPlaceCardsBySlugs = async (
   if (slugs.length === 0) return [];
   const result = await db.execute(sql`
     ${placeCardSelect({ town, limit: slugs.length })}
-    WHERE p.slug = ANY(${slugs}::text[])
+    WHERE p.slug = ANY(${sql.param(slugs)}::text[])
     LIMIT ${Math.min(200, slugs.length)}
   `);
   return toRows<PlaceCardRow>(result).map(mapPlaceCard);

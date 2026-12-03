@@ -111,16 +111,7 @@ export const siruvani = definePlace({
       isFolklore: false,
     },
   ],
-  images: [
-    {
-      url: 'https://images.wildatlas.example/siruvani-checkpost.jpg',
-      width: 1600,
-      height: 1067,
-      license: 'CC BY-SA 4.0',
-      attribution: 'Photo: A. Raman / CC BY-SA 4.0',
-      sourceUrl: 'https://commons.example.org/wiki/Siruvani',
-    },
-  ],
+  images: [],
   confidence: 'SOURCED',
   narrativeScore: 0.72,
   obscurityScore: 0.78,
