@@ -17,6 +17,7 @@
 
 # Next.js
 /.next/
+/.next-build/
 /out/
 
 # Cloudflare / OpenNext

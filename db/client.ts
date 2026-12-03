@@ -141,7 +141,20 @@ const getWorkerDbPair = (): DbPair => {
 
 const getNodeDbPair = (): DbPair => {
   if (!globalForDb.conn || !globalForDb.drizzleDb) {
-    const connectionString = env.DATABASE_URL || PLACEHOLDER_CONNECTION_STRING;
+    let connectionString = env.DATABASE_URL || PLACEHOLDER_CONNECTION_STRING;
+    
+    // Add Neon endpoint parameter for SNI support when using custom socket
+    if (!isLocalUrl(connectionString)) {
+      try {
+        const url = new URL(connectionString);
+        const endpointId = url.hostname.split('.')[0];
+        url.searchParams.set('options', `endpoint=${endpointId}`);
+        connectionString = url.toString();
+      } catch {
+        // Ignore URL parsing errors
+      }
+    }
+    
     const conn = postgres(connectionString, {
       prepare: false,
       max: 5,

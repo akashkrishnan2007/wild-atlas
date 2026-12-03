@@ -14,9 +14,8 @@ const accessBadgeStyles: Record<string, { bg: string; text: string; dot: string;
 };
 
 function getAccessBadgeStyle(status: AccessBadgeState): { bg: string; text: string; dot: string; border: string } {
-  // Use as any to bypass type comparison checking
-  const key = (status as any) === 'ADVENTURE' ? 'ADVENTURE' : status;
-  return (accessBadgeStyles as any)[key] || accessBadgeStyles.OPEN;
+  const key = String(status);
+  return accessBadgeStyles[key] || accessBadgeStyles.OPEN;
 }
 
 export function AccessBadge({
@@ -29,19 +28,18 @@ export function AccessBadge({
   size?: 'xs' | 'sm' | 'md';
 }) {
   const style = getAccessBadgeStyle(status);
-  
-  // Use as any for status comparison to avoid type overlap errors
-  const statusAny = status as any;
+
+  const statusKey = String(status);
   let label: string;
-  if (statusAny === 'ADVENTURE') {
+  if (statusKey === 'ADVENTURE') {
     label = lang === 'ta' ? 'غامض' : 'ADVENTURE';
-  } else if (statusAny === 'UNKNOWN') {
+  } else if (statusKey === 'UNKNOWN') {
     label = lang === 'ta'
       ? 'தெரியவில்லை'
       : 'UNKNOWN';
   } else {
-    const meta = (ACCESS_META as any)[status];
-    label = lang === 'ta' ? meta.ta : meta.en.toUpperCase();
+    const meta = (ACCESS_META as Record<string, { en: string; ta: string }>)[statusKey];
+    label = meta ? (lang === 'ta' ? meta.ta : meta.en.toUpperCase()) : statusKey;
   }
 
   const sizeClass =
@@ -83,9 +81,8 @@ const facetStyles: Record<string, { bg: string; text: string; border: string }> 
 };
 
 function getFacetStyle(facet: Facet): { bg: string; text: string; border: string } {
-  const facetAny = facet as any;
-  const key = facetAny === 'ADVENTURE' ? 'ADVENTURE' : facet;
-  return (facetStyles as any)[key] || facetStyles.NATURE;
+  const key = String(facet);
+  return facetStyles[key] || facetStyles.NATURE;
 }
 
 export function FacetBadge({
@@ -126,9 +123,8 @@ const gradeStyles: Record<string, { bg: string; text: string }> = {
 };
 
 function getGradeStyle(grade: SourceGrade): { bg: string; text: string } {
-  const gradeAny = grade as any;
-  const key = gradeAny === 'E' ? 'E' : grade;
-  return (gradeStyles as any)[key] || gradeStyles.C;
+  const key = String(grade);
+  return gradeStyles[key] || gradeStyles.C;
 }
 
 export function GradeBadge({
