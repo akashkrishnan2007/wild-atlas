@@ -23,6 +23,7 @@ export function middleware(request: NextRequest): NextResponse {
   const googleFontsStatic = 'https://fonts.gstatic.com';
   const siteUrl = request.nextUrl.origin;
   const osmTiles = 'https://tile.openstreetmap.org';
+  const nominatim = originOf(env.NOMINATIM_URL) ?? 'https://nominatim.openstreetmap.org';
 
   // Live-discovered posts link to images on the platform CDNs. Keep this list
   // explicit so img-src stays narrow instead of allowing the whole web.
@@ -36,10 +37,11 @@ export function middleware(request: NextRequest): NextResponse {
     'https://*.ggpht.com',
     'https://upload.wikimedia.org',
     'https://thumb.wikimedia.org',
+    'https://commons.wikimedia.org',
   ];
 
   const extraOrigins = [packs, images].filter((value): value is string => Boolean(value));
-  const connect = ["'self'", assets, posthog, siteUrl, osmTiles, 'ws:', 'wss:'].join(' ');
+  const connect = ["'self'", assets, posthog, siteUrl, osmTiles, nominatim, 'ws:', 'wss:'].join(' ');
   const img = ["'self'", 'data:', 'blob:', assets, posthog, osmTiles, ...extraOrigins, ...socialImages].join(' ');
   const font = ["'self'", googleFontsStatic].join(' ');
   const style = ["'self'", "'unsafe-inline'", googleFonts].join(' ');

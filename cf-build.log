@@ -1,0 +1,59 @@
+
+> wild-atlas@0.1.0 cf:build
+> opennextjs-cloudflare build
+
+
+┌─────────────────────────────┐
+│ OpenNext — Cloudflare build │
+└─────────────────────────────┘
+
+WARN OpenNext is not fully compatible with Windows.
+WARN For optimal performance, it is recommended to use Windows Subsystem for Linux (WSL).
+WARN While OpenNext may function on Windows, it could encounter unpredictable failures during runtime.
+App directory: D:\travelseek
+Next.js version : 15.5.29
+@opennextjs/cloudflare version: 1.20.19
+@opennextjs/aws version: 4.2.1
+workerd compatibility_date: 2026-12-03
+
+┌─────────────────────────────────┐
+│ OpenNext — Building Next.js app │
+└─────────────────────────────────┘
+
+
+> wild-atlas@0.1.0 build
+> next build
+
+   ▲ Next.js 15.5.29
+   - Environments: .env.local
+   - Experiments (use with caution):
+     · optimizePackageImports
+
+   Creating an optimized production build ...
+uncaughtException [Error: EPERM: operation not permitted, open 'D:\travelseek\.next\trace'] {
+  errno: -4048,
+  code: 'EPERM',
+  syscall: 'open',
+  path: 'D:\\travelseek\\.next\\trace'
+}
+node:internal/errors:984
+  const err = new Error(message);
+              ^
+
+Error: Command failed: npm run build
+    at genericNodeError (node:internal/errors:984:15)
+    at wrappedFn (node:internal/errors:538:14)
+    at checkExecSyncError (node:child_process:891:11)
+    at Object.execSync (node:child_process:963:15)
+    at buildNextjsApp (file:///D:/travelseek/node_modules/@opennextjs/aws/dist/build/buildNextApp.js:15:8)
+    at build (file:///D:/travelseek/node_modules/@opennextjs/cloudflare/dist/cli/build/build.js:68:9)
+    at async buildCommand (file:///D:/travelseek/node_modules/@opennextjs/cloudflare/dist/cli/commands/build.js:40:5) {
+  status: 1,
+  signal: null,
+  output: [ null, null, null ],
+  pid: 19952,
+  stdout: null,
+  stderr: null
+}
+
+Node.js v20.20.2

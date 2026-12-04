@@ -46,6 +46,7 @@ export interface MediaAssetDTO {
   url: string;
   thumbnailUrl: string | null;
   caption: string | null;
+  title: string | null;
   authorHandle: string | null;
   locationLabel: string | null;
   locationSource: MediaLocationSource;
@@ -126,7 +127,10 @@ export interface AdapterResult {
 export interface AdapterContext {
   center: LatLon;
   radiusM: number;
+  /** Tourism-intent queries for content search (waterfalls, famous for, ...). */
   terms: string[];
+  /** Plain place names for Graph place/location lookups. */
+  placeTerms: string[];
   knownLabels: string[];
   limit: number;
   maxScrapes: number;

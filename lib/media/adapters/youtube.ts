@@ -1,5 +1,7 @@
 import { firecrawlSearch, hasFirecrawl } from '@/lib/social/firecrawl';
 import { getYouTubeApiKey } from '@/lib/social/credentials';
+import { isTourismSocialContent } from '@/lib/social/tourism';
+import { searchYouTubePublic } from '@/lib/social/youtube-public';
 import {
   chooseLocationLabel,
   extractYouTubeVideoId,
@@ -168,7 +170,11 @@ async function discoverYouTubeOfficial(context: AdapterContext): Promise<Adapter
         comments: asNumber(detail.statistics?.commentCount) ?? undefined,
       },
       postedAt: snippet?.publishedAt ? new Date(snippet.publishedAt) : null,
-      raw: detail as unknown as Record<string, unknown>,
+      raw: {
+        ...(detail as unknown as Record<string, unknown>),
+        title,
+        description,
+      },
       discoveryQuery: terms[0],
       discoveryRadiusM: context.radiusM,
     });
@@ -273,10 +279,72 @@ async function discoverYouTubeFirecrawl(context: AdapterContext): Promise<Adapte
   };
 }
 
-/** Official YouTube Data API first; public Firecrawl + oEmbed without a key. */
+async function discoverYouTubePublic(context: AdapterContext): Promise<AdapterResult> {
+  const terms = context.terms.slice(0, 3);
+  const queries = terms.length > 0 ? terms : ['Coimbatore tourism'];
+  const results = await Promise.all(
+    queries.map((query) => searchYouTubePublic(query, Math.min(context.limit, 8))),
+  );
+  const seen = new Set<string>();
+  const videos = results
+    .flat()
+    .filter((video) => {
+      if (seen.has(video.videoId)) return false;
+      seen.add(video.videoId);
+      return true;
+    })
+    .filter((video) => isTourismSocialContent(`${video.title} ${video.description}`));
+
+  if (videos.length === 0) {
+    return { items: [], mode: 'firecrawl_oembed', configured: true, errors: [] };
+  }
+
+  const items: DiscoveredMedia[] = videos.map((video) => {
+    const text = `${video.title}\n${video.description}`;
+    const label = chooseLocationLabel(text, null, context.knownLabels);
+    return {
+      platform: 'YOUTUBE',
+      platformId: video.videoId,
+      mediaType: 'VIDEO',
+      url: video.url,
+      thumbnailUrl: video.thumbnailUrl,
+      caption: video.description || video.title,
+      authorHandle: video.channelTitle,
+      authorUrl: video.channelUrl,
+      locationLabel: label,
+      locationPlatformId: null,
+      locationSource: 'CAPTION_MENTION',
+      lat: null,
+      lon: null,
+      geoPrecision: 'UNKNOWN',
+      engagement: {
+        views: video.views,
+      },
+      postedAt: parseSocialDate(text),
+      raw: {
+        source: 'youtube_public_search',
+        title: video.title,
+        description: video.description,
+      },
+      discoveryQuery: terms[0] ?? queries[0],
+      discoveryRadiusM: context.radiusM,
+    };
+  });
+
+  return {
+    items: items.slice(0, context.limit),
+    mode: 'firecrawl_oembed',
+    configured: true,
+    errors: [],
+  };
+}
+
+/** Official YouTube Data API first; keyless public search and Firecrawl fallback. */
 export async function discoverYouTube(context: AdapterContext): Promise<AdapterResult> {
   const official = await discoverYouTubeOfficial(context);
   if (official.items.length > 0) return official;
+  const publicResult = await discoverYouTubePublic(context);
+  if (publicResult.items.length > 0) return publicResult;
   const firecrawl = await discoverYouTubeFirecrawl(context);
   return {
     ...firecrawl,

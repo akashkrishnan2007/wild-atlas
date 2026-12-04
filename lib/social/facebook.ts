@@ -1,5 +1,6 @@
 import { firecrawlSearch, hasFirecrawl } from './firecrawl';
 import { extractHashtags, extractMentionedLocations } from './instagram';
+import { isTourismSocialContent } from './tourism';
 
 export interface FacebookRecommendationItem {
   id: string;
@@ -41,55 +42,114 @@ const RESERVED_HANDLES = new Set([
  * whenever a Page token is connected.
  */
 export async function discoverFacebookPosts(
-  options: { query?: string; limit?: number } = {},
+  options: { query?: string; queries?: string[]; knownLabels?: string[]; limit?: number } = {},
 ): Promise<{ items: FacebookRecommendationItem[]; mode: 'firecrawl' | 'none' }> {
   const limit = Math.min(Math.max(options.limit ?? 6, 1), 15);
-  const queryText = options.query?.trim() || 'Coimbatore waterfalls hidden places';
+  const supplied = (options.queries?.length ? options.queries : [options.query])
+    .map((query) => query?.trim())
+    .filter((query): query is string => Boolean(query));
+  const searchQueries = (
+    supplied.length > 0 ? supplied : ['Coimbatore waterfalls hidden places']
+  ).slice(0, 3);
 
+  // Keyless fallback: search for Facebook posts mentioning tourism spots
+  // via web search when Firecrawl is not configured.
   if (!hasFirecrawl()) {
-    return { items: [], mode: 'none' };
-  }
+    const seen = new Set<string>();
+    const byShortcode = new Map<string, FacebookRecommendationItem>();
+    const searchQueriesFallback = [
+      'Coimbatore waterfalls hidden gems',
+      'Valparai temple viewpoint',
+      'Western Ghats monsoon',
+    ];
+    for (const queryText of searchQueriesFallback.slice(0, 3)) {
+      const search = await firecrawlSearch({
+        query: `site:facebook.com ${queryText}`,
+        limit: limit + 4,
+        sources: ['web'],
+        location: 'India',
+      });
+      if (!search.ok) continue;
 
-  const search = await firecrawlSearch({
-    query: `site:facebook.com (${queryText}) Coimbatore`,
-    limit: limit + 4,
-    sources: ['web'],
-    location: 'India',
-  });
-  if (!search.ok) {
-    return { items: [], mode: 'firecrawl' };
+      for (const result of search.web) {
+        if (!/facebook\.com/i.test(result.url)) continue;
+        if (NON_CONTENT_PATHS.test(result.url)) continue;
+        if (seen.has(result.url)) continue;
+        seen.add(result.url);
+
+        const title =
+          result.title?.replace(/\s*\|\s*Facebook\s*$/i, '').trim() || 'Facebook travel post';
+        const caption = result.description?.trim() || title;
+        if (!isTourismSocialContent(`${title} ${caption}`)) continue;
+
+        const combined = `${title} ${caption}`;
+        const handle = result.url.match(/facebook\.com\/([^/?#]+)/i)?.[1]?.toLowerCase() ?? null;
+        const authorHandle = handle && !RESERVED_HANDLES.has(handle) ? handle : null;
+        const platformId =
+          result.url.match(/\/(?:posts|videos|reel|reels|photos)\/([A-Za-z0-9._-]+)/)?.[1] ??
+          Buffer.from(result.url).toString('base64url').slice(0, 40);
+
+        byShortcode.set(result.url, {
+          id: platformId,
+          url: result.url,
+          title,
+          caption,
+          authorHandle,
+          mentionedLocations: extractMentionedLocations(combined, options.knownLabels),
+          hashtags: extractHashtags(combined),
+          source: 'firecrawl',
+        });
+
+        if (byShortcode.size >= limit) break;
+      }
+      if (byShortcode.size >= limit) break;
+    }
+    return { items: [...byShortcode.values()].slice(0, limit), mode: 'firecrawl' };
   }
 
   const seen = new Set<string>();
   const items: FacebookRecommendationItem[] = [];
 
-  for (const result of search.web) {
-    if (!/facebook\.com/i.test(result.url)) continue;
-    if (NON_CONTENT_PATHS.test(result.url)) continue;
-    if (seen.has(result.url)) continue;
-    seen.add(result.url);
-
-    const title =
-      result.title?.replace(/\s*\|\s*Facebook\s*$/i, '').trim() || 'Facebook travel post';
-    const caption = result.description?.trim() || title;
-    const combined = `${title} ${caption}`;
-    const handle = result.url.match(/facebook\.com\/([^/?#]+)/i)?.[1]?.toLowerCase() ?? null;
-    const authorHandle = handle && !RESERVED_HANDLES.has(handle) ? handle : null;
-    const platformId =
-      result.url.match(/\/(?:posts|videos|reel|reels|photos)\/([A-Za-z0-9._-]+)/)?.[1] ??
-      Buffer.from(result.url).toString('base64url').slice(0, 40);
-
-    items.push({
-      id: platformId,
-      url: result.url,
-      title,
-      caption,
-      authorHandle,
-      mentionedLocations: extractMentionedLocations(combined),
-      hashtags: extractHashtags(combined),
-      source: 'firecrawl',
+  for (const queryText of searchQueries.slice(0, 3)) {
+    const search = await firecrawlSearch({
+      query: `site:facebook.com (${queryText})`,
+      limit: limit + 4,
+      sources: ['web'],
+      location: 'India',
     });
+    if (!search.ok) continue;
 
+    for (const result of search.web) {
+      if (!/facebook\.com/i.test(result.url)) continue;
+      if (NON_CONTENT_PATHS.test(result.url)) continue;
+      if (seen.has(result.url)) continue;
+
+      const title =
+        result.title?.replace(/\s*\|\s*Facebook\s*$/i, '').trim() || 'Facebook travel post';
+      const caption = result.description?.trim() || title;
+      if (!isTourismSocialContent(`${title} ${caption}`)) continue;
+
+      seen.add(result.url);
+      const combined = `${title} ${caption}`;
+      const handle = result.url.match(/facebook\.com\/([^/?#]+)/i)?.[1]?.toLowerCase() ?? null;
+      const authorHandle = handle && !RESERVED_HANDLES.has(handle) ? handle : null;
+      const platformId =
+        result.url.match(/\/(?:posts|videos|reel|reels|photos)\/([A-Za-z0-9._-]+)/)?.[1] ??
+        Buffer.from(result.url).toString('base64url').slice(0, 40);
+
+      items.push({
+        id: platformId,
+        url: result.url,
+        title,
+        caption,
+        authorHandle,
+        mentionedLocations: extractMentionedLocations(combined, options.knownLabels),
+        hashtags: extractHashtags(combined),
+        source: 'firecrawl',
+      });
+
+      if (items.length >= limit) break;
+    }
     if (items.length >= limit) break;
   }
 

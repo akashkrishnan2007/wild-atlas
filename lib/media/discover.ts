@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/db/client';
 import { place } from '@/db/schema/place';
 import {
@@ -13,6 +13,10 @@ import type { MediaSpotStatus } from '@/db/schema/media';
 import { toRows } from '@/db/queries/util';
 import { env } from '@/lib/env';
 import { encodeGeohash, haversineMeters, inRegion } from '@/lib/geo';
+import {
+  isTourismSocialContent,
+  socialContentText,
+} from '@/lib/social/tourism';
 import { resolveAreaContext, type AreaContext } from './area-context';
 import { geocodePlaceLabel } from './geocode';
 import {
@@ -32,6 +36,7 @@ import type {
   MediaAssetDTO,
   MediaDiscoveryResponse,
   MediaDiscoveryStats,
+  MediaPlatformCounts,
   MediaSpotDTO,
 } from './types';
 
@@ -43,6 +48,17 @@ export interface DiscoverOptions {
   force?: boolean;
   limit?: number;
   maxScrapes?: number;
+}
+
+export interface StoredMediaQuery {
+  /** Free-text query, matched against spot names, variants and linked place facets. */
+  query?: string | null;
+  /** Reviewed place slugs already resolved by the catalog search. */
+  placeSlugs?: string[];
+  /** Optional viewport anchor. When omitted the query is not distance-limited. */
+  center?: LatLon | null;
+  radiusM?: number | null;
+  limit?: number;
 }
 
 type AdapterName = 'instagram' | 'facebook' | 'youtube';
@@ -340,7 +356,13 @@ async function runAdapters(
     });
   }
 
-  return { items: [...deduped.values()], providers, errors };
+  // Tourism guard: a place-name search can also surface disaster, crime,
+  // entertainment or real-estate posts. Those must never become social spots.
+  const tourismItems = [...deduped.values()].filter((item) =>
+    isTourismSocialContent(socialContentText(item)),
+  );
+
+  return { items: tourismItems, providers, errors };
 }
 
 /**
@@ -402,22 +424,9 @@ async function resolveLocations(
       }
     }
 
-    if (!point) {
-      // A label equal to the reverse-geocoded locality can safely use the
-      // search centre as an approximate area pin.
-      const normalizedLabel = normalizeName(label);
-      const areaNames = [area.locality, area.city, area.district]
-        .filter((value): value is string => Boolean(value))
-        .map((value) => normalizeName(value));
-      if (areaNames.includes(normalizedLabel)) {
-        point = center;
-        errors.push(`Used the search centre for broad area label "${label}".`);
-      }
-    }
-
     if (!point) continue;
     const distance = haversineMeters(center, point);
-    if (distance > radiusM * 1.3) continue;
+    if (distance > radiusM) continue;
 
     resolved.push({
       ...item,
@@ -867,6 +876,7 @@ const MEDIA_SELECT = {
   url: mediaAsset.url,
   thumbnailUrl: mediaAsset.thumbnailUrl,
   caption: mediaAsset.caption,
+  title: sql<string | null>`COALESCE(${mediaAsset.raw} ->> 'title', ${mediaAsset.raw} ->> 'scrapedTitle')`,
   authorHandle: mediaAsset.authorHandle,
   locationLabel: mediaAsset.locationLabel,
   locationSource: mediaAsset.locationSource,
@@ -885,6 +895,7 @@ function mediaRowToDTO(row: {
   url: string;
   thumbnailUrl: string | null;
   caption: string | null;
+  title: string | null;
   authorHandle: string | null;
   locationLabel: string | null;
   locationSource: string;
@@ -902,6 +913,7 @@ function mediaRowToDTO(row: {
     url: row.url,
     thumbnailUrl: row.thumbnailUrl,
     caption: row.caption,
+    title: row.title,
     authorHandle: row.authorHandle,
     locationLabel: row.locationLabel,
     locationSource: row.locationSource as MediaAssetDTO['locationSource'],
@@ -911,6 +923,39 @@ function mediaRowToDTO(row: {
     engagement: jsonObject(row.engagement) as MediaAssetDTO['engagement'],
     postedAt: row.postedAt ? row.postedAt.toISOString() : null,
     distanceM: distanceM === null ? null : Math.round(distanceM),
+  };
+}
+
+/**
+ * Recomputes the map-tag summary from the media that survived the tourism
+ * filter. Stored `media_count` / `cover_image_url` can still point at a
+ * disaster/news post that was fetched before the filter existed.
+ */
+function withFilteredMediaSummary(
+  stored: { coverImageUrl: string | null; coverSourceUrl: string | null },
+  media: MediaAssetDTO[],
+): {
+  mediaCount: number;
+  platformCounts: MediaPlatformCounts;
+  coverImageUrl: string | null;
+  coverSourceUrl: string | null;
+} {
+  const platformCounts: MediaPlatformCounts = {};
+  for (const item of media) {
+    platformCounts[item.platform] = (platformCounts[item.platform] ?? 0) + 1;
+  }
+
+  const storedCover = stored.coverSourceUrl
+    ? media.find((item) => item.url === stored.coverSourceUrl) ?? null
+    : null;
+  const fallbackCover = media.find((item) => item.thumbnailUrl) ?? media[0] ?? null;
+  const cover = storedCover ?? fallbackCover;
+
+  return {
+    mediaCount: media.length,
+    platformCounts,
+    coverImageUrl: storedCover?.thumbnailUrl ?? (storedCover ? stored.coverImageUrl : null) ?? cover?.thumbnailUrl ?? null,
+    coverSourceUrl: cover?.url ?? null,
   };
 }
 
@@ -982,6 +1027,8 @@ async function loadNearbySpots(
     const distance =
       lat !== null && lon !== null ? haversineMeters(center, { lat, lon }) : null;
     const dto = mediaRowToDTO(row, distance);
+    // Hide older stored disaster/news posts as well as filtering new searches.
+    if (!isTourismSocialContent(socialContentText(dto))) continue;
     const bucket = mediaBySpot.get(row.spotId) ?? [];
     bucket.push(dto);
     mediaBySpot.set(row.spotId, bucket);
@@ -994,6 +1041,7 @@ async function loadNearbySpots(
       if (lat === null || lon === null) return null;
       const distanceM = Math.round(haversineMeters(center, { lat, lon }));
       const media = mediaBySpot.get(row.id) ?? [];
+      const summary = withFilteredMediaSummary(row, media);
       return {
         id: row.id,
         slug: row.slug,
@@ -1002,6 +1050,170 @@ async function loadNearbySpots(
         lat,
         lon,
         distanceM,
+        radiusM: row.radiusM,
+        status: row.status,
+        ownership: row.ownership,
+        accessHint: row.accessHint,
+        ...summary,
+        score: toNumber(row.score) ?? 0,
+        lastSeenAt: row.lastSeenAt.toISOString(),
+        place: row.placeSlug
+          ? {
+              slug: row.placeSlug,
+              nameEn: row.placeNameEn ?? row.name,
+              nameTa: row.placeNameTa ?? row.name,
+              accessStatus: row.placeAccessStatus ?? 'OPEN',
+            }
+          : null,
+        media: media.slice(0, 12),
+      };
+    })
+    .filter((spot): spot is MediaSpotDTO => Boolean(spot))
+    .filter((spot) => spot.distanceM <= radiusM * 1.25)
+    .filter((spot) => spot.media.length > 0)
+    .sort((a, b) => b.score - a.score);
+}
+
+const STORED_QUERY_STOPWORDS = new Set([
+  'the', 'and', 'near', 'around', 'best', 'top', 'must', 'visit', 'visiting',
+  'place', 'places', 'spot', 'spots', 'trip', 'travel', 'tourist', 'tourism',
+  'hidden', 'beautiful', 'famous', 'things', 'thing', 'see', 'do', 'in', 'at',
+  'of', 'for', 'from', 'to', 'with', 'coimbatore',
+]);
+
+const storedQueryTerms = (query: string): string[] => {
+  const terms = normalizeName(query)
+    .split(' ')
+    .filter((term) => term.length >= 3 && !STORED_QUERY_STOPWORDS.has(term));
+  const expanded = new Set<string>();
+  for (const term of terms) {
+    expanded.add(term);
+    // "waterfalls" should still hit a WATERFALL facet / singular place name.
+    if (term.length > 4 && term.endsWith('s')) expanded.add(term.slice(0, -1));
+  }
+  return [...expanded].slice(0, 8);
+};
+
+/**
+ * Reads already-discovered social media from the database.
+ *
+ * This is the dynamic, credential-free counterpart to `discoverMedia`: the
+ * search and map surfaces call it on every request so seeded/archived posts
+ * stay visible even when no live Firecrawl, YouTube, Google Places or Meta
+ * credentials are configured.
+ */
+export async function loadStoredMediaSpots(
+  options: StoredMediaQuery = {},
+): Promise<MediaSpotDTO[]> {
+  const limit = Math.min(60, Math.max(1, options.limit ?? 40));
+  const query = options.query?.trim() ?? '';
+  const terms = query ? storedQueryTerms(query) : [];
+  const placeSlugs = [...new Set((options.placeSlugs ?? []).filter(Boolean))].slice(0, 40);
+  const conditions: SQL[] = [sql`${mediaSpot.mediaCount} > 0`];
+
+  if (terms.length > 0 || placeSlugs.length > 0) {
+    const matches: SQL[] = [];
+    for (const term of terms) {
+      const like = `%${term}%`;
+      matches.push(sql`${mediaSpot.normalizedName} ILIKE ${like}`);
+      matches.push(sql`array_to_string(${mediaSpot.nameVariants}, ' ') ILIKE ${like}`);
+      matches.push(sql`${place.nameEn} ILIKE ${like}`);
+      matches.push(sql`${place.nameTa} ILIKE ${like}`);
+      matches.push(sql`array_to_string(${place.nameVariants}, ' ') ILIKE ${like}`);
+      matches.push(sql`array_to_string(${place.facets}, ' ') ILIKE ${like}`);
+    }
+    if (placeSlugs.length > 0) {
+      matches.push(
+        sql`${place.slug} IN (${sql.join(
+          placeSlugs.map((slug) => sql`${slug}`),
+          sql`, `,
+        )})`,
+      );
+    }
+    conditions.push(sql`(${sql.join(matches, sql` OR `)})`);
+  }
+
+  if (options.center && typeof options.radiusM === 'number' && options.radiusM > 0) {
+    const prefilterM = Math.round(options.radiusM * 1.4);
+    conditions.push(sql`ST_DWithin(
+      ${mediaSpot.point},
+      ST_SetSRID(ST_MakePoint(${options.center.lon}, ${options.center.lat}), 4326)::geography,
+      ${prefilterM}
+    )`);
+  }
+
+  const rows = await db
+    .select({
+      id: mediaSpot.id,
+      slug: mediaSpot.slug,
+      name: mediaSpot.name,
+      nameTa: mediaSpot.nameTa,
+      status: mediaSpot.status,
+      ownership: mediaSpot.ownership,
+      accessHint: mediaSpot.accessHint,
+      mediaCount: mediaSpot.mediaCount,
+      platformCounts: mediaSpot.platformCounts,
+      coverImageUrl: mediaSpot.coverImageUrl,
+      coverSourceUrl: mediaSpot.coverSourceUrl,
+      score: mediaSpot.score,
+      lastSeenAt: mediaSpot.lastSeenAt,
+      radiusM: mediaSpot.radiusM,
+      lat: sql<number>`ST_Y(${mediaSpot.point}::geometry)`,
+      lon: sql<number>`ST_X(${mediaSpot.point}::geometry)`,
+      placeSlug: place.slug,
+      placeNameEn: place.nameEn,
+      placeNameTa: place.nameTa,
+      placeAccessStatus: place.accessStatus,
+    })
+    .from(mediaSpot)
+    .leftJoin(place, eq(place.id, mediaSpot.placeId))
+    .where(and(...conditions))
+    .orderBy(desc(mediaSpot.score))
+    .limit(limit);
+
+  if (rows.length === 0) return [];
+
+  const spotIds = rows.map((row) => row.id);
+  const mediaRows = await db
+    .select({
+      ...MEDIA_SELECT,
+      spotId: mediaSpotLink.spotId,
+    })
+    .from(mediaSpotLink)
+    .innerJoin(mediaAsset, eq(mediaAsset.id, mediaSpotLink.mediaId))
+    .where(inArray(mediaSpotLink.spotId, spotIds))
+    .orderBy(desc(mediaAsset.postedAt), desc(mediaAsset.fetchedAt))
+    .limit(600);
+
+  const anchor = options.center ?? null;
+  const mediaBySpot = new Map<string, MediaAssetDTO[]>();
+  for (const row of mediaRows) {
+    const lat = toNumber(row.lat);
+    const lon = toNumber(row.lon);
+    const distance =
+      anchor && lat !== null && lon !== null ? haversineMeters(anchor, { lat, lon }) : null;
+    const dto = mediaRowToDTO(row, distance);
+    if (!isTourismSocialContent(socialContentText(dto))) continue;
+    const bucket = mediaBySpot.get(row.spotId) ?? [];
+    bucket.push(dto);
+    mediaBySpot.set(row.spotId, bucket);
+  }
+
+  return rows
+    .map((row): MediaSpotDTO | null => {
+      const lat = toNumber(row.lat);
+      const lon = toNumber(row.lon);
+      if (lat === null || lon === null) return null;
+      const media = mediaBySpot.get(row.id) ?? [];
+      if (media.length === 0) return null;
+      return {
+        id: row.id,
+        slug: row.slug,
+        name: row.name,
+        nameTa: row.nameTa,
+        lat,
+        lon,
+        distanceM: anchor ? Math.round(haversineMeters(anchor, { lat, lon })) : 0,
         radiusM: row.radiusM,
         status: row.status,
         ownership: row.ownership,
@@ -1020,11 +1232,10 @@ async function loadNearbySpots(
               accessStatus: row.placeAccessStatus ?? 'OPEN',
             }
           : null,
-        media: media.slice(0, 12),
+        media: media.slice(0, 60),
       };
     })
     .filter((spot): spot is MediaSpotDTO => Boolean(spot))
-    .filter((spot) => spot.distanceM <= radiusM * 1.25)
     .sort((a, b) => b.score - a.score);
 }
 
@@ -1157,6 +1368,7 @@ export async function discoverMedia(options: DiscoverOptions): Promise<MediaDisc
     center,
     radiusM,
     terms: area.searchTerms,
+    placeTerms: area.placeTerms,
     // Only real place names become label candidates. Search phrases such as
     // "hidden places" must never be treated as a location.
     knownLabels: uniqueStrings(
@@ -1300,15 +1512,17 @@ export async function getMediaSpot(
     .limit(120);
 
   const anchor = center ?? { lat, lon };
-  const media = mediaRows.map((mediaRow) => {
-    const mediaLat = toNumber(mediaRow.lat);
-    const mediaLon = toNumber(mediaRow.lon);
-    const distance =
-      mediaLat !== null && mediaLon !== null
-        ? haversineMeters(anchor, { lat: mediaLat, lon: mediaLon })
-        : Math.round(haversineMeters(anchor, { lat, lon }));
-    return mediaRowToDTO(mediaRow, distance);
-  });
+  const media = mediaRows
+    .map((mediaRow) => {
+      const mediaLat = toNumber(mediaRow.lat);
+      const mediaLon = toNumber(mediaRow.lon);
+      const distance =
+        mediaLat !== null && mediaLon !== null
+          ? haversineMeters(anchor, { lat: mediaLat, lon: mediaLon })
+          : Math.round(haversineMeters(anchor, { lat, lon }));
+      return mediaRowToDTO(mediaRow, distance);
+    })
+    .filter((item) => isTourismSocialContent(socialContentText(item)));
 
   return {
     id: row.id,
@@ -1322,10 +1536,7 @@ export async function getMediaSpot(
     status: row.status,
     ownership: row.ownership,
     accessHint: row.accessHint,
-    mediaCount: row.mediaCount,
-    platformCounts: jsonObject(row.platformCounts) as MediaSpotDTO['platformCounts'],
-    coverImageUrl: row.coverImageUrl,
-    coverSourceUrl: row.coverSourceUrl,
+    ...withFilteredMediaSummary(row, media),
     score: toNumber(row.score) ?? 0,
     lastSeenAt: row.lastSeenAt.toISOString(),
     place: row.placeSlug
@@ -1364,7 +1575,7 @@ export async function getPlaceMedia(placeId: string): Promise<MediaSpotDTO[]> {
     .orderBy(desc(mediaSpot.score))
     .limit(6);
   const spots = await Promise.all(rows.map((row) => getMediaSpot(row.id)));
-  return spots.filter((spot): spot is MediaSpotDTO => Boolean(spot));
+  return spots.filter((spot): spot is MediaSpotDTO => Boolean(spot && spot.media.length > 0));
 }
 
 /** Read-only credential health for the integration status route. */

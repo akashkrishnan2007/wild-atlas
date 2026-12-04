@@ -78,12 +78,20 @@ export const parseIntent = (raw: string, catalog: SearchCatalog): SearchIntent =
     working = removePhrase(working, candidate.phrase);
   }
 
+  const freeText = removeStopwords(normalize(working));
+  const keywords = unique(
+    removeStopwords(normalized)
+      .split(' ')
+      .filter((tok) => tok.length >= 2),
+  );
+
   return {
     raw,
     facets: unique(facets),
     signals: unique(signals),
     townHint,
     placeHint,
-    freeText: removeStopwords(normalize(working)),
+    freeText,
+    keywords,
   };
 };

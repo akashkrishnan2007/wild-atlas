@@ -257,7 +257,7 @@ export async function geocodePlaceLabel(
     entries = await search(national);
   }
 
-  const maxDistance = Math.max(radiusM * 2.2, 25_000);
+  const maxDistance = radiusM;
   const candidates = entries
     .map((entry) => {
       const lat = toNumber(entry.lat);

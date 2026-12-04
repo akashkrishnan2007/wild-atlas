@@ -5,6 +5,7 @@
 
 import { env } from '@/lib/env';
 import { haversineMeters } from '@/lib/geo';
+import { isTourismGooglePlace, isTourismQuery } from '@/lib/search/tourism';
 import type { Facet } from '@/lib/taxonomy';
 import type { PlaceCard } from '@/lib/types';
 
@@ -198,7 +199,7 @@ export async function searchPlacesNearby(
 
     const normalized = (data.places ?? [])
       .map(normalizePlace)
-      .filter((p): p is GooglePlace => p !== null);
+      .filter((p): p is GooglePlace => p !== null && isTourismGooglePlace(p));
 
     if (rankPreference === 'DISTANCE' && !type) {
       const notable = normalized.filter((p) => (p.user_ratings_total ?? 0) >= 20);
@@ -224,8 +225,12 @@ export async function searchPlacesByText(
 ): Promise<GooglePlace[]> {
   const apiKey = getApiKey();
   if (!apiKey || !textQuery.trim()) return [];
+  if (!isTourismQuery(textQuery).allowed) return [];
 
   const clampedRadius = Math.min(Math.max(radius, 500), 50000);
+  const tourismQuery = /tourist|attraction|waterfall|temple|heritage|park|hill|dam/i.test(textQuery)
+    ? textQuery
+    : `${textQuery} tourist attraction`;
 
   try {
     const response = await fetch(`${PLACES_V1_BASE}/places:searchText`, {
@@ -236,7 +241,7 @@ export async function searchPlacesByText(
         'X-Goog-FieldMask': FIELD_MASK,
       },
       body: JSON.stringify({
-        textQuery,
+        textQuery: tourismQuery,
         maxResultCount: 15,
         locationBias: {
           circle: {
@@ -256,7 +261,7 @@ export async function searchPlacesByText(
 
     return (data.places ?? [])
       .map(normalizePlace)
-      .filter((p): p is GooglePlace => p !== null);
+      .filter((p): p is GooglePlace => p !== null && isTourismGooglePlace(p));
   } catch (error) {
     console.error('Places text search failed:', error);
     return [];

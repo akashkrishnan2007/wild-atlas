@@ -91,6 +91,7 @@ export function LocationExplainer({
         lon: pos.coords.longitude,
         accuracy: pos.coords.accuracy,
         sessionId: started.session.id,
+        radiusM: 5000,
       });
       if (onStartLive) {
         onStartLive(updated, {
@@ -148,7 +149,7 @@ export function LocationExplainer({
       const nearby = await api.nearby({
         lat: pos.coords.latitude,
         lon: pos.coords.longitude,
-        radiusM: 25000,
+        radiusM: 5000,
         lang: language,
       });
       onSuccess(nearby, {

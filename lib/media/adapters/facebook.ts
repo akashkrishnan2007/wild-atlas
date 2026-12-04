@@ -122,9 +122,9 @@ async function discoverFacebookGraph(context: AdapterContext): Promise<AdapterRe
 
   const errors: string[] = [];
   const items = new Map<string, DiscoveredMedia>();
-  const terms = context.terms.slice(0, 3);
+  const locationTerms = (context.placeTerms.length > 0 ? context.placeTerms : context.terms).slice(0, 3);
 
-  for (const term of terms) {
+  for (const term of locationTerms) {
     const search = await graphGet<FacebookPlace[]>('/search', {
       type: 'place',
       q: term,

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
@@ -8,20 +8,24 @@ import { MapCanvas } from '@/components/map/MapCanvas';
 import { SearchOverlay } from '@/components/search/SearchOverlay';
 import { FilterModal } from '@/components/filters/FilterModal';
 import { PreviewCard } from '@/components/place/PreviewCard';
+import { PlaceThumbnail } from '@/components/place/PlaceThumbnail';
 import { LocationExplainer } from '@/components/location/LocationExplainerModal';
 import { AccessBadge, FacetBadge } from '@/components/ui/Badges';
 import { api, ApiError } from '@/lib/api-client';
-import { PhotoGallery } from '@/components/place/PhotoGallery';
+import { PlaceSocialMediaPanel } from '@/components/place/PlaceSocialMediaPanel';
 import { FACETS, FACET_META } from '@/lib/taxonomy';
 import {
   useAppStore,
   type Facet,
   type LocationUpdateResponse,
+  type MediaSpotDTO,
   type NearbyResponse,
   type PlaceCard,
+  type PlaceSocialMediaDto,
   type SocialRecommendedPlaceDto,
   type SocialRecommendResponse,
   type TownCard,
+  type UnverifiedDiscoverySpot,
 } from '@/lib/store';
 import type { GeoJSONGeometry, PlaceGeoJSONProperties } from '@/lib/types';
 
@@ -67,6 +71,7 @@ export function MapHomeClient() {
   } = useAppStore();
 
   const [places, setPlaces] = useState<PlaceCard[]>([]);
+  const [unverifiedSpots, setUnverifiedSpots] = useState<UnverifiedDiscoverySpot[]>([]);
   const [socialPlaces, setSocialPlaces] = useState<SocialRecommendedPlaceDto[]>([]);
   const [socialMediaResponse, setSocialMediaResponse] = useState<SocialRecommendResponse | null>(null);
   const [socialMediaPins, setSocialMediaPins] = useState<Array<{
@@ -87,7 +92,17 @@ export function MapHomeClient() {
   const [outOfRegionMsg, setOutOfRegionMsg] = useState<string | null>(null);
 
   const [selectedPlace, setSelectedPlace] = useState<PlaceCard | null>(null);
-  const [showPhotoGallery, setShowPhotoGallery] = useState(false);
+  const [selectedSocialSpot, setSelectedSocialSpot] = useState<{
+    id: string;
+    slug: string;
+    name: string;
+    lat: number;
+    lon: number;
+    media: PlaceSocialMediaDto[];
+    discoveredSpots: MediaSpotDTO[];
+  } | null>(null);
+  const [isSocialSpotLoading, setIsSocialSpotLoading] = useState(false);
+  const [socialSpotError, setSocialSpotError] = useState<string | null>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
@@ -95,15 +110,17 @@ export function MapHomeClient() {
   const [mapCenter, setMapCenter] = useState<[number, number]>(() =>
     liveUserLocation ? [liveUserLocation.lon, liveUserLocation.lat] : [76.9558, 10.66],
   );
-  const [mapZoom, setMapZoom] = useState<number>(() => (liveUserLocation ? 11.2 : 9.5));
+  const [mapZoom, setMapZoom] = useState<number>(() => (liveUserLocation ? 12.4 : 9.5));
   const [nearbyActive, setNearbyActive] = useState(Boolean(liveUserLocation));
-  const [nearbyRadiusM, setNearbyRadiusM] = useState<NearbyRadius>(25000);
+  const [nearbyRadiusM, setNearbyRadiusM] = useState<NearbyRadius>(5000);
   const [userPosition, setUserPosition] = useState<{ lat: number; lon: number } | null>(
     liveUserLocation ? { lat: liveUserLocation.lat, lon: liveUserLocation.lon } : null,
   );
   const [isNearbyLoading, setIsNearbyLoading] = useState(false);
   const [liveUpdatedAt, setLiveUpdatedAt] = useState<string | null>(null);
   const [liveTelegramNote, setLiveTelegramNote] = useState<string | null>(null);
+  const [resolvedThumbnails, setResolvedThumbnails] = useState<Record<string, string>>({});
+  const attemptedThumbsRef = useRef<Set<string>>(new Set());
 
   const watchIdRef = useRef<number | null>(null);
   const sessionIdRef = useRef<string | null>(null);
@@ -115,7 +132,7 @@ export function MapHomeClient() {
   const userPositionRef = useRef<{ lat: number; lon: number } | null>(
     liveUserLocation ? { lat: liveUserLocation.lat, lon: liveUserLocation.lon } : null,
   );
-  const nearbyRadiusRef = useRef<NearbyRadius>(25000);
+  const nearbyRadiusRef = useRef<NearbyRadius>(5000);
 
   // Handle Meta / Instagram OAuth redirect on deployed root URL (https://urimaiguide-ten.vercel.app/)
   useEffect(() => {
@@ -158,17 +175,20 @@ export function MapHomeClient() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // CMD+K / Ctrl+K opens S2 Search Overlay
+  // CMD+K / Ctrl+K opens S2 Search Overlay; Escape dismisses active media/preview
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setIsSearchOpen(true);
+      } else if (e.key === 'Escape' && !isSearchOpen && !isFilterOpen && !isLocationModalOpen) {
+        setSelectedPlace(null);
+        setSelectedSocialSpot(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [isSearchOpen, isFilterOpen, isLocationModalOpen]);
 
   // Load eligible base towns
   useEffect(() => {
@@ -207,6 +227,7 @@ export function MapHomeClient() {
           setOutOfRegionMsg(null);
         }
         setPlaces(nearby.places);
+        setUnverifiedSpots(nearby.unverifiedSpots ?? []);
         setHull(nearby.hull);
         setNearbyActive(true);
       } catch (err) {
@@ -278,15 +299,15 @@ export function MapHomeClient() {
           facets?: Facet[];
         } = {};
 
-        // Use user location if available, otherwise use map center
+        // Use user location if available, otherwise use map center (strict 5 km default)
         if (liveUserLocation) {
           params.lat = liveUserLocation.lat;
           params.lon = liveUserLocation.lon;
-          params.radiusM = nearbyRadiusM || 25000;
+          params.radiusM = nearbyRadiusM || 5000;
         } else if (mapCenter) {
           params.lat = mapCenter[1];
           params.lon = mapCenter[0];
-          params.radiusM = 25000;
+          params.radiusM = 5000;
         }
 
         // Include active facets if any
@@ -325,19 +346,19 @@ export function MapHomeClient() {
     let cancelled = false;
     const centerLat = liveUserLocation?.lat ?? mapCenter?.[1] ?? 11.0168;
     const centerLon = liveUserLocation?.lon ?? mapCenter?.[0] ?? 76.9558;
-    const radius = nearbyRadiusM ?? 25000;
+    const radius = nearbyRadiusM ?? 5000;
 
     const geocodeLocation = async (label: string): Promise<{ lat: number; lon: number } | null> => {
       try {
-        // Use our catalog-first geocoding via the search API with a location query
-        // For now, call Nominatim directly with viewbox bias
+        const latDelta = radius / 111_320;
+        const lonDelta = radius / (111_320 * Math.max(0.2, Math.cos((centerLat * Math.PI) / 180)));
         const params = new URLSearchParams({
-          q: `${label}, Coimbatore, Tamil Nadu, India`,
+          q: `${label}, India`,
           format: 'jsonv2',
           limit: '3',
           addressdetails: '1',
           countrycodes: 'in',
-          viewbox: `${centerLon - 0.5},${centerLat + 0.5},${centerLon + 0.5},${centerLat - 0.5}`,
+          viewbox: `${(centerLon - lonDelta).toFixed(4)},${(centerLat + latDelta).toFixed(4)},${(centerLon + lonDelta).toFixed(4)},${(centerLat - latDelta).toFixed(4)}`,
           bounded: '1',
         });
         const res = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`, {
@@ -348,7 +369,9 @@ export function MapHomeClient() {
         const entries = await res.json();
         if (!entries.length) return null;
         const best = entries[0];
-        return { lat: Number(best.lat), lon: Number(best.lon) };
+        const coords = { lat: Number(best.lat), lon: Number(best.lon) };
+        if (metersBetween(centerLat, centerLon, coords.lat, coords.lon) > radius) return null;
+        return coords;
       } catch {
         return null;
       }
@@ -408,7 +431,7 @@ export function MapHomeClient() {
               type: 'facebook',
               title: fb.title,
               url: fb.url,
-              thumbnailUrl: undefined,
+              thumbnailUrl: `/api/places/image?raw=1&name=${encodeURIComponent(loc)}`,
               lat: coords.lat,
               lon: coords.lon,
               locationName: loc,
@@ -416,6 +439,31 @@ export function MapHomeClient() {
             });
             break;
           }
+        }
+      }
+
+      // Process stored/DB-backed media spots strictly inside active radius
+      for (const spot of socialMediaResponse.mediaSpots ?? []) {
+        if (!Number.isFinite(spot.lat) || !Number.isFinite(spot.lon)) continue;
+        if (metersBetween(centerLat, centerLon, spot.lat, spot.lon) > radius) {
+          continue;
+        }
+        // Only show spots with tourism content
+        const tourismMedia = spot.media.filter((item) => item.platform !== 'TIKTOK');
+        if (tourismMedia.length === 0) continue;
+
+        for (const item of tourismMedia.slice(0, 3)) {
+          pins.push({
+            id: `stored-${spot.slug}-${item.id}`,
+            type: item.platform.toLowerCase() as 'youtube' | 'instagram' | 'facebook',
+            title: item.title || item.caption?.slice(0, 100) || spot.name,
+            url: item.url,
+            thumbnailUrl: item.thumbnailUrl ?? undefined,
+            lat: spot.lat,
+            lon: spot.lon,
+            locationName: spot.name,
+            channelTitle: item.authorHandle ?? undefined,
+          });
         }
       }
 
@@ -431,12 +479,77 @@ export function MapHomeClient() {
     };
   }, [socialMediaResponse, liveUserLocation, mapCenter, nearbyRadiusM]);
 
+  // Load social spot media and discover nearby tourist spots with social content
+  const loadSocialSpotMedia = useCallback(
+    async (spotId: string, center: { lat: number; lon: number }) => {
+      setIsSocialSpotLoading(true);
+      setSocialSpotError(null);
+      setSelectedSocialSpot(null);
+
+      try {
+        // 1. Fetch the specific social spot's media
+        const spotRes = await fetch(
+          `/api/media/spots/${encodeURIComponent(spotId)}?lat=${center.lat}&lon=${center.lon}`,
+        );
+        if (!spotRes.ok) throw new Error('Failed to load spot media');
+        const spotData = await spotRes.json();
+        const spot = spotData.spot;
+
+        // 2. Deep discovery: find nearby tourist spots with social media content
+        // Use the spot's location as center, search in a 10km radius
+        const discoverRes = await fetch(
+          `/api/media/discover?lat=${spot.lat}&lon=${spot.lon}&radiusM=10000&platforms=instagram,facebook,youtube`,
+        );
+        let discoveredSpots: MediaSpotDTO[] = [];
+        if (discoverRes.ok) {
+          const discoverData = await discoverRes.json();
+          discoveredSpots = discoverData.spots ?? [];
+        }
+
+        // 3. Filter out the current spot from discovered spots
+        const otherSpots = discoveredSpots.filter((s) => s.id !== spot.id);
+
+        // 4. Sort current spot's media by engagement, fallback to timestamp
+        const sortedMedia = [...(spot.media ?? [])].sort((a, b) => {
+          const engA = a.engagement?.views ?? a.engagement?.likes ?? 0;
+          const engB = b.engagement?.views ?? b.engagement?.likes ?? 0;
+          if (engA !== engB) return engB - engA;
+          // Fallback to timestamp (newest first)
+          const dateA = a.postedAt ? new Date(a.postedAt).getTime() : 0;
+          const dateB = b.postedAt ? new Date(b.postedAt).getTime() : 0;
+          return dateB - dateA;
+        });
+
+        setSelectedSocialSpot({
+          id: spot.id,
+          slug: spot.slug,
+          name: spot.name,
+          lat: spot.lat,
+          lon: spot.lon,
+          media: sortedMedia,
+          discoveredSpots: otherSpots,
+        });
+      } catch (err) {
+        setSocialSpotError(err instanceof Error ? err.message : 'Failed to load social spot');
+      } finally {
+        setIsSocialSpotLoading(false);
+      }
+    },
+    [],
+  );
+
   // Normalize social recommendations into the same card shape as verified
   // places so the list, map pin selection and keyboard handlers stay uniform.
   const visibleSocialPlaces = useMemo(() => {
     const verified = new Set(places.map((place) => place.slug));
-    return socialPlaces.filter((place) => !verified.has(place.slug));
-  }, [places, socialPlaces]);
+    return socialPlaces.filter((place) => {
+      if (verified.has(place.slug)) return false;
+      if (nearbyActive && userPosition) {
+        return metersBetween(userPosition.lat, userPosition.lon, place.lat, place.lon) <= nearbyRadiusM;
+      }
+      return true;
+    });
+  }, [places, socialPlaces, nearbyActive, userPosition, nearbyRadiusM]);
 
   const socialCards = useMemo<PlaceCard[]>(
     () =>
@@ -457,6 +570,12 @@ export function MapHomeClient() {
           place.distanceM !== null
             ? { kind: 'CROW' as const, crowM: Math.max(0, Math.round(place.distanceM)) }
             : null,
+        verificationStatus: (place.wikipedia || place.source !== 'WEB_TOURISM' ? 'VERIFIED' : 'PARTIAL') as 'VERIFIED' | 'PARTIAL',
+        sourceLinks: place.matchedSignals.slice(0, 4).map((s) => ({
+          platform: s.platform,
+          title: s.title,
+          url: s.url,
+        })),
       })),
     [visibleSocialPlaces],
   );
@@ -466,7 +585,73 @@ export function MapHomeClient() {
     [visibleSocialPlaces],
   );
 
-  const listPlaces = useMemo(() => [...places, ...socialCards], [places, socialCards]);
+  const rawListPlaces = useMemo(() => [...places, ...socialCards], [places, socialCards]);
+
+  // Batch-resolve missing thumbnails online in parallel whenever places or nearby spots load
+  useEffect(() => {
+    const missing = rawListPlaces
+      .filter((item) => !item.thumbnailUrl && !resolvedThumbnails[item.slug] && !attemptedThumbsRef.current.has(item.slug))
+      .slice(0, 24);
+    if (missing.length === 0) return;
+
+    for (const item of missing) attemptedThumbsRef.current.add(item.slug);
+    let cancelled = false;
+
+    fetch('/api/places/images', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        places: missing.map((item) => ({
+          key: item.slug,
+          slug: item.slug,
+          name: item.name.en,
+          lat: item.accessPoint.lat,
+          lon: item.accessPoint.lon,
+          facets: item.facets,
+        })),
+      }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { images?: Record<string, string | null> } | null) => {
+        if (cancelled || !data?.images) return;
+        const updates: Record<string, string> = {};
+        for (const [key, url] of Object.entries(data.images)) {
+          if (typeof url === 'string' && url.length > 0) updates[key] = url;
+        }
+        if (Object.keys(updates).length > 0) {
+          setResolvedThumbnails((prev) => ({ ...prev, ...updates }));
+        }
+      })
+      .catch(() => {
+        // PlaceThumbnail still falls back individually via /api/places/image?raw=1
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [rawListPlaces, resolvedThumbnails]);
+
+  const listPlaces = useMemo(
+    () =>
+      rawListPlaces
+        .filter((item) => {
+          if (!nearbyActive || !userPosition) return true;
+          return (
+            metersBetween(
+              userPosition.lat,
+              userPosition.lon,
+              item.accessPoint.lat,
+              item.accessPoint.lon,
+            ) <= nearbyRadiusM
+          );
+        })
+        .map((item) =>
+          item.thumbnailUrl || !resolvedThumbnails[item.slug]
+            ? item
+            : { ...item, thumbnailUrl: resolvedThumbnails[item.slug] },
+        ),
+    [rawListPlaces, resolvedThumbnails, nearbyActive, userPosition, nearbyRadiusM],
+  );
 
   // Handle ?place=slug deep link
   useEffect(() => {
@@ -482,14 +667,23 @@ export function MapHomeClient() {
 
   const handlePinClick = useCallback(
     (properties: PlaceGeoJSONProperties) => {
-      const existing =
-        places.find((p) => p.slug === properties.slug) ??
-        socialCards.find((p) => p.slug === properties.slug);
-      if (existing) {
-        setSelectedPlace(existing);
+      const verifiedMatch = places.find((p) => p.slug === properties.slug);
+      if (verifiedMatch) {
+        setSelectedSocialSpot(null);
+        setSelectedPlace(verifiedMatch);
+        return;
+      }
+      const socialCardMatch = socialCards.find((p) => p.slug === properties.slug);
+      if (socialCardMatch) {
+        const socialPlace = socialPlaces.find((p) => p.slug === properties.slug);
+        if (socialPlace) {
+          loadSocialSpotMedia(socialPlace.slug, { lat: socialPlace.lat, lon: socialPlace.lon });
+        }
+        setSelectedPlace(socialCardMatch);
         return;
       }
       const coords = properties.accessPoint ?? [76.9558, 10.66];
+      setSelectedSocialSpot(null);
       setSelectedPlace({
         slug: properties.slug,
         name: { en: properties.nameEn, ta: properties.nameTa },
@@ -503,7 +697,7 @@ export function MapHomeClient() {
         distance: null,
       });
     },
-    [places, socialCards],
+    [places, socialCards, socialPlaces, loadSocialSpotMedia],
   );
 
   const handleApplyFilters = (next: {
@@ -552,6 +746,7 @@ export function MapHomeClient() {
     }
 
     setPlaces(nearby.places);
+    setUnverifiedSpots(nearby.unverifiedSpots ?? []);
     setHull(nearby.hull);
     setNearbyActive(true);
 
@@ -593,6 +788,7 @@ export function MapHomeClient() {
           setOutOfRegionMsg(null);
         }
         setPlaces(nearby.places);
+        setUnverifiedSpots(nearby.unverifiedSpots ?? []);
         setHull(nearby.hull);
         setNearbyActive(true);
 
@@ -614,9 +810,10 @@ export function MapHomeClient() {
     setLiveUserLocation(null);
     userPositionRef.current = null;
     emaPosRef.current = null;
-    setNearbyRadiusM(25000);
-    nearbyRadiusRef.current = 25000;
+    setNearbyRadiusM(5000);
+    nearbyRadiusRef.current = 5000;
     setNearbyActive(false);
+    setUnverifiedSpots([]);
     setMapCenter([76.9558, 10.66]);
     setMapZoom(9.5);
     void loadPlaces();
@@ -666,6 +863,7 @@ export function MapHomeClient() {
       }
 
       setPlaces(res.places);
+      setUnverifiedSpots(res.unverifiedSpots ?? []);
       setHull(res.hull);
       setNearbyActive(true);
       if (coords) {
@@ -1286,65 +1484,91 @@ export function MapHomeClient() {
 
                   let distText: string;
                   if (item.distance?.kind === 'ROAD') {
-                    distText = `${item.distance.roadKm} km · ${item.distance.driveMinutes} min`;
+                    distText = `${item.distance.roadKm.toFixed(1)} km · ${item.distance.driveMinutes} min`;
                   } else if (item.distance?.kind === 'CROW') {
-                    distText = `${(item.distance.crowM / 1000).toFixed(1)} km (${language === 'ta' ? 'நேர் தூரம்' : 'straight-line'})`;
+                    distText = `${(item.distance.crowM / 1000).toFixed(2)} km`;
                   } else if (userPosition) {
-                    const toRad = (deg: number) => (deg * Math.PI) / 180;
-                    const dLat = toRad(item.accessPoint.lat - userPosition.lat);
-                    const dLon = toRad(item.accessPoint.lon - userPosition.lon);
-                    const sinLat = Math.sin(dLat / 2);
-                    const sinLon = Math.sin(dLon / 2);
-                    const h =
-                      sinLat * sinLat +
-                      Math.cos(toRad(userPosition.lat)) *
-                        Math.cos(toRad(item.accessPoint.lat)) *
-                        sinLon *
-                        sinLon;
-                    const crowdM = 2 * 6_371_008.8 * Math.asin(Math.min(1, Math.sqrt(h)));
-                    distText = `${(crowdM / 1000).toFixed(1)} km (${language === 'ta' ? 'நேர் தூரம்' : 'straight-line'})`;
+                    const crowdM = metersBetween(
+                      userPosition.lat,
+                      userPosition.lon,
+                      item.accessPoint.lat,
+                      item.accessPoint.lon,
+                    );
+                    distText = `${(crowdM / 1000).toFixed(2)} km`;
                   } else {
                     distText = 'COIMBATORE';
                   }
 
+                  const matchedLinks =
+                    item.sourceLinks && item.sourceLinks.length > 0
+                      ? item.sourceLinks
+                      : (socialPlaces.find((p) => p.slug === item.slug)?.matchedSignals ?? []).map(
+                          (s) => ({ platform: s.platform, title: s.title, url: s.url }),
+                        );
+                  const coordsLabel =
+                    Number.isFinite(item.accessPoint.lat) && Number.isFinite(item.accessPoint.lon)
+                      ? `${item.accessPoint.lat.toFixed(4)}, ${item.accessPoint.lon.toFixed(4)}`
+                      : null;
+                  const verifyBadge =
+                    item.verificationStatus === 'PARTIAL'
+                      ? { label: language === 'ta' ? 'பகுதி சரிபார்ப்பு' : 'PARTIAL', cls: 'border-[#e8d5a8] bg-[#fbf5e6] text-[#7c530e]' }
+                      : item.verificationStatus === 'UNVERIFIED'
+                        ? { label: language === 'ta' ? 'சரிபார்க்கப்படாதது' : 'UNVERIFIED', cls: 'border-[#e4c3bc] bg-[#f9ece9] text-[#8e2c1b]' }
+                        : { label: language === 'ta' ? 'சரிபார்க்கப்பட்டது' : 'VERIFIED', cls: 'border-[#b9d6c8] bg-[#e1ede7] text-[#153e31]' };
+
                   const handleClick = () => {
-                    setSelectedPlace(isSelected ? null : item);
-                    if (item.accessPoint.lon && item.accessPoint.lat) {
-                      setMapCenter([item.accessPoint.lon, item.accessPoint.lat]);
-                      setMapZoom(11.5);
+                    // For social places, load their media spot and do deep discovery
+                    if (isSocial) {
+                      const socialPlace = socialPlaces.find((p) => p.slug === item.slug);
+                      if (socialPlace) {
+                        // Social places from recommendations have lat/lon in the place object
+                        loadSocialSpotMedia(socialPlace.slug, { lat: socialPlace.lat, lon: socialPlace.lon });
+                      }
+                      setSelectedPlace(isSelected ? null : item);
+                      if (item.accessPoint.lon && item.accessPoint.lat) {
+                        setMapCenter([item.accessPoint.lon, item.accessPoint.lat]);
+                        setMapZoom(11.5);
+                      }
+                    } else {
+                      // Verified catalog place
+                      setSelectedPlace(isSelected ? null : item);
+                      setSelectedSocialSpot(null); // Clear social spot when selecting verified place
+                      if (item.accessPoint.lon && item.accessPoint.lat) {
+                        setMapCenter([item.accessPoint.lon, item.accessPoint.lat]);
+                        setMapZoom(11.5);
+                      }
                     }
-                    // Show photo gallery with the place's photos
-                    setShowPhotoGallery(true);
                   };
 
                   return (
-                    <div
-                      key={item.slug}
-                      onClick={handleClick}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          handleClick();
-                        }
-                      }}
-                      className={`group bg-white rounded-[12px] p-3.5 border transition-all duration-200 atlas-ease cursor-pointer flex gap-3.5 ${
-                        isSelected
-                          ? 'border-[#153e31] ring-1 ring-[#153e31]/30 atlas-shadow-card'
-                          : 'border-[#e6e1d8] hover:border-[#cfc9bd] hover:-translate-y-[1px] hover:shadow-[0_6px_18px_-6px_rgba(21,62,49,0.12)] atlas-shadow-sm'
-                      }`}
-                    >
+                    <Fragment key={item.slug}>
+                      <div
+                        onClick={handleClick}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleClick();
+                          }
+                        }}
+                        className={`group bg-white rounded-[12px] p-3.5 border transition-all duration-200 atlas-ease cursor-pointer flex gap-3.5 ${
+                          isSelected
+                            ? 'border-[#153e31] ring-1 ring-[#153e31]/30 atlas-shadow-card'
+                            : 'border-[#e6e1d8] hover:border-[#cfc9bd] hover:-translate-y-[1px] hover:shadow-[0_6px_18px_-6px_rgba(21,62,49,0.12)] atlas-shadow-sm'
+                        }`}
+                      >
                       <div className="size-[76px] rounded-[10px] bg-[#eae6de] border border-[#e6e1d8] overflow-hidden shrink-0 flex items-center justify-center">
-                        {item.thumbnailUrl ? (
-                          <img
-                            src={item.thumbnailUrl}
-                            alt=""
-                            className="w-full h-full object-cover transition-transform duration-300 atlas-ease group-hover:scale-[1.05]"
-                          />
-                        ) : (
-                          <span className="font-mono text-[9px] text-[#7d8179]">ARCHIVE</span>
-                        )}
+                        <PlaceThumbnail
+                          src={item.thumbnailUrl}
+                          slug={item.slug}
+                          name={item.name.en}
+                          lat={item.accessPoint.lat}
+                          lon={item.accessPoint.lon}
+                          facets={item.facets}
+                          alt={item.name[language] || item.name.en}
+                          className="w-full h-full object-cover transition-transform duration-300 atlas-ease group-hover:scale-[1.05]"
+                        />
                       </div>
 
                       <div className="flex-1 min-w-0 flex flex-col justify-between">
@@ -1354,28 +1578,67 @@ export function MapHomeClient() {
                               {item.name[language]}
                             </h2>
                             <p className="font-tamil text-[12px] leading-[1.45] text-[#525650] truncate mt-0.5">
-                              {item.name[language === 'ta' ? 'en' : 'ta']}
+                              {item.categoryLabel ?? item.name[language === 'ta' ? 'en' : 'ta']}
                             </p>
                           </div>
-                          {isSocial ? (
-                            <span className="inline-flex shrink-0 items-center rounded-full border border-[#e4cbb8] bg-[#f4e8df] px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.04em] text-[#7b3f2a]">
-                              SOCIAL
+                          <div className="flex items-center gap-1 shrink-0">
+                            <span className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-[0.04em] ${verifyBadge.cls}`}>
+                              {verifyBadge.label}
                             </span>
-                          ) : (
-                            <AccessBadge status={item.accessStatus} lang={language} size="xs" />
+                            {isSocial ? (
+                              <span className="inline-flex shrink-0 items-center rounded-full border border-[#e4cbb8] bg-[#f4e8df] px-2 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-[0.04em] text-[#7b3f2a]">
+                                SOCIAL
+                              </span>
+                            ) : (
+                              <AccessBadge status={item.accessStatus} lang={language} size="xs" />
+                            )}
+                          </div>
+                        </div>
+
+                        {item.summary.en && (
+                          <p className="mt-1 text-[11.5px] leading-[1.35] text-[#525650] line-clamp-2">
+                            {item.summary[language] || item.summary.en}
+                          </p>
+                        )}
+
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] font-medium text-[#41453f] tabular-nums">
+                          <span className="inline-flex items-center gap-1">
+                            <img
+                              src="/assets/figma/v2/s1-imgContainer6.svg"
+                              alt=""
+                              width={9}
+                              height={10}
+                              className="shrink-0 opacity-75"
+                            />
+                            <span>{distText}</span>
+                          </span>
+                          {coordsLabel && (
+                            <span className="font-mono text-[10px] text-[#6a6e67]">
+                              · {coordsLabel}
+                            </span>
                           )}
                         </div>
 
-                        <div className="mt-1.5 flex items-center gap-1.5 text-[12px] font-medium text-[#41453f] truncate tabular-nums">
-                          <img
-                            src="/assets/figma/v2/s1-imgContainer6.svg"
-                            alt=""
-                            width={9}
-                            height={10}
-                            className="shrink-0 opacity-75"
-                          />
-                          <span className="truncate">{distText}</span>
-                        </div>
+                        {matchedLinks.length > 0 && (
+                          <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                            {matchedLinks.slice(0, 2).map((sig, sIdx) => (
+                              <a
+                                key={`${sig.url}-${sIdx}`}
+                                href={sig.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] border border-[#e2ddd3] bg-[#faf8f4] hover:bg-[#f2efe9] font-mono text-[9.5px] text-[#153e31] no-underline max-w-[140px] truncate"
+                                title={sig.title}
+                              >
+                                <span className="font-bold">
+                                  {sig.platform === 'INSTAGRAM' ? 'IG REEL' : sig.platform === 'YOUTUBE' ? 'YT VIDEO' : 'FB'}
+                                </span>
+                                <span className="truncate">{sig.title}</span>
+                              </a>
+                            ))}
+                          </div>
+                        )}
 
                         <div className="mt-2 flex items-center justify-between gap-2">
                           <div className="flex items-center gap-1.5 overflow-hidden">
@@ -1395,8 +1658,96 @@ export function MapHomeClient() {
                         </div>
                       </div>
                     </div>
-                  );
-                })}
+                    {isSelected && !isSocial && (
+                      <PlaceSocialMediaPanel
+                        slug={item.slug}
+                        name={item.name[language]}
+                        language={language}
+                        signals={
+                          socialPlaces.find((place) => place.slug === item.slug)?.matchedSignals ??
+                          []
+                        }
+                        onClose={() => {
+                          setSelectedPlace(null);
+                          setSelectedSocialSpot(null);
+                        }}
+                      />
+                    )}
+                    {isSelected && isSocial && selectedSocialSpot && selectedSocialSpot.slug === item.slug && (
+                      <PlaceSocialMediaPanel
+                        slug={selectedSocialSpot.slug}
+                        name={selectedSocialSpot.name}
+                        language={language}
+                        signals={[]}
+                        socialSpotMedia={selectedSocialSpot.media}
+                        discoveredSpots={selectedSocialSpot.discoveredSpots}
+                        isLoading={isSocialSpotLoading}
+                        error={socialSpotError}
+                        onClose={() => {
+                          setSelectedPlace(null);
+                          setSelectedSocialSpot(null);
+                        }}
+                      />
+                    )}
+                  </Fragment>
+                );
+              })}
+
+              {!isLoading && nearbyActive && unverifiedSpots.length > 0 && (
+                <div className="mt-4 pt-3 border-t border-[#e6e1d8] space-y-2.5">
+                  <div className="flex items-center justify-between px-1">
+                    <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-[#7b3f2a]">
+                      {language === 'ta'
+                        ? `சரிபார்க்கப்படாத வீடியோ இடங்கள் (${unverifiedSpots.length})`
+                        : `Unverified Video Leads (${unverifiedSpots.length})`}
+                    </span>
+                    <span className="font-mono text-[9.5px] text-[#7d8179]">NO FAKE PINS</span>
+                  </div>
+                  {unverifiedSpots.map((spot) => (
+                    <div
+                      key={spot.name}
+                      className="bg-[#fbf8f3] rounded-[12px] p-3 border border-[#e8dfd1] space-y-1.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="font-display text-[14px] font-semibold text-[#181917] truncate">
+                            {spot.name}
+                          </h3>
+                          <p className="text-[11px] font-mono text-[#6a6e67]">
+                            {spot.category}
+                          </p>
+                        </div>
+                        <span className="inline-flex shrink-0 items-center rounded-full border border-[#e4c3bc] bg-[#f9ece9] px-2 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-[0.04em] text-[#8e2c1b]">
+                          UNVERIFIED
+                        </span>
+                      </div>
+                      <p className="text-[11.5px] leading-[1.35] text-[#525650] line-clamp-2">
+                        {spot.description}
+                      </p>
+                      <p className="font-mono text-[9.5px] text-[#7d8179]">{spot.reason}</p>
+                      {spot.sourceLinks.length > 0 && (
+                        <div className="flex flex-wrap gap-1 pt-0.5">
+                          {spot.sourceLinks.map((sig, idx) => (
+                            <a
+                              key={`${sig.url}-${idx}`}
+                              href={sig.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] border border-[#e2ddd3] bg-white hover:bg-[#f2efe9] font-mono text-[9.5px] text-[#153e31] no-underline max-w-[155px] truncate"
+                              title={sig.title}
+                            >
+                              <span className="font-bold">
+                                {sig.platform === 'INSTAGRAM' ? 'IG REEL' : 'YT VIDEO'}
+                              </span>
+                              <span className="truncate">{sig.title}</span>
+                            </a>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Bottom Coverage Bar */}
@@ -1475,21 +1826,20 @@ export function MapHomeClient() {
             {selectedPlace && (
               <div className="absolute bottom-4 left-4 right-4 sm:right-auto z-20">
                 <PreviewCard
-                  place={selectedPlace}
+                  place={
+                    selectedPlace.thumbnailUrl || !resolvedThumbnails[selectedPlace.slug]
+                      ? selectedPlace
+                      : { ...selectedPlace, thumbnailUrl: resolvedThumbnails[selectedPlace.slug] }
+                  }
                   language={language}
-                  onDismiss={() => setSelectedPlace(null)}
+                  onDismiss={() => {
+                    setSelectedPlace(null);
+                    setSelectedSocialSpot(null);
+                  }}
                 />
               </div>
             )}
 
-            {/* Photo Gallery - shows when place has photos */}
-            {showPhotoGallery && selectedPlace && (selectedPlace.photos?.length ?? 0) > 0 && (
-              <PhotoGallery
-                photos={selectedPlace.photos ?? []}
-                language={language}
-                onClose={() => setShowPhotoGallery(false)}
-              />
-            )}
           </section>
         </div>
       </div>

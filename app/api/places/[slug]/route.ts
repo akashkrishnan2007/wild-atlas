@@ -2,11 +2,16 @@ import { badRequest, gone, notFound, runApi, unprocessable } from '@/lib/api/err
 import { getLang } from '@/lib/api/request';
 import { CACHE_CONTROL, jsonResponse } from '@/lib/api/respond';
 import { getDossier } from '@/db/queries/dossier';
+import { fetchOnlinePlaceImages } from '@/lib/media/online-images';
 import {
   getPlaceDetails,
   getPlacePhotoUrls,
   mapGoogleTypesToFacets,
 } from '@/lib/places/google-places';
+import {
+  buildWebSpotDossier,
+  resolveWebSpotBySlug,
+} from '@/lib/places/web-tourism-discovery';
 import { getLocationWikipediaHistory } from '@/lib/social/wikipedia';
 import type { Dossier } from '@/lib/types';
 
@@ -19,8 +24,49 @@ export async function GET(
   return runApi('GET /api/places/[slug]', request, async () => {
     const { slug } = await context.params;
     const isGoogleSlug = /^google-[A-Za-z0-9_-]+$/.test(slug);
+    const isWebSlug = /^web-[a-z0-9-]+$/.test(slug);
     if (!/^[a-z0-9-]+$/.test(slug) && !isGoogleSlug) {
       throw badRequest('The slug is not valid.', [{ path: 'slug', message: 'Invalid slug.' }]);
+    }
+
+    if (isWebSlug) {
+      const webSpot = await resolveWebSpotBySlug(slug);
+      if (!webSpot) throw notFound('Place not found.');
+
+      const point = { lon: webSpot.lon, lat: webSpot.lat };
+      const [wiki, extraPhotos] = await Promise.all([
+        getLocationWikipediaHistory(webSpot.name, point).catch(() => null),
+        webSpot.photos.length === 0
+          ? fetchOnlinePlaceImages({
+              slug,
+              name: webSpot.name,
+              lat: webSpot.lat,
+              lon: webSpot.lon,
+              facets: webSpot.facets,
+              limit: 4,
+            }).catch(() => [])
+          : Promise.resolve([]),
+      ]);
+      const dossier = buildWebSpotDossier(webSpot);
+      if (dossier.images.length === 0 && extraPhotos.length > 0) {
+        dossier.images = extraPhotos.map((img) => ({
+          url: img.url,
+          width: img.width ?? null,
+          height: img.height ?? null,
+          license: img.license || 'Open Web',
+          attribution: img.attribution ?? webSpot.name,
+          sourceUrl: img.sourceUrl ?? null,
+        }));
+      }
+      if (wiki?.historyExcerpt && dossier.body.documented) {
+        dossier.story.en = wiki.historyExcerpt;
+        dossier.body.documented.en = wiki.historyExcerpt;
+      }
+
+      return jsonResponse(
+        { place: dossier, wikipedia: wiki, lang: getLang(request) },
+        { cache: CACHE_CONTROL.noStore },
+      );
     }
 
     if (isGoogleSlug) {
@@ -29,8 +75,43 @@ export async function GET(
       if (!gp) throw notFound('Place not found.');
 
       const point = { lon: gp.geometry.location.lng, lat: gp.geometry.location.lat };
-      const wiki = await getLocationWikipediaHistory(gp.name, point).catch(() => null);
+      const [wiki, gpPhotosFallback] = await Promise.all([
+        getLocationWikipediaHistory(gp.name, point).catch(() => null),
+        getPlacePhotoUrls(gp, 3).length === 0
+          ? fetchOnlinePlaceImages({
+              slug,
+              name: gp.name,
+              lat: point.lat,
+              lon: point.lon,
+              limit: 3,
+            }).catch(() => [])
+          : Promise.resolve([]),
+      ]);
       const photos = getPlacePhotoUrls(gp, 3);
+      const resolvedImages: Dossier['images'] =
+        photos.length > 0
+          ? photos.map((url) => ({
+              url,
+              width: 800,
+              height: 600,
+              license: 'Google Places Photo',
+              attribution: gp.name,
+              sourceUrl: null,
+            }))
+          : gpPhotosFallback.length > 0
+            ? gpPhotosFallback
+            : wiki?.thumbnailUrl
+              ? [
+                  {
+                    url: wiki.thumbnailUrl,
+                    width: 800,
+                    height: 600,
+                    license: 'Wikipedia / Wikimedia Commons',
+                    attribution: `Wikipedia: ${wiki.title}`,
+                    sourceUrl: wiki.pageUrl,
+                  },
+                ]
+              : [];
       const historyText = wiki?.historyExcerpt || wiki?.summary || gp.formatted_address;
       const summaryText = wiki?.summary || gp.vicinity || gp.formatted_address;
 
@@ -86,14 +167,7 @@ export async function GET(
         verifiedBy: 'Google Places & Wikipedia',
         sources,
         claims: [],
-        images: photos.map((url) => ({
-          url,
-          width: 800,
-          height: 600,
-          license: 'Google Places Photo',
-          attribution: gp.name,
-          sourceUrl: null,
-        })),
+        images: resolvedImages,
         baseTowns: [],
         lastMile: { surface: null, km: null, minutes: null, note: null },
         accessWindow: {
@@ -121,12 +195,40 @@ export async function GET(
     if (result.status === 'not_public') throw unprocessable('PLACE_NOT_PUBLIC');
     if (result.status === 'gone') throw gone('This place has been retired.');
 
-    const wiki = await getLocationWikipediaHistory(
-      result.dossier.name.en,
-      result.dossier.accessPoint,
-    ).catch(() => null);
+    const [wiki, onlineImages] = await Promise.all([
+      getLocationWikipediaHistory(
+        result.dossier.name.en,
+        result.dossier.accessPoint,
+      ).catch(() => null),
+      result.dossier.images.length === 0
+        ? fetchOnlinePlaceImages({
+            slug,
+            name: result.dossier.name.en,
+            lat: result.dossier.accessPoint.lat,
+            lon: result.dossier.accessPoint.lon,
+            facets: result.dossier.facets,
+            limit: 3,
+          }).catch(() => [])
+        : Promise.resolve([]),
+    ]);
 
     const dossier = { ...result.dossier };
+    if (dossier.images.length === 0) {
+      if (onlineImages.length > 0) {
+        dossier.images = onlineImages;
+      } else if (wiki?.thumbnailUrl) {
+        dossier.images = [
+          {
+            url: wiki.thumbnailUrl,
+            width: 800,
+            height: 600,
+            license: 'Wikipedia / Wikimedia Commons',
+            attribution: `Wikipedia: ${wiki.title}`,
+            sourceUrl: wiki.pageUrl,
+          },
+        ];
+      }
+    }
     if (wiki) {
       if (!dossier.body.lore) {
         const wikiText = wiki.historyExcerpt || wiki.summary;

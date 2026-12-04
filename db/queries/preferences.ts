@@ -28,7 +28,7 @@ export type ActiveConnection = {
   linkedAt: string | null;
 };
 
-const DEFAULT_RADIUS = 10_000;
+const DEFAULT_RADIUS = 5_000;
 const DAILY_LIMIT = 3;
 
 export const getActiveConnection = async (deviceId: string): Promise<ActiveConnection | null> => {

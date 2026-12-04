@@ -2,12 +2,14 @@ import type {
   CorrectionStatus,
   Dossier,
   Facet,
+  HiddenSpotsResponse,
   Language,
   LocationSessionDto,
   LocationStatusResponse,
   LocationUpdateResponse,
   MetaInstagramOAuthInfo,
   NearbyResponse,
+  PlaceMediaResponse,
   SocialRecommendResponse,
   PackManifest,
   PackSummary,
@@ -98,6 +100,39 @@ export const api = {
       // letting the browser serve a stale copy with old images or access data.
       cache: 'no-cache',
     });
+  },
+
+  // Social posts indexed against a verified place
+  placeMedia: (slug: string, name?: string) => {
+    const suffix = name?.trim() ? `?name=${encodeURIComponent(name.trim())}` : '';
+    return fetchJson<PlaceMediaResponse>(
+      `${API_BASE}/places/${encodeURIComponent(slug)}/media${suffix}`,
+    );
+  },
+
+  // Hidden-gem tourism spots discovered around a selected place
+  hiddenSpots: (params: {
+    slug: string;
+    name?: string;
+    lat?: number;
+    lon?: number;
+    q?: string;
+    limit?: number;
+  }) => {
+    const searchParams = new URLSearchParams();
+    if (params.name?.trim()) searchParams.set('name', params.name.trim());
+    if (typeof params.lat === 'number' && Number.isFinite(params.lat)) {
+      searchParams.set('lat', String(params.lat));
+    }
+    if (typeof params.lon === 'number' && Number.isFinite(params.lon)) {
+      searchParams.set('lon', String(params.lon));
+    }
+    if (params.q?.trim()) searchParams.set('q', params.q.trim());
+    if (params.limit) searchParams.set('limit', String(params.limit));
+    const qs = searchParams.toString();
+    return fetchJson<HiddenSpotsResponse>(
+      `${API_BASE}/places/${encodeURIComponent(params.slug)}/hidden-spots${qs ? `?${qs}` : ''}`,
+    );
   },
 
   // Search

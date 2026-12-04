@@ -11,6 +11,9 @@ import type {
   SourceGrade,
   TownService,
 } from './taxonomy';
+import type {
+  MediaSpotDTO,
+} from '@/lib/media/types';
 
 export type Localized = { en: string; ta: string };
 
@@ -30,6 +33,16 @@ export type UnknownDistance = { kind: 'UNKNOWN' };
 
 export type Distance = RoadDistance | CrowDistance | UnknownDistance;
 
+export type PlaceVerificationStatus = 'VERIFIED' | 'PARTIAL' | 'UNVERIFIED';
+
+export type PlaceSourceVideoLink = {
+  platform: 'YOUTUBE' | 'INSTAGRAM' | 'FACEBOOK';
+  title: string;
+  url: string;
+  thumbnailUrl?: string | null;
+  channelOrHandle?: string | null;
+};
+
 export type PlaceCard = {
   slug: string;
   name: Localized;
@@ -42,6 +55,10 @@ export type PlaceCard = {
   thumbnailUrl: string | null;
   distance: Distance | null;
   photos?: string[];
+  categoryLabel?: string;
+  verificationStatus?: PlaceVerificationStatus;
+  sourceLinks?: PlaceSourceVideoLink[];
+  hiddenGemScore?: number;
 };
 
 export type SourceDto = {
@@ -198,6 +215,7 @@ export type SearchIntent = {
   townHint: string | null;
   placeHint: string | null;
   freeText: string;
+  keywords?: string[];
 };
 
 export type ZeroResult = {
@@ -228,12 +246,62 @@ export type SuggestResponse = {
   suggestions: Suggestion[];
 };
 
+export type UnverifiedDiscoverySpot = {
+  name: string;
+  category: string;
+  description: string;
+  verificationStatus: 'UNVERIFIED';
+  reason: string;
+  sourceLinks: PlaceSourceVideoLink[];
+};
+
 export type NearbyResponse = {
   inRegion: boolean;
   count: number;
   places: PlaceCard[];
+  unverifiedSpots?: UnverifiedDiscoverySpot[];
   hull: GeoJSONGeometry | null;
   meta: { radiusM: number; generatedAt: string };
+};
+
+export type HiddenSpotMediaDto = {
+  platform: 'INSTAGRAM' | 'FACEBOOK' | 'YOUTUBE' | 'TIKTOK';
+  title: string | null;
+  url: string;
+  thumbnailUrl: string | null;
+  authorHandle: string | null;
+  postedAt: string | null;
+};
+
+export type HiddenSpotDto = {
+  key: string;
+  slug: string;
+  name: Localized;
+  summary: Localized;
+  lat: number;
+  lon: number;
+  distanceM: number;
+  facets: Facet[];
+  tag: 'HIDDEN_GEM';
+  source: 'CATALOG' | 'SOCIAL';
+  obscurityScore: number | null;
+  thumbnailUrl: string | null;
+  dossierUrl: string | null;
+  directionsUrl: string;
+  media: HiddenSpotMediaDto[];
+};
+
+export type HiddenSpotsResponse = {
+  place: {
+    slug: string;
+    name: string;
+    lat: number;
+    lon: number;
+  } | null;
+  query: string;
+  count: number;
+  spots: HiddenSpotDto[];
+  generatedAt: string;
 };
 
 export type ReachResponse = {
@@ -308,3 +376,5 @@ export type ApiErrorBody = {
     requestId: string;
   };
 };
+
+export type { MediaSpotDTO } from '@/lib/media/types';

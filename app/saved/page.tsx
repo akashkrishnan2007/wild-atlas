@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AppShell } from '@/components/layout/AppShell';
 import { AccessBadge, FacetBadge } from '@/components/ui/Badges';
+import { PlaceThumbnail } from '@/components/place/PlaceThumbnail';
 import { getSavedPlaces, removeSavedPlace, type SavedPlaceEntry } from '@/lib/saved';
 import { isSlugInAnyPack } from '@/lib/offline-pack';
 import { useAppStore } from '@/lib/store';
@@ -123,15 +124,14 @@ export default function SavedPage() {
                     className="flex items-center gap-4 flex-1 min-w-[240px] no-underline group"
                   >
                     <div className="size-[72px] rounded-[10px] bg-[#eae6de] border border-[#e6e1d8] overflow-hidden shrink-0 flex items-center justify-center">
-                      {item.thumbnailUrl ? (
-                        <img
-                          src={item.thumbnailUrl}
-                          alt={item.name[language] || item.name.en}
-                          className="w-full h-full object-cover transition-transform duration-300 atlas-ease group-hover:scale-[1.05]"
-                        />
-                      ) : (
-                        <span className="font-mono text-[9px] text-[#7d8179]">ARCHIVE</span>
-                      )}
+                      <PlaceThumbnail
+                        src={item.thumbnailUrl}
+                        slug={item.slug}
+                        name={item.name.en}
+                        facets={item.facets}
+                        alt={item.name[language] || item.name.en}
+                        className="w-full h-full object-cover transition-transform duration-300 atlas-ease group-hover:scale-[1.05]"
+                      />
                     </div>
 
                     <div className="min-w-0 space-y-1">

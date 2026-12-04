@@ -7,6 +7,7 @@ import {
   FACET_SUGGESTIONS,
   normalize,
 } from '@/lib/search/synonyms';
+import { isTourismQuery } from '@/lib/search/tourism';
 import type { SearchCatalog } from '@/lib/search/intent';
 import {
   mapPlaceCard,
@@ -48,13 +49,33 @@ export const getSearchCatalog = async (): Promise<SearchCatalog> =>
     };
   });
 
-const textCondition = (q: string, placeHint: string | null): SQL => {
+const splitSearchTokens = (q: string, extraKeywords: string[] = []): string[] => {
+  const seen = new Set<string>();
+  const tokens: string[] = [];
+  for (const raw of [...q.split(/\s+/), ...extraKeywords]) {
+    const t = raw.trim().toLowerCase();
+    if (t.length < 2 || seen.has(t)) continue;
+    seen.add(t);
+    tokens.push(t);
+    if (tokens.length >= 6) break;
+  }
+  return tokens;
+};
+
+const textCondition = (
+  q: string,
+  placeHint: string | null,
+  extraKeywords: string[] = [],
+): SQL => {
   const parts: SQL[] = [];
   if (q) {
     const like = `%${q}%`;
     parts.push(
       sql`p.name_en ILIKE ${like}`,
       sql`p.name_ta ILIKE ${like}`,
+      sql`p.summary_en ILIKE ${like}`,
+      sql`p.summary_ta ILIKE ${like}`,
+      sql`coalesce(p.access_point_label_en, '') ILIKE ${like}`,
       sql`EXISTS (
         SELECT 1 FROM unnest(p.name_variants) AS variant
         WHERE variant ILIKE ${like}
@@ -70,6 +91,18 @@ const textCondition = (q: string, placeHint: string | null): SQL => {
         coalesce(p.name_ta, '') || ' ' || coalesce(p.summary_ta, '')
       ) @@ plainto_tsquery('simple', ${q})`,
     );
+
+    const tokens = splitSearchTokens(q, extraKeywords);
+    if (tokens.length > 1) {
+      for (const tok of tokens) {
+        const tokLike = `%${tok}%`;
+        parts.push(
+          sql`p.name_en ILIKE ${tokLike}`,
+          sql`p.name_ta ILIKE ${tokLike}`,
+          sql`p.summary_en ILIKE ${tokLike}`,
+        );
+      }
+    }
   }
   if (placeHint) parts.push(sql`p.slug = ${placeHint}`);
   if (parts.length === 0) return sql`TRUE`;
@@ -79,21 +112,84 @@ const textCondition = (q: string, placeHint: string | null): SQL => {
 export type SearchQueryOptions = {
   q: string;
   facets: Facet[];
+  signals?: string[];
+  keywords?: string[];
   town?: { id: string; slug: string } | null;
   withinMinutes?: number | null;
   placeHint?: string | null;
   limit?: number;
 };
 
+const buildOrderExpr = (
+  q: string,
+  keywords: string[],
+  signals: string[],
+  hint: string,
+): SQL => {
+  const rankTerm = q || keywords.join(' ');
+  const tokens = splitSearchTokens(q, keywords);
+  const tokenHits =
+    tokens.length > 0
+      ? sql`(${sql.join(
+          tokens.map((tok) => {
+            const tokLike = `%${tok}%`;
+            return sql`(CASE WHEN p.name_en ILIKE ${tokLike} OR p.name_ta ILIKE ${tokLike} THEN 3 WHEN p.summary_en ILIKE ${tokLike} OR p.summary_ta ILIKE ${tokLike} OR coalesce(p.access_point_label_en, '') ILIKE ${tokLike} THEN 1 ELSE 0 END)`;
+          }),
+          sql` + `,
+        )}) DESC`
+      : sql`0`;
+
+  const signalBoost = signals.includes('OBSCURITY')
+    ? sql`coalesce(p.obscurity_score, 0) DESC,`
+    : signals.includes('NARRATIVE')
+      ? sql`coalesce(p.narrative_score, 0) DESC,`
+      : signals.includes('RISING')
+        ? sql`coalesce(p.rising_score, 0) DESC,`
+        : sql``;
+
+  if (rankTerm) {
+    const prefixLike = `${rankTerm}%`;
+    return sql`
+      CASE WHEN p.slug = ${hint} THEN 0 ELSE 1 END,
+      CASE WHEN p.name_en ILIKE ${prefixLike} OR p.name_ta ILIKE ${prefixLike} THEN 0 ELSE 1 END,
+      ${tokenHits},
+      GREATEST(similarity(p.name_en, ${rankTerm}), similarity(p.name_ta, ${rankTerm})) DESC,
+      GREATEST(
+        ts_rank(
+          to_tsvector('simple', coalesce(p.name_en, '') || ' ' || coalesce(p.summary_en, '')),
+          plainto_tsquery('simple', ${rankTerm})
+        ),
+        ts_rank(
+          to_tsvector('simple', coalesce(p.name_ta, '') || ' ' || coalesce(p.summary_ta, '')),
+          plainto_tsquery('simple', ${rankTerm})
+        )
+      ) DESC,
+      ${signalBoost}
+      p.last_verified_at DESC NULLS LAST,
+      p.name_en ASC
+    `;
+  }
+
+  return sql`
+    CASE WHEN p.slug = ${hint} THEN 0 ELSE 1 END,
+    ${tokenHits},
+    ${signalBoost}
+    p.last_verified_at DESC NULLS LAST,
+    p.name_en ASC
+  `;
+};
+
 export const searchPlaceCards = async (opts: SearchQueryOptions): Promise<PlaceCard[]> => {
   const q = opts.q.trim();
   const hasText = q.length > 0;
   const facets = opts.facets;
+  const keywords = opts.keywords ?? [];
+  const signals = opts.signals ?? [];
   if (!hasText && facets.length === 0 && !opts.placeHint) return [];
 
   const conditions: SQL[] = [];
   if (hasText || opts.placeHint) {
-    conditions.push(textCondition(hasText ? q : '', opts.placeHint ?? null));
+    conditions.push(textCondition(hasText ? q : '', opts.placeHint ?? null, keywords));
   }
   if (facets.length > 0) {
     conditions.push(sql`p.facets && ${sql.param(facets)}::text[]`);
@@ -107,38 +203,44 @@ export const searchPlaceCards = async (opts: SearchQueryOptions): Promise<PlaceC
     : sql``;
 
   const hint = opts.placeHint ?? '';
-  const rank = hasText
-    ? sql`
-        GREATEST(similarity(p.name_en, ${q}), similarity(p.name_ta, ${q})) DESC,
-        GREATEST(
-          ts_rank(
-            to_tsvector('simple', coalesce(p.name_en, '') || ' ' || coalesce(p.summary_en, '')),
-            plainto_tsquery('simple', ${q})
-          ),
-          ts_rank(
-            to_tsvector('simple', coalesce(p.name_ta, '') || ' ' || coalesce(p.summary_ta, '')),
-            plainto_tsquery('simple', ${q})
-          )
-        ) DESC,
-        p.last_verified_at DESC NULLS LAST,
-        p.name_en ASC
-      `
-    : sql`p.last_verified_at DESC NULLS LAST, p.name_en ASC`;
+  const limit = Math.min(50, Math.max(1, opts.limit ?? 50));
+  const orderExpr = buildOrderExpr(q, keywords, signals, hint);
 
   const result = await db.execute(sql`
     ${placeCardSelect({
       town: opts.town ?? null,
       withinMinutes: opts.withinMinutes ?? null,
-      limit: opts.limit ?? 50,
+      limit,
     })}
     ${where}
-    ORDER BY
-      CASE WHEN p.slug = ${hint} THEN 0 ELSE 1 END,
-      ${rank}
-    LIMIT ${Math.min(50, Math.max(1, opts.limit ?? 50))}
+    ORDER BY ${orderExpr}
+    LIMIT ${limit}
   `);
 
-  return toRows<PlaceCardRow>(result).map(mapPlaceCard);
+  const rows = toRows<PlaceCardRow>(result);
+  if (rows.length > 0) return rows.map(mapPlaceCard);
+
+  // Relaxed tourism fallback: if strict text + facet filter returned 0 rows,
+  // return places matching the requested tourism facets/town ranked by keywords.
+  if (facets.length > 0 && hasText) {
+    const relaxedConditions: SQL[] = [sql`p.facets && ${sql.param(facets)}::text[]`];
+    if (opts.town && opts.withinMinutes) {
+      relaxedConditions.push(sql`pt.drive_minutes <= ${opts.withinMinutes}`);
+    }
+    const relaxed = await db.execute(sql`
+      ${placeCardSelect({
+        town: opts.town ?? null,
+        withinMinutes: opts.withinMinutes ?? null,
+        limit,
+      })}
+      WHERE ${sql.join(relaxedConditions, sql` AND `)}
+      ORDER BY ${orderExpr}
+      LIMIT ${limit}
+    `);
+    return toRows<PlaceCardRow>(relaxed).map(mapPlaceCard);
+  }
+
+  return [];
 };
 
 export const nearestPlaceCards = async (options: {
@@ -178,6 +280,7 @@ const otherLabel = (lang: Language, en: string, ta: string): string =>
   lang === 'en' ? ta : en;
 
 export const getSuggestions = async (rawQuery: string, lang: Language): Promise<Suggestion[]> => {
+  if (!isTourismQuery(rawQuery).allowed) return [];
   const query = normalize(rawQuery);
   if (!query) return [];
 
@@ -188,12 +291,15 @@ export const getSuggestions = async (rawQuery: string, lang: Language): Promise<
       FROM public_place
       WHERE name_en ILIKE ${like}
          OR name_ta ILIKE ${like}
+         OR summary_en ILIKE ${like}
+         OR summary_ta ILIKE ${like}
          OR EXISTS (
            SELECT 1 FROM unnest(name_variants) AS variant WHERE variant ILIKE ${like}
          )
          OR name_en % ${query}
          OR name_ta % ${query}
       ORDER BY
+        CASE WHEN name_en ILIKE ${`${query}%`} OR name_ta ILIKE ${`${query}%`} THEN 0 ELSE 1 END,
         GREATEST(similarity(name_en, ${query}), similarity(name_ta, ${query})) DESC,
         name_en ASC
       LIMIT 5

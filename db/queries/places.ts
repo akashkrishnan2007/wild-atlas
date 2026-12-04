@@ -173,7 +173,7 @@ export type NearbyOptions = {
 };
 
 export const getNearbyPlaceCards = async (opts: NearbyOptions): Promise<PlaceCard[]> => {
-  const prefilterM = Math.round(opts.radiusM * 1.4);
+  const prefilterM = Math.round(opts.radiusM);
   const conditions: SQL[] = [
     sql`ST_DWithin(
       p.access_point,
@@ -226,7 +226,7 @@ export const getNearbyPlaceCards = async (opts: NearbyOptions): Promise<PlaceCar
             },
           },
           sortMinutes: metric.driveMinutes,
-          withinRadius: metric.roadKm * 1000 <= opts.radiusM || crowM <= opts.radiusM,
+          withinRadius: crowM <= opts.radiusM,
         };
       }
 

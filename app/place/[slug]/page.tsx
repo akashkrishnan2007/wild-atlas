@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
 import { AccessBadge, FacetBadge, GradeBadge } from '@/components/ui/Badges';
 import { CorrectionModal } from '@/components/place/CorrectionModal';
+import { PlaceThumbnail } from '@/components/place/PlaceThumbnail';
 import { api, ApiError } from '@/lib/api-client';
 import { isPlaceSaved, toggleSavedPlace } from '@/lib/saved';
 import { getCachedDossier } from '@/lib/offline-pack';
@@ -347,26 +348,31 @@ export default function PlaceDossierPage() {
           </p>
         </section>
 
-        {/* SECTION 3: HERO IMAGE (ONLY if licence + attribution exist) */}
-        {heroImage && (
-          <section className="space-y-2.5">
-            <div className="relative w-full h-[260px] md:h-[380px] rounded-[16px] overflow-hidden bg-[#eae6de] border border-[#e6e1d8] atlas-shadow-card">
-              <img
-                src={heroImage.url}
-                alt={place.name[language] || place.name.en}
-                className="w-full h-full object-cover"
-              />
-              {place.accessStatus !== 'RESTRICTED' && (
-                <div className="absolute bottom-3.5 right-3.5 bg-[#181917]/80 backdrop-blur-sm text-[#faf8f4] px-3 py-1 rounded-[8px] font-mono text-[11px] tabular-nums">
-                  LAT {place.accessPoint.lat.toFixed(4)}° N · LON {place.accessPoint.lon.toFixed(4)}° E
-                </div>
-              )}
-            </div>
+        {/* SECTION 3: HERO IMAGE */}
+        <section className="space-y-2.5">
+          <div className="relative w-full h-[260px] md:h-[380px] rounded-[16px] overflow-hidden bg-[#eae6de] border border-[#e6e1d8] atlas-shadow-card flex items-center justify-center">
+            <PlaceThumbnail
+              src={heroImage?.url}
+              slug={place.slug}
+              name={place.name.en}
+              lat={place.accessPoint.lat}
+              lon={place.accessPoint.lon}
+              facets={place.facets}
+              alt={place.name[language] || place.name.en}
+              className="w-full h-full object-cover"
+            />
+            {place.accessStatus !== 'RESTRICTED' && (
+              <div className="absolute bottom-3.5 right-3.5 bg-[#181917]/80 backdrop-blur-sm text-[#faf8f4] px-3 py-1 rounded-[8px] font-mono text-[11px] tabular-nums">
+                LAT {place.accessPoint.lat.toFixed(4)}° N · LON {place.accessPoint.lon.toFixed(4)}° E
+              </div>
+            )}
+          </div>
+          {heroImage && (
             <p className="font-mono text-[11px] text-[#7d8179]">
               Photo: {heroImage.attribution} · {heroImage.license}
             </p>
-          </section>
-        )}
+          )}
+        </section>
 
         {/* SECTION 4: ACTION BAR + 3-SLOT STAT ROW */}
         <section className="space-y-4">

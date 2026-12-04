@@ -2,6 +2,8 @@ import { sql } from 'drizzle-orm';
 import { db } from '@/db/client';
 import { toRows } from '@/db/queries/util';
 import { env } from '@/lib/env';
+import { buildTourismSearchQueries } from '@/lib/social/tourism';
+import type { Facet } from '@/lib/taxonomy';
 import { reverseGeocode } from './geocode';
 import { normalizeName } from './normalize';
 import type { LatLon } from './types';
@@ -13,7 +15,7 @@ export interface AreaAnchor {
   lat: number;
   lon: number;
   distanceM: number;
-  facets: string[];
+  facets: Facet[];
   accessStatus: string | null;
   source: 'CATALOG';
 }
@@ -25,7 +27,10 @@ export interface AreaContext {
   state: string | null;
   displayName: string | null;
   anchors: AreaAnchor[];
+  /** Tourism-intent content queries, anchored on the nearest reviewed places. */
   searchTerms: string[];
+  /** Plain place names for location APIs (Graph place/location search). */
+  placeTerms: string[];
   hashtags: string[];
 }
 
@@ -39,7 +44,6 @@ type PlaceRow = {
   lon: unknown;
   distance_m: unknown;
 };
-
 const toNumber = (value: unknown): number | null => {
   if (value === null || value === undefined || value === '') return null;
   const parsed = Number(value);
@@ -104,7 +108,7 @@ async function loadCatalogAnchors(center: LatLon, radiusM: number): Promise<Area
           lat,
           lon,
           distanceM: Math.round(distanceM ?? 0),
-          facets: Array.isArray(row.facets) ? row.facets : [],
+          facets: Array.isArray(row.facets) ? (row.facets as Facet[]) : [],
           accessStatus: row.access_status ?? null,
           source: 'CATALOG' as const,
         };
@@ -141,32 +145,40 @@ export async function resolveAreaContext(
   const district = reverse?.district ?? reverse?.city ?? null;
   const state = reverse?.state ?? null;
 
-  const areaName = locality || city || district || 'this area';
-  const districtName = district || city || areaName;
+  const areaName = city || district || locality || 'this area';
 
-  const genericTerms = [
-    userQuery?.trim() || null,
-    `${areaName} hidden places`,
-    `${areaName} waterfalls`,
-    `${areaName} viewpoints`,
-    `${districtName} tourism`,
-  ];
-
-  const anchorTerms = anchors.slice(0, 5).map((anchor) => anchor.name);
+  // Tourism-intent terms: use the nearest reviewed spots and ask what each is
+  // known for. Generic names alone can surface disaster or news videos.
+  // Use a broader set of anchors so that when the user is near many tourism
+  // spots all of them are represented in the search queries.
   const maxTerms = Math.max(2, env.MEDIA_DISCOVERY_MAX_TERMS);
-  const searchTerms = unique(
+  const searchTerms = buildTourismSearchQueries({
+    anchors: anchors.slice(0, 10),
+    areaName,
+    userQuery,
+    limit: maxTerms,
+  });
+
+  // Graph place/location APIs need plain names, not long tourism phrases.
+  // Administrative zone labels ("Central Zone", "Ward 12") are not useful
+  // place queries, so only keep a locality that names a real settlement.
+  const localityTerm =
+    locality && !/\b(zone|ward|division|taluk|block)\b/i.test(locality) ? locality : null;
+  const placeTerms = unique(
     [
-      userQuery?.trim() || null,
-      ...anchorTerms.slice(0, Math.max(0, maxTerms - 1)),
-      ...genericTerms.slice(1),
-      ...anchorTerms.slice(Math.max(0, maxTerms - 1)),
+      ...anchors.slice(0, 4).map((anchor) => anchor.name),
+      localityTerm,
+      city,
+      district,
+      state,
+      ...anchors.slice(0, 2).map((anchor) => anchor.nameTa ?? ''),
     ],
-    maxTerms,
+    10,
   );
 
   const hashtags = unique(
     [
-      compactHashtag(locality),
+      compactHashtag(localityTerm),
       compactHashtag(city),
       compactHashtag(district),
       compactHashtag(state),
@@ -184,6 +196,7 @@ export async function resolveAreaContext(
     displayName: reverse?.displayName ?? null,
     anchors,
     searchTerms,
+    placeTerms,
     hashtags,
   };
 }

@@ -4,7 +4,12 @@ import { deviceRateKey, getDeviceId, ipHash, parseJsonBody } from '@/lib/api/req
 import { enforceRateLimit, RATE_RULES } from '@/lib/api/rate';
 import { CACHE_CONTROL, jsonResponse } from '@/lib/api/respond';
 import { convexHull, inRegion } from '@/lib/geo';
+import { resolveFastPlaceImageUrl } from '@/lib/media/online-images';
 import { searchPlacesNearby, toNearbyPlaceCard } from '@/lib/places/google-places';
+import {
+  discoverTourismSpotsNearby,
+  mergeNearbyDiscovery,
+} from '@/lib/places/web-tourism-discovery';
 import { FACETS } from '@/lib/taxonomy';
 import { getNearbyPlaceCards } from '@/db/queries/places';
 import type { NearbyResponse } from '@/lib/types';
@@ -30,45 +35,72 @@ export async function POST(request: Request): Promise<Response> {
     const meta = { radiusM: parsed.radiusM, generatedAt: new Date().toISOString() };
 
     const regionInside = inRegion(parsed.lat, parsed.lon);
-    const dbPlaces = regionInside
-      ? await getNearbyPlaceCards({
-          lat: parsed.lat,
-          lon: parsed.lon,
-          radiusM: parsed.radiusM,
-          facets: parsed.facets ?? [],
-          limit: 50,
-        })
-      : [];
-
-    const places = [...dbPlaces];
-    if (places.length < 3) {
-      const gpNearby = await searchPlacesNearby(
+    const [dbPlaces, gpNearby, webDiscovery] = await Promise.all([
+      regionInside
+        ? getNearbyPlaceCards({
+            lat: parsed.lat,
+            lon: parsed.lon,
+            radiusM: parsed.radiusM,
+            facets: parsed.facets ?? [],
+            limit: 50,
+          })
+        : Promise.resolve([]),
+      searchPlacesNearby(
         parsed.lat,
         parsed.lon,
         parsed.radiusM,
         undefined,
         undefined,
         'DISTANCE',
-      );
-      const seenIds = new Set(places.map((p) => p.slug));
-      for (const gp of gpNearby) {
-        const gpSlug = `google-${gp.place_id}`;
-        if (seenIds.has(gp.place_id) || seenIds.has(gpSlug)) continue;
-        const card = toNearbyPlaceCard(gp, { lat: parsed.lat, lon: parsed.lon });
-        if (parsed.facets && parsed.facets.length > 0) {
-          if (!card.facets.some((f) => parsed.facets!.includes(f))) continue;
-        }
-        seenIds.add(gp.place_id);
-        seenIds.add(gpSlug);
-        places.push(card);
-        if (places.length >= 25) break;
-      }
+      ).catch(() => []),
+      discoverTourismSpotsNearby({
+        lat: parsed.lat,
+        lon: parsed.lon,
+        radiusM: parsed.radiusM,
+        facets: parsed.facets,
+      }).catch(() => ({ spots: [], unverifiedSpots: [], areaLabel: null, socialVideos: [] })),
+    ]);
+
+    const gpCards = gpNearby.map((gp) =>
+      toNearbyPlaceCard(gp, { lat: parsed.lat, lon: parsed.lon }),
+    );
+    const places = mergeNearbyDiscovery({
+      center: { lat: parsed.lat, lon: parsed.lon },
+      radiusM: parsed.radiusM,
+      facets: parsed.facets,
+      dbPlaces,
+      gpCards,
+      webSpots: webDiscovery.spots,
+      limit: 45,
+    });
+
+    const missingThumbs = places.filter((p) => !p.thumbnailUrl).slice(0, 12);
+    if (missingThumbs.length > 0) {
+      const deadline = new Promise<void>((resolve) => {
+        setTimeout(resolve, 2_200);
+      });
+      await Promise.race([
+        Promise.allSettled(
+          missingThumbs.map(async (p) => {
+            const url = await resolveFastPlaceImageUrl({
+              slug: p.slug,
+              name: p.name.en,
+              lat: p.accessPoint.lat,
+              lon: p.accessPoint.lon,
+              facets: p.facets,
+            }).catch(() => null);
+            if (url) p.thumbnailUrl = url;
+          }),
+        ),
+        deadline,
+      ]);
     }
 
     const body: NearbyResponse = {
-      inRegion: regionInside,
+      inRegion: regionInside || places.length > 0,
       count: places.length,
       places,
+      unverifiedSpots: webDiscovery.unverifiedSpots,
       hull: convexHull(places.map((place) => place.accessPoint)),
       meta,
     };

@@ -7,12 +7,14 @@ import { AppShell } from '@/components/layout/AppShell';
 import { MapCanvas } from '@/components/map/MapCanvas';
 import { FilterModal } from '@/components/filters/FilterModal';
 import { AccessBadge, FacetBadge } from '@/components/ui/Badges';
+import { PlaceThumbnail } from '@/components/place/PlaceThumbnail';
 import { api } from '@/lib/api-client';
 import { FACETS, FACET_META } from '@/lib/taxonomy';
 import { getRecentSearches, pushRecentSearch } from '@/lib/recent-searches';
 import {
   useAppStore,
   type Facet,
+  type MediaSpotDTO,
   type PlaceCard,
   type SearchResponse,
   type SocialRecommendResponse,
@@ -245,6 +247,42 @@ function SearchPageContent() {
       setResults(res);
       pushRecentSearch(q);
       setRecentSearches(getRecentSearches());
+
+      const missing = res.places.filter((p) => !p.thumbnailUrl).slice(0, 24);
+      if (missing.length > 0) {
+        fetch('/api/places/images', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            places: missing.map((p) => ({
+              key: p.slug,
+              slug: p.slug,
+              name: p.name.en,
+              lat: p.accessPoint.lat,
+              lon: p.accessPoint.lon,
+              facets: p.facets,
+            })),
+          }),
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data: { images?: Record<string, string | null> } | null) => {
+            const imgs = data?.images;
+            if (!imgs) return;
+            setResults((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    places: prev.places.map((p) =>
+                      !p.thumbnailUrl && imgs[p.slug]
+                        ? { ...p, thumbnailUrl: imgs[p.slug] }
+                        : p,
+                    ),
+                  }
+                : prev,
+            );
+          })
+          .catch(() => {});
+      }
     } catch (err) {
       setApiError(err instanceof Error ? err.message : 'Something went wrong.');
     } finally {
@@ -416,6 +454,33 @@ function SearchPageContent() {
         date: fb.publishedAt ?? null,
         order: order++,
       });
+    }
+
+    // Stored/DB-backed media spots from seeded data
+    // These are already filtered for tourism content and linked to verified places.
+    for (const spot of socialData?.mediaSpots ?? []) {
+      // Each spot can have multiple media items; emit them as individual records
+      for (const item of spot.media.slice(0, 6)) {
+        // item.platform can be 'INSTAGRAM' | 'FACEBOOK' | 'YOUTUBE' | 'TIKTOK'
+        // SocialPlatform only includes the first three
+        if (item.platform === 'TIKTOK') continue;
+        const platform = item.platform as SocialPlatform;
+        records.push({
+          kind: 'social',
+          key: `stored:${spot.slug}:${item.id}`,
+          platform,
+          title: item.title || item.caption?.slice(0, 100) || spot.name,
+          caption: item.caption ?? '',
+          url: item.url,
+          thumbnailUrl: socialThumbnailUrl(item.thumbnailUrl ?? null, platform),
+          author: item.authorHandle,
+          locations: spot.place ? [spot.place.nameEn] : [spot.name],
+          publishedAt: item.postedAt ?? spot.lastSeenAt,
+          minutes: null,
+          date: item.postedAt ?? spot.lastSeenAt,
+          order: order++,
+        });
+      }
     }
 
     return records.sort((a, b) => {
@@ -1140,18 +1205,12 @@ function SearchPageContent() {
                     >
                       <div className="flex gap-4">
                         <div className="relative size-[96px] rounded-[10px] bg-[#eae6de] border border-[#e6e1d8] overflow-hidden shrink-0 flex items-center justify-center">
-                          {record.thumbnailUrl ? (
-                            <img
-                              src={record.thumbnailUrl}
-                              alt=""
-                              loading="lazy"
-                              className="w-full h-full object-cover transition-transform duration-300 atlas-ease group-hover:scale-[1.05]"
-                            />
-                          ) : (
-                            <span className="font-mono text-[10px] text-[#7d8179]">
-                              {record.platform}
-                            </span>
-                          )}
+                          <PlaceThumbnail
+                            src={record.thumbnailUrl}
+                            name={record.title}
+                            alt={record.title}
+                            className="w-full h-full object-cover transition-transform duration-300 atlas-ease group-hover:scale-[1.05]"
+                          />
                         </div>
 
                         <div className="flex-1 min-w-0">
@@ -1222,9 +1281,15 @@ function SearchPageContent() {
                     >
                       <div className="flex gap-4">
                         <div className="relative size-[96px] rounded-[10px] bg-[#eae6de] border border-[#e6e1d8] overflow-hidden shrink-0 flex items-center justify-center">
-                          <span className="font-mono text-[10px] text-[#7d8179]">
-                            {place.source === 'GOOGLE_PLACES' ? 'GOOGLE' : 'ARCHIVE'}
-                          </span>
+                          <PlaceThumbnail
+                            src={place.photos[0] ?? place.wikipedia?.thumbnailUrl}
+                            slug={place.slug}
+                            name={place.name}
+                            lat={place.lat}
+                            lon={place.lon}
+                            alt={language === 'ta' ? place.nameTa : place.name}
+                            className="w-full h-full object-cover"
+                          />
                         </div>
 
                         <div className="flex-1 min-w-0">
@@ -1327,15 +1392,16 @@ function SearchPageContent() {
                     >
                       <div className="flex gap-4">
                         <div className="relative size-[96px] rounded-[10px] bg-[#eae6de] border border-[#e6e1d8] overflow-hidden shrink-0 flex items-center justify-center">
-                          {place.thumbnailUrl ? (
-                            <img
-                              src={place.thumbnailUrl}
-                              alt={place.name[language] || place.name.en}
-                              className="w-full h-full object-cover transition-transform duration-300 atlas-ease group-hover:scale-[1.05]"
-                            />
-                          ) : (
-                            <span className="font-mono text-[10px] text-[#7d8179]">ARCHIVE</span>
-                          )}
+                          <PlaceThumbnail
+                            src={place.thumbnailUrl}
+                            slug={place.slug}
+                            name={place.name.en}
+                            lat={place.accessPoint.lat}
+                            lon={place.accessPoint.lon}
+                            facets={place.facets}
+                            alt={place.name[language] || place.name.en}
+                            className="w-full h-full object-cover transition-transform duration-300 atlas-ease group-hover:scale-[1.05]"
+                          />
                         </div>
 
                         <div className="flex-1 min-w-0">

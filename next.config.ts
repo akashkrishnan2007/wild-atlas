@@ -11,7 +11,9 @@ if (
 }
 
 const nextConfig: NextConfig = {
+  distDir: process.env.NEXT_DIST_DIR || '.next',
   outputFileTracingRoot: path.join(__dirname),
+  outputFileTracingExcludes: { '*': ['**/.next/trace'] },
   serverExternalPackages: ['postgres'],
   experimental: {
     optimizePackageImports: ['maplibre-gl', 'pmtiles', '@protomaps/basemaps'],

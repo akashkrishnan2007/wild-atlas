@@ -5,12 +5,18 @@ import type {
   ClaimDto,
   Distance,
   Dossier,
+  HiddenSpotDto,
+  HiddenSpotMediaDto,
+  HiddenSpotsResponse,
   ImageDto,
   LastMileDto,
   AccessWindowDto,
   Localized,
+  MediaSpotDTO,
   NearbyResponse,
   PlaceCard,
+  PlaceSourceVideoLink,
+  PlaceVerificationStatus,
   PlacesResponse,
   PreferenceDto,
   ReachResponse,
@@ -21,6 +27,7 @@ import type {
   Suggestion,
   TaxonomyResponse,
   TownDto,
+  UnverifiedDiscoverySpot,
   ZeroResult,
 } from '@/lib/types';
 import type { AccessStatus, Facet, Language } from '@/lib/taxonomy';
@@ -34,6 +41,9 @@ export type {
   Distance,
   Dossier,
   Facet,
+  HiddenSpotDto,
+  HiddenSpotMediaDto,
+  HiddenSpotsResponse,
   ImageDto,
   Language,
   LastMileDto,
@@ -42,6 +52,8 @@ export type {
   PackManifest,
   PackSummary,
   PlaceCard,
+  PlaceSourceVideoLink,
+  PlaceVerificationStatus,
   PlacesResponse,
   PreferenceDto,
   ReachResponse,
@@ -51,6 +63,7 @@ export type {
   SuggestResponse,
   Suggestion,
   TaxonomyResponse,
+  UnverifiedDiscoverySpot,
   ZeroResult,
 };
 
@@ -117,6 +130,7 @@ export type LocationUpdateResponse = {
   radiusM: number;
   count: number;
   places: NearbyResponse['places'];
+  unverifiedSpots?: NearbyResponse['unverifiedSpots'];
   hull: NearbyResponse['hull'];
   telegramLinked: boolean;
   telegram: {
@@ -147,7 +161,7 @@ export type SocialRecommendedPlaceDto = {
   rating: number | null;
   reviewCount: number | null;
   photos: string[];
-  source: 'CATALOG' | 'GOOGLE_PLACES';
+  source: 'CATALOG' | 'GOOGLE_PLACES' | 'WEB_TOURISM';
   dossierUrl: string | null;
   directionsUrl: string;
   wikipedia: {
@@ -160,6 +174,37 @@ export type SocialRecommendedPlaceDto = {
   matchedSignals: Array<{ platform: 'YOUTUBE' | 'INSTAGRAM' | 'FACEBOOK'; title: string; url: string }>;
   recommendationScore: number;
 };
+
+export type PlaceSocialMediaDto = {
+  id: string;
+  platform: 'INSTAGRAM' | 'FACEBOOK' | 'YOUTUBE' | 'TIKTOK';
+  platformId: string;
+  mediaType: string;
+  url: string;
+  thumbnailUrl: string | null;
+  caption: string | null;
+  title: string | null;
+  authorHandle: string | null;
+  locationLabel: string | null;
+  engagement: {
+    views?: number;
+    likes?: number;
+    comments?: number;
+    shares?: number;
+    plays?: number;
+  };
+  postedAt: string | null;
+  distanceM: number | null;
+};
+
+export type PlaceMediaResponse = {
+  slug: string;
+  media: PlaceSocialMediaDto[];
+  count: number;
+  generatedAt: string;
+};
+
+export type { MediaSpotDTO } from '@/lib/media/types';
 
 export type SocialRecommendResponse = {
   query: string;
@@ -209,11 +254,25 @@ export type SocialRecommendResponse = {
     source: string;
     publishedAt?: string;
   }>;
+  /** Social posts already stored in the database, grouped by their spot. */
+  mediaSpots: MediaSpotDTO[];
   providers: {
     googlePlaces: 'active' | 'unconfigured';
     youtube: 'youtube_api' | 'firecrawl_oembed' | 'none';
-    instagram: 'graph_api' | 'firecrawl' | 'none';
+    instagram: 'graph_api' | 'firecrawl' | 'public_rss' | 'none';
     facebook: 'firecrawl' | 'none';
+    stored: {
+      spots: number;
+      media: number;
+      byPlatform: Record<string, number>;
+    };
+    live: {
+      spots: number;
+      media: number;
+      byPlatform: Record<string, number>;
+      cached: boolean;
+      runId: string | null;
+    };
     instagramOAuth: {
       configuredForDeploy: boolean;
       redirectUri: string;

@@ -1,4 +1,6 @@
 import { env } from '@/lib/env';
+import { fetchOpenGraphMetadata } from '@/lib/media/online-images';
+import { isTourismSocialContent } from './tourism';
 import { firecrawlScrape, firecrawlSearch } from './firecrawl';
 
 export interface InstagramSignalItem {
@@ -10,7 +12,7 @@ export interface InstagramSignalItem {
   hashtags: string[];
   mentionedLocations: string[];
   thumbnailUrl?: string;
-  source: 'graph_api' | 'firecrawl' | 'url_analysis';
+  source: 'graph_api' | 'firecrawl' | 'public_rss' | 'url_analysis';
   publishedAt?: string;
 }
 
@@ -197,17 +199,28 @@ export const extractHashtags = (text: string): string[] => {
   return Array.from(new Set(matches.slice(0, 12)));
 };
 
-export const extractMentionedLocations = (text: string): string[] => {
+/**
+ * Pulls place labels out of a caption/title.
+ *
+ * `knownLabels` comes from the nearest reviewed catalog places and Google
+ * anchors, so discovery can recognise the actual spot that was searched (for
+ * example "Puthuthottam") rather than only the static district list below.
+ */
+export const extractMentionedLocations = (text: string, knownLabels: string[] = []): string[] => {
   const found: string[] = [];
   const lower = text.toLowerCase();
-  for (const hint of REGION_PLACE_HINTS) {
-    if (lower.includes(hint.toLowerCase())) {
+  const labels = Array.from(
+    new Set([...knownLabels, ...REGION_PLACE_HINTS].map((label) => label.trim()).filter(Boolean)),
+  );
+  for (const hint of labels) {
+    if (lower.includes(hint.toLowerCase()) && !found.some((f) => f.toLowerCase() === hint.toLowerCase())) {
       found.push(hint);
     }
   }
   const capitalizedMatches =
-    text.match(/\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})\s+(?:Falls|Waterfalls|Dam|Hills|Temple|Peak|Forest|Museum|Viewpoint)\b/g) ??
-    [];
+    text.match(
+      /\b([A-Z][a-zA-Z'’-]+(?:\s+[A-Z][a-zA-Z'’-]+){0,3})\s+(?:Falls|Waterfalls|Waterfall|Dam|Lake|River|Hills|Hill|Temple|Kovil|Koil|Mandir|Peak|Forest|Trek|Trail|Viewpoint|View\s*Point|Beach|Sanctuary|Reserve|Park|Garden|Museum|Fort|Palace|Road|Bridge|Cave|Caves|Check\s*Dam|Ashram|Estate)\b/g,
+    ) ?? [];
   for (const m of capitalizedMatches) {
     if (!found.some((f) => f.toLowerCase() === m.toLowerCase())) {
       found.push(m);
@@ -225,6 +238,7 @@ const extractShortcode = (url: string): string => {
 async function searchInstagramViaGraphApi(
   hashtag: string,
   limit: number,
+  knownLabels: string[] = [],
 ): Promise<InstagramSignalItem[]> {
   const token = env.INSTAGRAM_ACCESS_TOKEN;
   const igUserId = env.INSTAGRAM_BUSINESS_ACCOUNT_ID;
@@ -260,7 +274,7 @@ async function searchInstagramViaGraphApi(
         title: caption.split('\n')[0]?.slice(0, 120) || `Instagram #${cleanTag}`,
         caption,
         hashtags: extractHashtags(caption),
-        mentionedLocations: extractMentionedLocations(caption),
+        mentionedLocations: extractMentionedLocations(caption, knownLabels),
         thumbnailUrl: item.media_url,
         source: 'graph_api' as const,
         publishedAt: item.timestamp,
@@ -271,65 +285,172 @@ async function searchInstagramViaGraphApi(
   }
 }
 
+const decodeXmlEntities = (value: string): string =>
+  value
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+export async function searchInstagramViaBingRss(
+  query: string,
+  limit = 6,
+  knownLabels: string[] = [],
+): Promise<InstagramSignalItem[]> {
+  const cleanQuery = query.replace(/#/g, '').replace(/\s+/g, ' ').trim();
+  if (!cleanQuery) return [];
+  try {
+    const searchUrl = `https://www.bing.com/search?q=${encodeURIComponent(`site:instagram.com/reel ${cleanQuery}`)}&format=rss`;
+    const res = await fetch(searchUrl, {
+      headers: {
+        'user-agent': 'WildAtlasFieldCompanion/1.0 (+https://travelseek.pages.dev)',
+        accept: 'application/rss+xml, application/xml, text/xml',
+      },
+      signal: AbortSignal.timeout(3_500),
+      cache: 'no-store',
+    });
+    if (!res.ok) return [];
+    const xml = await res.text();
+    const itemMatches = xml.match(/<item>[\s\S]*?<\/item>/g) ?? [];
+    const byShortcode = new Map<string, InstagramSignalItem>();
+
+    for (const rawItem of itemMatches) {
+      const link = decodeXmlEntities(rawItem.match(/<link>([\s\S]*?)<\/link>/i)?.[1] ?? '');
+      if (!/instagram\.com\/(?:reel|p|tv)\//i.test(link)) continue;
+      const cleanUrl = link.split('?')[0];
+      const shortcode = extractShortcode(cleanUrl);
+      if (byShortcode.has(shortcode)) continue;
+
+      const title =
+        decodeXmlEntities(rawItem.match(/<title>([\s\S]*?)<\/title>/i)?.[1] ?? '') ||
+        'Instagram travel reel';
+      const caption =
+        decodeXmlEntities(rawItem.match(/<description>([\s\S]*?)<\/description>/i)?.[1] ?? '') ||
+        title;
+      const pubDate = decodeXmlEntities(rawItem.match(/<pubDate>([\s\S]*?)<\/pubDate>/i)?.[1] ?? '');
+
+      if (!isTourismSocialContent(`${title} ${caption}`)) continue;
+      const combined = `${title} ${caption}`;
+      byShortcode.set(shortcode, {
+        id: shortcode,
+        shortcode,
+        url: cleanUrl,
+        title,
+        caption,
+        hashtags: extractHashtags(combined),
+        mentionedLocations: extractMentionedLocations(combined, knownLabels),
+        thumbnailUrl: `https://www.instagram.com/p/${shortcode}/media/?size=l`,
+        source: 'public_rss',
+        publishedAt: pubDate || undefined,
+      });
+      if (byShortcode.size >= limit) break;
+    }
+    return Array.from(byShortcode.values());
+  } catch {
+    return [];
+  }
+}
+
 /**
- * Discovers public Instagram reels/posts mentioning Coimbatore & Western Ghats places
- * via Graph API (post-deploy OAuth) or Firecrawl search (active immediately pre-deploy).
+ * Discovers public Instagram reels/posts mentioning tourism places
+ * via Graph API (post-deploy OAuth), Firecrawl search, or public RSS fallback.
  */
 export async function discoverInstagramMedia(options: {
   query?: string;
+  queries?: string[];
+  knownLabels?: string[];
   limit?: number;
-} = {}): Promise<{ items: InstagramSignalItem[]; mode: 'graph_api' | 'firecrawl' | 'none' }> {
+} = {}): Promise<{
+  items: InstagramSignalItem[];
+  mode: 'graph_api' | 'firecrawl' | 'public_rss' | 'none';
+}> {
   const limit = Math.min(Math.max(options.limit ?? 6, 1), 15);
-  const queryText = options.query?.trim() || 'Coimbatore waterfalls OR Valparai OR Siruvani';
+  const supplied = (options.queries?.length ? options.queries : [options.query])
+    .map((query) => query?.trim())
+    .filter((query): query is string => Boolean(query));
+  const searchQueries = (
+    supplied.length > 0 ? supplied : ['Coimbatore waterfalls hidden gems']
+  ).slice(0, 3);
 
   if (env.INSTAGRAM_ACCESS_TOKEN && env.INSTAGRAM_BUSINESS_ACCOUNT_ID) {
-    const graphItems = await searchInstagramViaGraphApi(queryText.split(/\s+/)[0], limit);
-    if (graphItems.length > 0) {
-      return { items: graphItems, mode: 'graph_api' };
+    const byShortcode = new Map<string, InstagramSignalItem>();
+    const hashtags = Array.from(
+      new Set(
+        searchQueries
+          .map((query) => query.split(/\s+/)[0]?.replace(/[^\p{L}\p{N}]/gu, ''))
+          .filter((tag): tag is string => Boolean(tag && tag.length >= 3)),
+      ),
+    ).slice(0, 2);
+    for (const hashtag of hashtags) {
+      const graphItems = await searchInstagramViaGraphApi(hashtag, limit, options.knownLabels);
+      for (const item of graphItems) {
+        if (!isTourismSocialContent(`${item.title} ${item.caption}`)) continue;
+        if (!byShortcode.has(item.shortcode)) byShortcode.set(item.shortcode, item);
+      }
+    }
+    if (byShortcode.size > 0) {
+      return { items: [...byShortcode.values()].slice(0, limit), mode: 'graph_api' };
     }
   }
 
+  // Keyless fallback: search public Instagram Reels via permitted web RSS feed
   const fcKey = env.FIRECRAWL_API_KEY;
   if (!fcKey) {
-    return { items: [], mode: 'none' };
+    const rssBatches = await Promise.all(
+      searchQueries.map((q) => searchInstagramViaBingRss(q, limit, options.knownLabels)),
+    );
+    const byShortcode = new Map<string, InstagramSignalItem>();
+    for (const list of rssBatches) {
+      for (const item of list) {
+        if (!byShortcode.has(item.shortcode)) byShortcode.set(item.shortcode, item);
+      }
+    }
+    const items = [...byShortcode.values()].slice(0, limit);
+    return { items, mode: items.length > 0 ? 'public_rss' : 'none' };
   }
 
-  const search = await firecrawlSearch({
-    query: `site:instagram.com (${queryText}) Coimbatore`,
-    limit,
-    sources: ['web'],
-  });
-  if (!search.ok) {
-    return { items: [], mode: 'firecrawl' };
-  }
+  const byShortcode = new Map<string, InstagramSignalItem>();
+  for (const queryText of searchQueries.slice(0, 3)) {
+    const search = await firecrawlSearch({
+      query: `site:instagram.com (${queryText})`,
+      limit,
+      sources: ['web'],
+    });
+    if (!search.ok) continue;
 
-  const items: InstagramSignalItem[] = search.web
-    .filter((entry) => /instagram\.com/i.test(entry.url))
-    .slice(0, limit)
-    .map((entry) => {
+    for (const entry of search.web) {
+      if (!/instagram\.com/i.test(entry.url)) continue;
       const url = entry.url;
       const title = entry.title ?? 'Instagram travel highlight';
       const caption = entry.description ?? title;
+      if (!isTourismSocialContent(`${title} ${caption}`)) continue;
       const combined = `${title} ${caption}`;
       const shortcode = extractShortcode(url);
+      if (byShortcode.has(shortcode)) continue;
       const isPostUrl = /instagram\.com\/(?:p|reel|tv)\//i.test(url);
-      return {
+      byShortcode.set(shortcode, {
         id: shortcode,
         shortcode,
         url,
         title,
         caption,
         hashtags: extractHashtags(combined),
-        mentionedLocations: extractMentionedLocations(combined),
+        mentionedLocations: extractMentionedLocations(combined, options.knownLabels),
         // Instagram serves the public cover without a token for post/reel URLs.
         thumbnailUrl: isPostUrl
           ? `https://www.instagram.com/p/${shortcode}/media/?size=l`
           : undefined,
         source: 'firecrawl' as const,
-      };
-    });
+      });
+    }
+  }
 
-  return { items, mode: 'firecrawl' };
+  return { items: [...byShortcode.values()].slice(0, limit), mode: 'firecrawl' };
 }
 
 /**
@@ -341,6 +462,9 @@ export async function analyzeInstagramUrl(postUrl: string): Promise<InstagramSig
   const shortcode = extractShortcode(cleanUrl);
   let title = `Instagram post ${shortcode}`;
   let caption = '';
+  let thumbnailUrl: string | undefined = /instagram\.com\/(?:p|reel|tv)\//i.test(cleanUrl)
+    ? `https://www.instagram.com/p/${shortcode}/media/?size=l`
+    : undefined;
 
   if (env.FIRECRAWL_API_KEY) {
     const scraped = await firecrawlScrape({ url: cleanUrl, timeoutMs: 20_000 });
@@ -355,6 +479,15 @@ export async function analyzeInstagramUrl(postUrl: string): Promise<InstagramSig
             : '';
       title = metaTitle || title;
       caption = metaDescription || scraped.markdown?.slice(0, 900) || '';
+    }
+  }
+
+  if (!caption) {
+    const og = await fetchOpenGraphMetadata(cleanUrl);
+    if (og) {
+      if (og.title) title = og.title;
+      if (og.description) caption = og.description;
+      if (og.image) thumbnailUrl = og.image;
     }
   }
 
@@ -382,6 +515,7 @@ export async function analyzeInstagramUrl(postUrl: string): Promise<InstagramSig
     caption: caption || 'Instagram URL queued for place matching.',
     hashtags: extractHashtags(combined),
     mentionedLocations: mentioned.length > 0 ? mentioned : ['Coimbatore'],
+    thumbnailUrl,
     source: 'url_analysis',
   };
 }

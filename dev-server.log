@@ -11,3 +11,103 @@
 
  ✓ Starting...
  ✓ Ready in 3.4s
+ ○ Compiling /middleware ...
+ ✓ Compiled /middleware in 1260ms (211 modules)
+ ○ Compiling / ...
+ ✓ Compiled / in 13.8s (681 modules)
+ ○ Compiling /_not-found ...
+ ✓ Compiled /_not-found in 930ms (672 modules)
+ ○ Compiling /_error ...
+ ✓ Compiled /_error in 9.6s (1029 modules)
+ GET / 500 in 28546ms
+ GET / 500 in 277ms
+ GET / 500 in 606ms
+ GET / 500 in 283ms
+   Reload env: .env.local
+ ✓ Compiled in 845ms (729 modules)
+ ✓ Compiled in 1154ms (729 modules)
+ ✓ Compiled in 2.9s (418 modules)
+ ✓ Compiled in 2.5s (418 modules)
+ ✓ Compiled in 2.4s (418 modules)
+ ○ Compiling /_error ...
+ ✓ Compiled /_error in 2.8s (633 modules)
+ ○ Compiling /_not-found ...
+ ✓ Compiled /_not-found in 932ms (578 modules)
+ GET / 500 in 73ms
+ GET /.well-known/appspecific/com.chrome.devtools.json 500 in 58ms
+   Reload env: .env.local
+ ✓ Compiled in 1163ms (743 modules)
+ ✓ Compiled in 821ms (418 modules)
+ ✓ Compiled in 647ms (418 modules)
+ ✓ Compiled in 710ms (418 modules)
+ ✓ Compiled in 879ms (532 modules)
+ ○ Compiling /_error ...
+ ✓ Compiled /_error in 1272ms (633 modules)
+ ○ Compiling /_not-found ...
+ ✓ Compiled /_not-found in 3.7s (578 modules)
+ GET / 500 in 74ms
+ GET /.well-known/appspecific/com.chrome.devtools.json 500 in 57ms
+ GET / 500 in 69ms
+ GET /.well-known/appspecific/com.chrome.devtools.json 500 in 62ms
+ GET / 500 in 56ms
+ GET /.well-known/appspecific/com.chrome.devtools.json 500 in 60ms
+ GET / 500 in 105ms
+ GET /.well-known/appspecific/com.chrome.devtools.json 500 in 53ms
+   ▲ Next.js 15.5.29
+   - Local:        http://localhost:3000
+   - Network:      http://10.179.251.42:3000
+   - Environments: .env.local
+   - Experiments (use with caution):
+     · optimizePackageImports
+
+ ✓ Starting...
+
+> wild-atlas@0.1.0 dev
+> next dev
+
+   Γû▓ Next.js 15.5.29
+   - Local:        http://localhost:3000
+   - Network:      http://10.179.251.42:3000
+   - Environments: .env.local
+   - Experiments (use with caution):
+     ┬╖ optimizePackageImports
+
+ Γ£ô Starting...
+npm : node:events:502
+At line:1 char:19
++ cd D:\travelseek; npm run dev 2>&1 | Out-File -Encoding utf8 dev-serv ...
++                   ~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (node:events:502:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+      throw er; // Unhandled 'error' event
+      ^
+
+Error: EPERM: operation not permitted, open 'D:\travelseek\.next\trace'
+Emitted 'error' event on WriteStream instance at:
+    at emitErrorNT (node:internal/streams/destroy:169:8)
+    at emitErrorCloseNT (node:internal/streams/destroy:128:3)
+    at process.processTicksAndRejections (node:internal/process/task_queues:82:21) {
+  errno: -4048,
+  code: 'EPERM',
+  syscall: 'open',
+  path: 'D:\\travelseek\\.next\\trace'
+}
+
+Node.js v20.20.2
+node:events:502
+      throw er; // Unhandled 'error' event
+      ^
+
+Error: EPERM: operation not permitted, open 'D:\travelseek\.next\trace'
+Emitted 'error' event on WriteStream instance at:
+    at emitErrorNT (node:internal/streams/destroy:169:8)
+    at emitErrorCloseNT (node:internal/streams/destroy:128:3)
+    at process.processTicksAndRejections (node:internal/process/task_queues:82:21) {
+  errno: -4048,
+  code: 'EPERM',
+  syscall: 'open',
+  path: 'D:\\travelseek\\.next\\trace'
+}
+
+Node.js v20.20.2

@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { X } from 'lucide-react';
 import { AccessBadge, FacetBadge } from '@/components/ui/Badges';
+import { HiddenSpotsFinder } from '@/components/place/HiddenSpotsFinder';
+import { PlaceThumbnail } from '@/components/place/PlaceThumbnail';
 import { isPlaceSaved, toggleSavedPlace } from '@/lib/saved';
 import type { Language, PlaceCard } from '@/lib/store';
 
@@ -91,29 +94,25 @@ export function PreviewCard({ place, language, onDismiss }: PreviewCardProps) {
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss preview"
-          className="size-[30px] rounded-[8px] flex items-center justify-center hover:bg-[#f2efe9] cursor-pointer shrink-0 transition-colors"
+          title="Close"
+          className="size-[30px] rounded-[8px] border border-[#e6e1d8] bg-[#faf8f4] flex items-center justify-center hover:bg-[#f2efe9] text-[#525650] hover:text-[#181917] cursor-pointer shrink-0 transition-colors"
         >
-          <img
-            src="/assets/figma/v2/s5-imgButtonDismissPanel.svg"
-            alt=""
-            width={10}
-            height={10}
-          />
+          <X className="size-4" strokeWidth={2.2} />
         </button>
       </div>
 
       {/* Main Identity Row */}
       <div className="flex items-start gap-4 py-4">
         <div className="size-[80px] rounded-[10px] bg-[#eae6de] border border-[#e6e1d8] overflow-hidden shrink-0 flex items-center justify-center">
-          {place.thumbnailUrl ? (
-            <img
-              src={place.thumbnailUrl}
-              alt={place.name[language] || place.name.en}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <span className="font-mono text-[10px] text-[#7d8179] uppercase">NO IMG</span>
-          )}
+          <PlaceThumbnail
+            src={place.thumbnailUrl}
+            slug={place.slug}
+            name={place.name.en}
+            lat={place.accessPoint.lat}
+            lon={place.accessPoint.lon}
+            facets={place.facets}
+            alt={place.name[language] || place.name.en}
+          />
         </div>
         <div className="flex-1 min-w-0">
           <h3 className={`font-semibold text-[20px] leading-[1.25] tracking-[-0.015em] text-[#181917] truncate ${language === 'ta' ? 'font-tamil' : 'font-display'}`}>
@@ -167,6 +166,17 @@ export function PreviewCard({ place, language, onDismiss }: PreviewCardProps) {
             {place.summary[language]}
           </div>
         )}
+      </div>
+
+      {/* Hidden spots near this place, with tourism-only social posts */}
+      <div className="mb-3.5">
+        <HiddenSpotsFinder
+          slug={place.slug}
+          name={place.name.en}
+          lat={place.accessPoint.lat}
+          lon={place.accessPoint.lon}
+          language={language}
+        />
       </div>
 
       {/* Verified Line */}

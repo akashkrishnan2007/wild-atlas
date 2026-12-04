@@ -9,6 +9,10 @@ import { deviceCookie, ensureDevice, parseJsonBody, withSetCookie } from '@/lib/
 import { CACHE_CONTROL, jsonResponse } from '@/lib/api/respond';
 import { convexHull, inRegion } from '@/lib/geo';
 import { searchPlacesNearby, toNearbyPlaceCard } from '@/lib/places/google-places';
+import {
+  discoverTourismSpotsNearby,
+  mergeNearbyDiscovery,
+} from '@/lib/places/web-tourism-discovery';
 import { FACETS } from '@/lib/taxonomy';
 import { evaluateAndSendTelegramDigest } from '@/lib/telegram/notify';
 
@@ -43,41 +47,46 @@ export async function POST(request: Request): Promise<Response> {
       getActiveChatIdForDevice(device.id),
     ]);
 
-    const radiusM = body.radiusM ?? prefs.radiusM;
+    const radiusM = body.radiusM ?? 5000;
     const facets = body.facets ?? prefs.facets;
     const inCurrentRegion = inRegion(body.lat, body.lon);
 
-    const dbPlaces = inCurrentRegion
-      ? await getNearbyPlaceCards({
-          lat: body.lat,
-          lon: body.lon,
-          radiusM,
-          facets,
-          limit: body.limit ?? 30,
-          recommendableOnly: true,
-        })
-      : [];
-
-    const places = [...dbPlaces];
-    if (places.length < 3) {
-      const gpNearby = await searchPlacesNearby(
+    const [dbPlaces, gpNearby, webDiscovery] = await Promise.all([
+      inCurrentRegion
+        ? getNearbyPlaceCards({
+            lat: body.lat,
+            lon: body.lon,
+            radiusM,
+            facets,
+            limit: body.limit ?? 30,
+            recommendableOnly: true,
+          })
+        : Promise.resolve([]),
+      searchPlacesNearby(
         body.lat,
         body.lon,
         radiusM,
         undefined,
         undefined,
         'DISTANCE',
-      );
-      const seenIds = new Set(places.map((p) => p.slug));
-      for (const gp of gpNearby) {
-        const gpSlug = `google-${gp.place_id}`;
-        if (seenIds.has(gp.place_id) || seenIds.has(gpSlug)) continue;
-        seenIds.add(gp.place_id);
-        seenIds.add(gpSlug);
-        places.push(toNearbyPlaceCard(gp, { lat: body.lat, lon: body.lon }));
-        if (places.length >= (body.limit ?? 30)) break;
-      }
-    }
+      ).catch(() => []),
+      discoverTourismSpotsNearby({
+        lat: body.lat,
+        lon: body.lon,
+        radiusM,
+        facets,
+      }).catch(() => ({ spots: [], unverifiedSpots: [], areaLabel: null, socialVideos: [] })),
+    ]);
+
+    const places = mergeNearbyDiscovery({
+      center: { lat: body.lat, lon: body.lon },
+      radiusM,
+      facets,
+      dbPlaces,
+      gpCards: gpNearby.map((gp) => toNearbyPlaceCard(gp, { lat: body.lat, lon: body.lon })),
+      webSpots: webDiscovery.spots,
+      limit: body.limit ?? 30,
+    });
 
     const hull = convexHull(
       places.map((p) => ({ lon: p.accessPoint.lon, lat: p.accessPoint.lat })),
@@ -97,10 +106,11 @@ export async function POST(request: Request): Promise<Response> {
     const response = jsonResponse(
       {
         session,
-        inRegion: inCurrentRegion,
+        inRegion: inCurrentRegion || places.length > 0,
         radiusM,
         count: places.length,
         places,
+        unverifiedSpots: webDiscovery.unverifiedSpots,
         hull,
         telegramLinked: Boolean(chatId),
         telegram,
