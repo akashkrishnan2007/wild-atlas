@@ -1126,7 +1126,9 @@ export function MapHomeClient() {
               sessionId: started.session.id,
               radiusM: nearbyRadiusRef.current,
               facets: activeFacets.length > 0 ? activeFacets : undefined,
-              explicit: true,
+              // Restoring live tracking on page load is automatic: keep the
+              // normal digest budget. Only the explicit "Turn on Live Location
+              // + Telegram Alerts" click bypasses it.
             });
             if (!cancelled) {
               lastSentRef.current = { lat: coords.lat, lon: coords.lon, ts: Date.now() };
