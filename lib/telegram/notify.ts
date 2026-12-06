@@ -21,8 +21,14 @@ import { evaluateBudget, type BudgetReason } from './budget';
 import { selectTopCandidates, type RecommendationCandidate } from './recommend';
 import { routeDistanceMeters } from './route';
 import { renderDigest, type DigestPlace } from './templates';
-import { discoverTourismSpotsNearby } from '@/lib/places/web-tourism-discovery';
-import type { WebTourismVideoSignal } from '@/lib/places/web-tourism-discovery';
+import {
+  discoverTourismSpotsNearby,
+  mergeNearbyDiscovery,
+} from '@/lib/places/web-tourism-discovery';
+import type {
+  WebTourismSpot,
+  WebTourismVideoSignal,
+} from '@/lib/places/web-tourism-discovery';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -203,6 +209,22 @@ export const evaluateAndSendTelegramDigest = async (
 
   const facets = (preference.facets ?? []) as Facet[];
   const effectiveRadiusM = input.radiusM ?? preference.radius_m;
+
+  // Fetch web/social spots once. They feed both the candidate list and the
+  // per-place video links, so the bot digest matches the map.
+  let webSpots: WebTourismSpot[] = [];
+  try {
+    const webDiscovery = await discoverTourismSpotsNearby({
+      lat: input.lat,
+      lon: input.lon,
+      radiusM: effectiveRadiusM,
+      facets,
+    });
+    webSpots = webDiscovery.spots;
+  } catch {
+    // Social discovery is optional.
+  }
+
   const candidates: RecommendationCandidate[] = await getNearbyCandidates({
     lat: input.lat,
     lon: input.lon,
@@ -214,35 +236,44 @@ export const evaluateAndSendTelegramDigest = async (
 
   // Include the same web/social spots that the map shows, so a radius digest is
   // not limited to the small DB catalog. DB candidates come first and keep their
-  // UUID ids (needed for route distance + notification history).
-  if (input.extraCandidates?.length) {
-    for (const place of input.extraCandidates) {
-      const distanceM = haversineMeters(
-        { lat: input.lat, lon: input.lon },
-        place.accessPoint,
-      );
-      if (distanceM > effectiveRadiusM) continue;
-
-      const key = normalizePlaceName(place.name.en);
-      const duplicate = candidates.some((candidate) => {
-        const candidateKey = normalizePlaceName(candidate.name.en);
-        if (
-          key.length >= 4 &&
-          (candidateKey === key ||
-            candidateKey.includes(key) ||
-            key.includes(candidateKey))
-        ) {
-          return true;
-        }
-        return (
-          haversineMeters(candidate.accessPoint, place.accessPoint) <= 250
-        );
+  // UUID ids (needed for route distance + notification history). Callers that
+  // already merged the map places (PWA) pass them in; bot shares build them here.
+  const extraPlaces: PlaceCard[] = input.extraCandidates?.length
+    ? input.extraCandidates
+    : mergeNearbyDiscovery({
+        center: { lat: input.lat, lon: input.lon },
+        radiusM: effectiveRadiusM,
+        facets,
+        dbPlaces: [],
+        gpCards: [],
+        webSpots,
+        limit: 30,
       });
-      if (!duplicate) {
-        candidates.push(
-          candidateFromPlace(place, { lat: input.lat, lon: input.lon }),
-        );
+
+  for (const place of extraPlaces) {
+    const distanceM = haversineMeters(
+      { lat: input.lat, lon: input.lon },
+      place.accessPoint,
+    );
+    if (distanceM > effectiveRadiusM) continue;
+
+    const key = normalizePlaceName(place.name.en);
+    const duplicate = candidates.some((candidate) => {
+      const candidateKey = normalizePlaceName(candidate.name.en);
+      if (
+        key.length >= 4 &&
+        (candidateKey === key ||
+          candidateKey.includes(key) ||
+          key.includes(candidateKey))
+      ) {
+        return true;
       }
+      return haversineMeters(candidate.accessPoint, place.accessPoint) <= 250;
+    });
+    if (!duplicate) {
+      candidates.push(
+        candidateFromPlace(place, { lat: input.lat, lon: input.lon }),
+      );
     }
   }
 
@@ -350,25 +381,6 @@ export const evaluateAndSendTelegramDigest = async (
   const topWiki = await getLocationWikipediaHistory(winners[0].name.en, winners[0].accessPoint).catch(
     () => null,
   );
-
-  // Fetch web/social discovery so every digest place can carry its own video links.
-  let webSpots: Array<{
-    name: string;
-    lat: number;
-    lon: number;
-    videos: WebTourismVideoSignal[];
-  }> = [];
-  try {
-    const webDiscovery = await discoverTourismSpotsNearby({
-      lat: input.lat,
-      lon: input.lon,
-      radiusM: effectiveRadiusM,
-      facets,
-    });
-    webSpots = webDiscovery.spots;
-  } catch {
-    // Ignore errors, social videos are optional
-  }
 
   const digestPlaces: DigestPlace[] = winners.map((winner, idx) => ({
     ...winner,
