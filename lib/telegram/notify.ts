@@ -515,7 +515,11 @@ export const evaluateAndSendTelegramDigest = async (
       ...socialSignalsForPlace(winner),
     ],
   }));
-  const { text, keyboard } = renderDigest(digestPlaces, lang, allSocialVideos);
+  const { text, keyboard } = renderDigest(digestPlaces, lang, allSocialVideos, {
+    lat: input.lat,
+    lon: input.lon,
+    radiusM: effectiveRadiusM,
+  });
   const sent = await sendMessage({ chatId: input.chatId, text, replyMarkup: keyboard });
 
   if (!sent.ok) {

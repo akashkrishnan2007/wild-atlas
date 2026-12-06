@@ -14,6 +14,12 @@ export type DigestPlace = PlaceCard & {
   socialVideos?: WebTourismVideoSignal[];
 };
 
+export type DigestContext = {
+  lat: number;
+  lon: number;
+  radiusM?: number | null;
+};
+
 const siteUrl = (): string => env.SITE_URL.replace(/\/$/, '');
 
 const placeName = (place: PlaceCard, lang: Language): string =>
@@ -115,11 +121,23 @@ export const renderDigest = (
   places: DigestPlace[],
   lang: Language,
   socialRoundup: WebTourismVideoSignal[] = [],
+  context?: DigestContext,
 ): { text: string; keyboard: TelegramKeyboard } => {
   const header =
     lang === 'en'
       ? `<b>Wild Atlas</b> · ${places.length} nearby ${places.length === 1 ? 'place' : 'places'}`
       : `<b>வைல்ட் அட்லஸ்</b> · அருகில் ${places.length} இடங்கள்`;
+
+  const mapUrl = context
+    ? `${siteUrl()}/map?focusLat=${context.lat}&focusLon=${context.lon}${
+        context.radiusM ? `&radiusM=${context.radiusM}` : ''
+      }`
+    : null;
+  const mapLine = mapUrl
+    ? lang === 'en'
+      ? `🗺 <a href="${escapeHtml(mapUrl)}">Open map with these videos</a>`
+      : `🗺 <a href="${escapeHtml(mapUrl)}">இந்த வீடியோக்களுடன் வரைபடம்</a>`
+    : '';
 
   const lines = places.slice(0, 3).map((place, index) => {
     const name = escapeHtml(placeName(place, lang));
@@ -162,15 +180,13 @@ export const renderDigest = (
 
   const blocks = [header, ...lines];
   if (roundupLine) blocks.push(roundupLine);
+  if (mapLine) blocks.push(mapLine);
   blocks.push(footer);
   const text = clampCaption(blocks.join('\n\n'));
 
   const publicSite = /^https:\/\//i.test(siteUrl());
 
-  // Build keyboard with 3 rows:
-  // Row 1: Explore + Directions + Pinned Location
-  // Row 2: Social video buttons (if available for top place)
-  // Row 3: Feedback buttons
+  // Build keyboard: Explore/Directions/Pinned, map, social videos, feedback.
 
   const row1 = publicSite
     ? [
@@ -196,8 +212,17 @@ export const renderDigest = (
     { text: '✏️', callback_data: `fb:wrong:${top.slug}` },
   ];
 
+  const mapRow = mapUrl
+    ? [{ text: lang === 'en' ? '🗺 Map' : '🗺 வரைபடம்', url: mapUrl }]
+    : [];
+
   const keyboard: TelegramKeyboard = {
-    inline_keyboard: [row1, ...(row2.length > 0 ? [row2] : []), row3],
+    inline_keyboard: [
+      row1,
+      ...(mapRow.length > 0 ? [mapRow] : []),
+      ...(row2.length > 0 ? [row2] : []),
+      row3,
+    ],
   };
 
   if (publicSite) {
