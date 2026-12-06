@@ -13,7 +13,6 @@ import { hasActiveTrip } from '@/db/queries/trips';
 import { decodeGeohash, distanceBand, encodeGeohash, haversineMeters, inRegion } from '@/lib/geo';
 import { logEvent } from '@/lib/logger';
 import { searchPlacesNearby, toNearbyPlaceCard } from '@/lib/places/google-places';
-import { getLocationWikipediaHistory } from '@/lib/social/wikipedia';
 import type { Facet, Language } from '@/lib/taxonomy';
 import type { PlaceCard } from '@/lib/types';
 import { sendMessage } from './api';
@@ -213,6 +212,7 @@ export const evaluateAndSendTelegramDigest = async (
   // Fetch web/social spots once. They feed both the candidate list and the
   // per-place video links, so the bot digest matches the map.
   let webSpots: WebTourismSpot[] = [];
+  let socialVideos: WebTourismVideoSignal[] = [];
   try {
     const webDiscovery = await discoverTourismSpotsNearby({
       lat: input.lat,
@@ -221,6 +221,7 @@ export const evaluateAndSendTelegramDigest = async (
       facets,
     });
     webSpots = webDiscovery.spots;
+    socialVideos = webDiscovery.socialVideos;
   } catch {
     // Social discovery is optional.
   }
@@ -379,18 +380,13 @@ export const evaluateAndSendTelegramDigest = async (
     return { sent: false, reason, language: lang };
   }
 
-  const topWiki = await getLocationWikipediaHistory(winners[0].name.en, winners[0].accessPoint).catch(
-    () => null,
-  );
-
-  const digestPlaces: DigestPlace[] = winners.map((winner, idx) => ({
+  const digestPlaces: DigestPlace[] = winners.map((winner) => ({
     ...winner,
     distanceBand: distanceBand(winner.distanceM),
     distanceM: winner.distanceM,
-    historyNote: idx === 0 ? topWiki?.historyExcerpt ?? topWiki?.summary ?? null : null,
     socialVideos: socialVideosForPlace(winner, webSpots),
   }));
-  const { text, keyboard } = renderDigest(digestPlaces, lang);
+  const { text, keyboard } = renderDigest(digestPlaces, lang, socialVideos);
   const sent = await sendMessage({ chatId: input.chatId, text, replyMarkup: keyboard });
 
   if (!sent.ok) {

@@ -873,6 +873,12 @@ export function MapHomeClient() {
     setActiveWithinMinutes(next.withinMinutes);
     setActiveFacets(next.facets);
 
+    // A base-town change is an explicit search: send the linked Telegram chat a
+    // concise digest with the nearby spots and their social video links.
+    if (next.baseTown && next.baseTown !== activeBaseTown) {
+      api.telegramDigest({ town: next.baseTown, radiusM: 25000 }).catch(() => {});
+    }
+
     const params = new URLSearchParams();
     if (next.baseTown) params.set('town', next.baseTown);
     if (next.withinMinutes !== 60) params.set('within', String(next.withinMinutes));
@@ -898,6 +904,12 @@ export function MapHomeClient() {
       : nearbyRadiusRef.current;
     setNearbyRadiusM(radius);
     nearbyRadiusRef.current = radius;
+
+    if (origin) {
+      api
+        .telegramDigest({ lat: origin.lat, lon: origin.lon, radiusM: radius })
+        .catch(() => {});
+    }
 
     if (!nearby.inRegion) {
       setOutOfRegionMsg(
@@ -930,6 +942,12 @@ export function MapHomeClient() {
 
       const origin = userPositionRef.current;
       if (!origin) return;
+
+      // Changing the radius is an explicit search: notify the linked chat with
+      // the spots inside the new radius, including their social video links.
+      api
+        .telegramDigest({ lat: origin.lat, lon: origin.lon, radiusM: radius })
+        .catch(() => {});
 
       setIsNearbyLoading(true);
       setErrorMsg(null);

@@ -218,6 +218,18 @@ export const api = {
 
   locationStatus: () => fetchJson<LocationStatusResponse>(`${API_BASE}/location/status`),
 
+  // Ask the linked Telegram chat for a nearby digest after a website search action.
+  telegramDigest: (params: {
+    lat?: number;
+    lon?: number;
+    radiusM?: 5000 | 10000 | 15000 | 25000;
+    town?: string;
+  }) =>
+    fetchJson<{ queued: boolean; reason?: string }>(`${API_BASE}/telegram/digest`, {
+      method: 'POST',
+      body: JSON.stringify(params),
+    }),
+
   // Social Media Recommendations (Google Places New + YouTube + Instagram + Facebook)
   socialRecommend: (params?: {
     query?: string;

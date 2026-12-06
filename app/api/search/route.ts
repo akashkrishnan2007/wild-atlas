@@ -1,3 +1,4 @@
+import { after } from 'next/server';
 import { badRequest, notFound, runApi } from '@/lib/api/errors';
 import { getLang, ipHash } from '@/lib/api/request';
 import { parseFacets, parseWithin } from '@/lib/api/query';
@@ -25,6 +26,7 @@ import { getPreferences } from '@/db/queries/preferences';
 import { evaluateAndSendTelegramDigest } from '@/lib/telegram/notify';
 
 export const runtime = 'nodejs';
+export const maxDuration = 300;
 
 const NO_MATCH: Localized = {
   en: 'No exact match — did you mean…',
@@ -267,16 +269,20 @@ export async function GET(request: Request): Promise<Response> {
       if (chatId) {
         const prefs = await getPreferences(device.id);
         if (prefs.notificationsEnabled && prefs.notifyOnSearch) {
-          // Fire and forget - don't block the search response
-          evaluateAndSendTelegramDigest({
-            deviceId: device.id,
-            chatId,
-            lat: searchCenter.lat,
-            lon: searchCenter.lon,
-            source: 'PWA',
-            explicitNearby: true,
-            trigger: 'SEARCH',
-          }).catch(() => {});
+          // Keep the search response fast; the digest may take a cold social
+          // discovery pass. `after` keeps the function alive for it.
+          after(async () => {
+            await evaluateAndSendTelegramDigest({
+              deviceId: device.id,
+              chatId,
+              lat: searchCenter.lat,
+              lon: searchCenter.lon,
+              source: 'PWA',
+              explicitNearby: true,
+              trigger: 'SEARCH',
+              radiusM,
+            }).catch(() => {});
+          });
         }
       }
     }

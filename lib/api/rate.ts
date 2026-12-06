@@ -10,6 +10,7 @@ export const RATE_RULES = {
   suggest: { limit: 60, windowSeconds: 60 },
   search: { limit: 60, windowSeconds: 60 },
   nearby: { limit: 30, windowSeconds: 60 },
+  telegramDigest: { limit: 12, windowSeconds: 60 },
   mediaDiscover: { limit: 12, windowSeconds: 60 },
   mediaRefresh: { limit: 3, windowSeconds: 300 },
   mediaSpot: { limit: 120, windowSeconds: 60 },

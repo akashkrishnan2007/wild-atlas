@@ -11,14 +11,10 @@ import type { WebTourismVideoSignal } from '@/lib/places/web-tourism-discovery';
 export type DigestPlace = PlaceCard & {
   distanceBand?: string | null;
   distanceM?: number | null;
-  historyNote?: string | null;
   socialVideos?: WebTourismVideoSignal[];
 };
 
 const siteUrl = (): string => env.SITE_URL.replace(/\/$/, '');
-
-const truncate = (value: string, max: number): string =>
-  value.length <= max ? value : `${value.slice(0, max - 1).trimEnd()}…`;
 
 const placeName = (place: PlaceCard, lang: Language): string =>
   lang === 'en' ? place.name.en : place.name.ta;
@@ -28,20 +24,17 @@ const statusLabel = (place: PlaceCard, lang: Language): string => {
   return meta ? (lang === 'en' ? meta.en : meta.ta) : place.accessStatus;
 };
 
+/** Compact distance: `2.1 km`, never a sentence. */
 const distanceLabel = (place: DigestPlace, lang: Language): string => {
-  if (place.distanceBand) {
-    return lang === 'en' ? `${place.distanceBand} km` : `${place.distanceBand} கி.மீ`;
-  }
+  const unit = lang === 'en' ? 'km' : 'கி.மீ';
+  if (place.distanceBand) return `${place.distanceBand} ${unit}`;
   if (place.distance?.kind === 'CROW') {
-    const km = (place.distance.crowM / 1000).toFixed(1);
-    return lang === 'en' ? `${km} km straight-line` : `${km} கி.மீ நேர்கோடு`;
+    return `${(place.distance.crowM / 1000).toFixed(1)} ${unit}`;
   }
   if (place.distance?.kind === 'ROAD') {
-    return lang === 'en'
-      ? `${place.distance.roadKm} km · ${place.distance.driveMinutes} min`
-      : `${place.distance.roadKm} கி.மீ · ${place.distance.driveMinutes} நிமிடம்`;
+    return `${place.distance.roadKm} ${unit}`;
   }
-  return lang === 'en' ? 'distance not verified' : 'தூரம் சரிபார்க்கப்படவில்லை';
+  return '';
 };
 
 const directionsUrl = (place: PlaceCard): string =>
@@ -121,38 +114,56 @@ const socialLinksLine = (place: DigestPlace): string => {
 export const renderDigest = (
   places: DigestPlace[],
   lang: Language,
+  socialRoundup: WebTourismVideoSignal[] = [],
 ): { text: string; keyboard: TelegramKeyboard } => {
   const header =
     lang === 'en'
-      ? `<b>Wild Atlas</b> · ${places.length} ${places.length === 1 ? 'place' : 'places'} near you`
-      : `<b>வைல்ட் அட்லஸ்</b> · உங்கள் அருகில் ${places.length} இடங்கள்`;
+      ? `<b>Wild Atlas</b> · ${places.length} nearby ${places.length === 1 ? 'place' : 'places'}`
+      : `<b>வைல்ட் அட்லஸ்</b> · அருகில் ${places.length} இடங்கள்`;
 
   const lines = places.slice(0, 3).map((place, index) => {
     const name = escapeHtml(placeName(place, lang));
-    const summary = escapeHtml(truncate(place.summary[lang] ?? place.summary.en, 110));
-    const historyLine =
-      index === 0 && place.historyNote
-        ? `\nHistory: ${escapeHtml(truncate(place.historyNote, 110))}`
-        : '';
-    const meta = `${escapeHtml(statusLabel(place, lang))} · ${escapeHtml(distanceLabel(place, lang))}`;
+    const distance = distanceLabel(place, lang);
+    const meta = distance
+      ? `${escapeHtml(statusLabel(place, lang))} · ${escapeHtml(distance)}`
+      : escapeHtml(statusLabel(place, lang));
     const social = socialLinksLine(place);
     const socialLine = social ? `\n${social}` : '';
-    return `${index + 1}. <b>${name}</b>\n${summary}${historyLine}\n<i>${meta}</i>${socialLine}`;
+    return `${index + 1}. <b>${name}</b> · ${meta}${socialLine}`;
   });
 
-  // Add pinned location info for top place
-  const top = places[0];
-  const pinnedInfo =
-    lang === 'en'
-      ? `\n📍 <a href="${pinnedLocationUrl(top)}">Pinned location</a>`
-      : `\n📍 <a href="${pinnedLocationUrl(top)}">தொகுப்பு இருப்பிடம்</a>`;
+  // One link for each platform not already shown above, so YouTube, Instagram
+  // and Facebook all appear when nearby discovery found them.
+  const shownPlatforms = new Set<string>();
+  for (const place of places.slice(0, 3)) {
+    for (const video of place.socialVideos ?? []) shownPlatforms.add(video.platform);
+  }
+  const extraLinks: string[] = [];
+  for (const video of socialRoundup) {
+    if (shownPlatforms.has(video.platform)) continue;
+    const label = SOCIAL_LINK_LABELS[video.platform];
+    if (!label) continue;
+    shownPlatforms.add(video.platform);
+    extraLinks.push(`<a href="${escapeHtml(video.url)}">${label}</a>`);
+    if (extraLinks.length >= 3) break;
+  }
+  const roundupLine =
+    extraLinks.length > 0
+      ? lang === 'en'
+        ? `🎬 More videos: ${extraLinks.join(' · ')}`
+        : `🎬 மேலும் வீடியோ: ${extraLinks.join(' · ')}`
+      : '';
 
+  const top = places[0];
   const footer =
     lang === 'en'
-      ? `\n<a href="${siteUrl()}/method">How we verify</a> · reply /stop to pause`
-      : `\n<a href="${siteUrl()}/method">நாங்கள் எப்படி சரிபார்ப்பது</a> · நிறுத்த /stop`;
+      ? `<a href="${siteUrl()}/method">How we verify</a> · /stop`
+      : `<a href="${siteUrl()}/method">சரிபார்ப்பு</a> · /stop`;
 
-  const text = clampCaption([header, ...lines].join('\n\n') + pinnedInfo + footer);
+  const blocks = [header, ...lines];
+  if (roundupLine) blocks.push(roundupLine);
+  blocks.push(footer);
+  const text = clampCaption(blocks.join('\n\n'));
 
   const publicSite = /^https:\/\//i.test(siteUrl());
 
@@ -172,7 +183,10 @@ export const renderDigest = (
         { text: lang === 'en' ? '📍 Pinned' : '📍 இருப்பிடம்', url: pinnedLocationUrl(top) },
       ];
 
-  const socialVideoButtons = getSocialVideoButtons(top, lang);
+  const socialVideoButtons = getSocialVideoButtons(
+    { ...top, socialVideos: [...(top.socialVideos ?? []), ...socialRoundup] },
+    lang,
+  );
   const row2 = socialVideoButtons.length > 0 ? socialVideoButtons : [];
 
   const row3 = [
