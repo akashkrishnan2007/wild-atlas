@@ -341,16 +341,17 @@ export const evaluateAndSendTelegramDigest = async (
       : null;
     const distanceM = routed ?? candidate.distanceM;
 
+    // An explicit location share or /nearby is a direct request for a reply, so
+    // it bypasses every notification limit (quiet hours, pause, daily cap,
+    // batch window, place suppression). Automatic alerts keep all limits.
     const decision = evaluateBudget({
       notificationsEnabled: input.explicitNearby ? true : preference.notifications_enabled,
-      quietStart: preference.quiet_start,
-      quietEnd: preference.quiet_end,
-      pausedUntil: toIso(preference.paused_until),
+      quietStart: input.explicitNearby ? null : preference.quiet_start,
+      quietEnd: input.explicitNearby ? null : preference.quiet_end,
+      pausedUntil: input.explicitNearby ? null : toIso(preference.paused_until),
       hasActiveTrip: activeTrip,
       homeDistanceM: input.explicitNearby ? null : homeDistanceM,
-      sentToday: budget.sentToday,
-      // Explicit shares should answer immediately even if a digest went out
-      // recently; automatic alerts still respect the 30-minute batch window.
+      sentToday: input.explicitNearby ? 0 : budget.sentToday,
       lastSentAt: input.explicitNearby ? null : budget.lastSentAt,
       placeLastSentAt: input.explicitNearby ? null : placeLastSentAt,
       distanceM,

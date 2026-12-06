@@ -151,6 +151,7 @@ export function MapHomeClient() {
   const watchIdRef = useRef<number | null>(null);
   const sessionIdRef = useRef<string | null>(null);
   const lastSentRef = useRef<{ lat: number; lon: number; ts: number } | null>(null);
+  const digestSentRef = useRef(false);
   const emaPosRef = useRef<{ lat: number; lon: number } | null>(
     liveUserLocation ? { lat: liveUserLocation.lat, lon: liveUserLocation.lon } : null,
   );
@@ -1000,18 +1001,24 @@ export function MapHomeClient() {
       }
 
       if (res.telegram.sent) {
+        digestSentRef.current = true;
         setLiveTelegramNote(
           language === 'ta'
             ? '@travelseekbot வழியாக அருகிலுள்ள இட அறிவிப்பு அனுப்பப்பட்டது'
             : 'Arrival digest sent to @travelseekbot',
         );
       } else if (res.telegramLinked) {
-        setLiveTelegramNote(
-          language === 'ta'
-            ? '@travelseekbot நேரலை இணைக்கப்பட்டுள்ளது'
-            : '@travelseekbot live alerts connected',
-        );
+        // Later tracking updates are intentionally throttled; don't replace a
+        // successful "digest sent" note with "connected" on the next tick.
+        if (!digestSentRef.current) {
+          setLiveTelegramNote(
+            language === 'ta'
+              ? '@travelseekbot நேரலை இணைக்கப்பட்டுள்ளது'
+              : '@travelseekbot live alerts connected',
+          );
+        }
       } else {
+        digestSentRef.current = false;
         setLiveTelegramNote(null);
       }
 
@@ -1052,6 +1059,7 @@ export function MapHomeClient() {
     const sid = sessionIdRef.current ?? undefined;
     sessionIdRef.current = null;
     lastSentRef.current = null;
+    digestSentRef.current = false;
     emaPosRef.current = null;
     setLiveUpdatedAt(null);
     setLiveTelegramNote(null);
