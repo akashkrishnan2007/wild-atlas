@@ -33,6 +33,7 @@ export type PlaceCardRow = {
   road_km: unknown;
   drive_minutes: unknown;
   computed_at: unknown;
+  engine: string | null;
   from_town: string | null;
   crow_m: unknown;
   obscurity_score: unknown;
@@ -69,7 +70,7 @@ export const placeCardSelect = (opts: PlaceCardQuery): SQL => {
         ORDER BY i.created_at ASC
         LIMIT 1
       ) AS thumbnail_url,
-      pt.road_km, pt.drive_minutes, pt.computed_at,
+      pt.road_km, pt.drive_minutes, pt.computed_at, pt.engine,
       ${townSlug}::text AS from_town,
       ${crow} AS crow_m
     FROM public_place p
@@ -95,6 +96,7 @@ export const mapPlaceCard = (row: PlaceCardRow): PlaceCard => {
   let distance: Distance | null = null;
   const roadKm = num(row.road_km);
   const driveMinutes = int(row.drive_minutes);
+  const engine = row.engine as string | null;
   if (roadKm !== null && driveMinutes !== null && row.from_town) {
     distance = {
       kind: 'ROAD',
@@ -102,6 +104,7 @@ export const mapPlaceCard = (row: PlaceCardRow): PlaceCard => {
       driveMinutes,
       fromTown: row.from_town,
       computedAt: iso(row.computed_at) ?? new Date(0).toISOString(),
+      engine: engine ?? undefined,
     };
   } else {
     const crowM = num(row.crow_m);

@@ -1344,7 +1344,11 @@ function SearchPageContent() {
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span className="px-2 py-0.5 rounded-full bg-[#e1ede7] border border-[#b9d6c8] text-[#153e31] font-mono text-[9.5px] font-semibold uppercase">
-                                  {place.source === 'GOOGLE_PLACES' ? 'GOOGLE PLACES' : 'VERIFIED DOSSIER'}
+                                  {place.source === 'GOOGLE_PLACES'
+                                    ? 'GOOGLE PLACES'
+                                    : place.source === 'WEB_TOURISM'
+                                    ? 'WEB DISCOVERY'
+                                    : 'VERIFIED DOSSIER'}
                                 </span>
                                 {place.distanceM !== null && (
                                   <span className="font-mono text-[10.5px] text-[#153e31] tabular-nums">
@@ -1421,9 +1425,11 @@ function SearchPageContent() {
                 }
 
                 const place = record.place;
+                const isVerified = place.verificationStatus === 'VERIFIED';
+                const isEstimate = place.distance?.kind === 'ROAD' && place.distance.engine === 'seed-haversine-v1';
                 const distLine =
                   place.distance?.kind === 'ROAD'
-                    ? `${place.distance.fromTown} · ${place.distance.roadKm} km · ${formatDriveDuration(place.distance.driveMinutes)}`
+                    ? `${place.distance.fromTown} · ${isEstimate ? 'est. ' : ''}${place.distance.roadKm} km · ${formatDriveDuration(place.distance.driveMinutes)}`
                     : place.distance?.kind === 'CROW'
                       ? `${(place.distance.crowM / 1000).toFixed(1)} km · ${language === 'ta' ? 'நேர் தூரம்' : 'Straight-line distance'}`
                       : language === 'ta'
@@ -1460,9 +1466,16 @@ function SearchPageContent() {
                                   {language === 'ta' ? place.name.en : place.name.ta}
                                 </span>
                               </h2>
-                              <div className="mt-1 flex items-center gap-1.5 text-[12.5px] font-medium text-[#525650] tabular-nums">
+                              <div className="mt-1 flex items-center gap-1.5 text-[12.5px] font-medium tabular-nums">
                                 <img src="/assets/figma/v2/s3-imgContainer3.svg" alt="" width={11} height={10} />
-                                <span>{distLine}</span>
+                                <span className={isEstimate ? 'text-[#8e2c1b]' : 'text-[#525650]'}>
+                                  {distLine}
+                                </span>
+                                {isEstimate && (
+                                  <span className="text-[10px] text-[#8e2c1b] font-medium px-1.5 py-0.5 rounded bg-[#fbe9e5] border border-[#f2c6bc]">
+                                    ESTIMATE
+                                  </span>
+                                )}
                               </div>
                             </div>
                             <AccessBadge status={place.accessStatus} lang={language} />
@@ -1478,12 +1491,25 @@ function SearchPageContent() {
                                 <FacetBadge key={facet} facet={facet} lang={language} />
                               ))}
                             </div>
-                            {place.lastVerifiedAt && (
-                              <span className="flex items-center gap-1 text-[11.5px] text-[#7d8179] tabular-nums">
-                                <img src="/assets/figma/v2/s3-imgContainer4.svg" alt="" width={11} height={11} />
-                                <span>Verified {place.lastVerifiedAt}</span>
-                              </span>
-                            )}
+                            <div className="flex items-center gap-1 text-[11.5px] tabular-nums">
+                              {isVerified ? (
+                                <>
+                                  <img src="/assets/figma/v2/s3-imgContainer4.svg" alt="" width={11} height={11} />
+                                  <span className="text-[#1d7a4c]">
+                                    Verified {place.lastVerifiedAt}
+                                  </span>
+                                </>
+                              ) : (
+                                <>
+                                  <svg className="w-3.5 h-3.5 text-[#8e2c1b]" fill="none" stroke="currentColor" viewBox="0 0 20 20">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.6} d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" />
+                                  </svg>
+                                  <span className="text-[#8e2c1b]">
+                                    {place.verificationStatus === 'PARTIAL' ? 'Partially verified' : 'Unverified lead'}
+                                  </span>
+                                </>
+                              )}
+                            </div>
                           </div>
                         </div>
                       </div>

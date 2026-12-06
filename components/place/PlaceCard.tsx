@@ -3,6 +3,7 @@
 import { type PlaceCard, type Distance } from '@/lib/store';
 import { StatusBadge, FacetChip } from '@/components/ui/Button';
 import { PlaceThumbnail } from '@/components/place/PlaceThumbnail';
+import type { RoadDistance } from '@/lib/types';
 
 interface PlaceCardProps {
   place: PlaceCard;
@@ -12,16 +13,36 @@ interface PlaceCardProps {
 }
 
 export function PlaceCardComponent({ place, onClick, selected, showDistance = true }: PlaceCardProps) {
-  const distanceLabel = (distance: Distance | null): string => {
-    if (!distance) return 'Distance not verified';
+  const distanceLabel = (distance: Distance | null): { label: string; isEstimate: boolean } => {
+    if (!distance) return { label: 'Distance not verified', isEstimate: false };
     if (distance.kind === 'ROAD') {
-      return `${distance.roadKm} km · ${distance.driveMinutes} min from ${distance.fromTown}`;
+      const isSeed = distance.engine === 'seed-haversine-v1';
+      const prefix = isSeed ? 'est. ' : '';
+      return {
+        label: `${prefix}${distance.roadKm} km · ${distance.driveMinutes} min from ${distance.fromTown}`,
+        isEstimate: isSeed,
+      };
     }
     if (distance.kind === 'CROW') {
-      return `${Math.round(distance.crowM / 1000)} km (straight line)`;
+      return { label: `${Math.round(distance.crowM / 1000)} km (straight line)`, isEstimate: true };
     }
-    return 'Distance not verified';
+    return { label: 'Distance not verified', isEstimate: false };
   };
+
+  const verificationLabel = (status?: 'VERIFIED' | 'PARTIAL' | 'UNVERIFIED', lastVerifiedAt?: string): string => {
+    if (!status || status === 'UNVERIFIED') {
+      return 'Unverified lead';
+    }
+    if (status === 'PARTIAL') {
+      return `Partially verified ${lastVerifiedAt ? new Date(lastVerifiedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : ''}`;
+    }
+    // VERIFIED
+    return `Verified ${lastVerifiedAt ? new Date(lastVerifiedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : ''}`;
+  };
+
+  const distanceInfo = distanceLabel(place.distance);
+  const verifiedInfo = verificationLabel(place.verificationStatus, place.lastVerifiedAt);
+  const isVerified = place.verificationStatus === 'VERIFIED';
 
   return (
     <article
@@ -86,19 +107,30 @@ export function PlaceCardComponent({ place, onClick, selected, showDistance = tr
               <svg className="w-4 h-4 text-[#153e31] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 2-5 2-5s2 3 2 5c0 2-2 5-2 5" />
               </svg>
-              <span className="text-[13px] font-medium text-[#181917] tabular-nums">
-                {distanceLabel(place.distance)}
+              <span className={`text-[13px] font-medium tabular-nums ${distanceInfo.isEstimate ? 'text-[#8e2c1b]' : 'text-[#181917]'}`}>
+                {distanceInfo.label}
               </span>
+              {distanceInfo.isEstimate && (
+                <span className="text-[10px] text-[#8e2c1b] font-medium px-1.5 py-0.5 rounded bg-[#fbe9e5] border border-[#f2c6bc]">
+                  ESTIMATE
+                </span>
+              )}
             </div>
           )}
 
-          {/* Verified badge */}
+          {/* Verification status */}
           <div className="mt-2.5 flex items-center gap-1.5 text-[11px]">
-            <svg className="w-3.5 h-3.5 text-[#1d7a4c]" fill="none" stroke="currentColor" viewBox="0 0 20 20">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.6} d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.177-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.147-3.285z" />
-            </svg>
-            <span className="text-[#525650] tabular-nums">
-              Verified {new Date(place.lastVerifiedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+            {isVerified ? (
+              <svg className="w-3.5 h-3.5 text-[#1d7a4c]" fill="none" stroke="currentColor" viewBox="0 0 20 20">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.6} d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.177-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.147-3.285z" />
+              </svg>
+            ) : (
+              <svg className="w-3.5 h-3.5 text-[#8e2c1b]" fill="none" stroke="currentColor" viewBox="0 0 20 20">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.6} d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" />
+              </svg>
+            )}
+            <span className={isVerified ? 'text-[#1d7a4c]' : 'text-[#8e2c1b]'} tabular-nums>
+              {verifiedInfo}
             </span>
           </div>
         </div>

@@ -433,7 +433,8 @@ export const evaluateAndSendTelegramDigest = async (
       placeLastSentAt: input.explicitNearby ? null : placeLastSentAt,
       distanceM,
       radiusM: effectiveRadiusM,
-      recommendable: true,
+      // Only DB places (UUID id) are recommendable; external web/Google leads are not
+      recommendable: isUuid,
       timezone: preference.timezone,
     });
 

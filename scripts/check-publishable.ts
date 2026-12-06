@@ -22,6 +22,7 @@ type PlaceRow = {
   publish_site_coordinates: boolean;
   authored_by: string | null;
   reviewed_by: string | null;
+  tamil_reviewed_by: string | null;
 };
 
 const dateOnly = (value: string | Date | null): string | null => {
@@ -43,8 +44,8 @@ const main = async (): Promise<void> => {
     LIMIT 1000
   `;
 
-  const sources = await scriptSql<{ place_id: string; grade: 'A' | 'B' | 'C' | 'D' }[]>`
-    SELECT place_id, grade FROM source LIMIT 10000
+  const sources = await scriptSql<{ place_id: string; grade: 'A' | 'B' | 'C' | 'D'; url: string | null }[]>`
+    SELECT place_id, grade, url FROM source LIMIT 10000
   `;
   const claims = await scriptSql<{
     place_id: string;
@@ -97,7 +98,8 @@ const main = async (): Promise<void> => {
       publishSiteCoordinates: row.publish_site_coordinates,
       authoredBy: row.authored_by,
       reviewedBy: row.reviewed_by,
-      sources: (sourcesByPlace.get(row.id) ?? []).map((source) => ({ grade: source.grade })),
+      tamilReviewedBy: row.tamil_reviewed_by,
+      sources: (sourcesByPlace.get(row.id) ?? []).map((source) => ({ grade: source.grade, url: source.url })),
       claims: (claimsByPlace.get(row.id) ?? []).map((claim) => ({
         section: claim.section,
         sourceId: claim.source_id,

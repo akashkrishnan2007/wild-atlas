@@ -99,6 +99,7 @@ export function PreviewCard({ place, language, onDismiss }: PreviewCardProps) {
     }
   };
 
+  const isEstimate = place.distance?.kind === 'ROAD' && place.distance.engine === 'seed-haversine-v1';
   const distancePrimary = (() => {
     if (!place.distance || place.distance.kind === 'UNKNOWN') {
       return language === 'ta' ? 'பயண நேரம் சரிபார்க்கப்படவில்லை' : 'Drive time not verified';
@@ -110,7 +111,7 @@ export function PreviewCard({ place, language, onDismiss }: PreviewCardProps) {
     const hrs = Math.floor(place.distance.driveMinutes / 60);
     const mins = place.distance.driveMinutes % 60;
     const dur = hrs > 0 ? `${hrs} h ${mins} m` : `${mins} min`;
-    return `${place.distance.roadKm} km · ${dur} from ${place.distance.fromTown}`;
+    return `${isEstimate ? 'est. ' : ''}${place.distance.roadKm} km · ${dur} from ${place.distance.fromTown}`;
   })();
 
   const distanceSecondaryTa = (() => {
@@ -118,7 +119,7 @@ export function PreviewCard({ place, language, onDismiss }: PreviewCardProps) {
     const hrs = Math.floor(place.distance.driveMinutes / 60);
     const mins = place.distance.driveMinutes % 60;
     const durTa = hrs > 0 ? `${hrs} மணி ${mins} நிமிடம்` : `${mins} நிமிடம்`;
-    return `${place.distance.fromTown} இலிருந்து ${place.distance.roadKm} கி.மீ · ${durTa}`;
+    return `${place.distance.fromTown} இலிருந்து ${isEstimate ? 'துமன் ' : ''}${place.distance.roadKm} கி.மீ · ${durTa}`;
   })();
 
   const verifiedDate = place.lastVerifiedAt
@@ -268,7 +269,14 @@ export function PreviewCard({ place, language, onDismiss }: PreviewCardProps) {
                 className="mt-1 shrink-0"
               />
               <div className="min-w-0">
-                <p className="text-[13.5px] font-semibold text-[#181917] tabular-nums">{distancePrimary}</p>
+                <div className="flex items-center gap-1.5">
+                  <p className="text-[13.5px] font-semibold tabular-nums">{distancePrimary}</p>
+                  {isEstimate && (
+                    <span className="text-[10px] text-[#8e2c1b] font-medium px-1.5 py-0.5 rounded bg-[#fbe9e5] border border-[#f2c6bc]">
+                      ESTIMATE
+                    </span>
+                  )}
+                </div>
                 {distanceSecondaryTa && (
                   <p className="font-tamil text-[12px] text-[#525650] mt-0.5">{distanceSecondaryTa}</p>
                 )}
@@ -294,12 +302,34 @@ export function PreviewCard({ place, language, onDismiss }: PreviewCardProps) {
           </div>
 
           {/* Verified Line */}
-          <div className="flex items-center justify-between gap-2 pb-4 text-[11.5px] text-[#525650]">
+          <div className="flex items-center justify-between gap-2 pb-4 text-[11.5px]">
             <span className="flex items-center gap-1.5 tabular-nums">
-              <img src="/assets/figma/v2/s5-imgContainer5.svg" alt="" width={13} height={13} />
-              <span>
-                {language === 'ta' ? `சரிபார்ப்பு ${verifiedDate}` : `Verified ${verifiedDate}`}
-              </span>
+              {place.verificationStatus === 'VERIFIED' ? (
+                <>
+                  <img src="/assets/figma/v2/s5-imgContainer5.svg" alt="" width={13} height={13} />
+                  <span className="text-[#1d7a4c]">
+                    {language === 'ta' ? `சரிபார்ப்பு ${verifiedDate}` : `Verified ${verifiedDate}`}
+                  </span>
+                </>
+              ) : place.verificationStatus === 'PARTIAL' ? (
+                <>
+                  <svg className="w-3.5 h-3.5 text-[#8e2c1b]" fill="none" stroke="currentColor" viewBox="0 0 20 20">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.6} d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 001.414-1.414L10 8.586 8.707 7.293z" />
+                  </svg>
+                  <span className="text-[#8e2c1b]">
+                    {language === 'ta' ? 'முறைகளில் சரிபார்க்கப்பட்டது' : 'Partially verified'}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <svg className="w-3.5 h-3.5 text-[#8e2c1b]" fill="none" stroke="currentColor" viewBox="0 0 20 20">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.6} d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 001.414-1.414L10 8.586 8.707 7.293z" />
+                  </svg>
+                  <span className="text-[#8e2c1b]">
+                    {language === 'ta' ? 'சரிபார்க்கப்படாத வழிகாட்டி' : 'Unverified lead'}
+                  </span>
+                </>
+              )}
             </span>
             {shareNote && <span className="text-[#153e31] font-semibold">{shareNote}</span>}
           </div>

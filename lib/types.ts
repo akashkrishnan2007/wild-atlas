@@ -25,6 +25,7 @@ export type RoadDistance = {
   driveMinutes: number;
   fromTown: string;
   computedAt: string;
+  engine?: string;
 };
 
 export type CrowDistance = { kind: 'CROW'; crowM: number };

@@ -84,9 +84,9 @@ export const siruvani = definePlace({
   claims: [
     {
       section: 'access',
-      en: 'Permit issued at the checkpost, 08:00–16:00.',
-      ta: 'சாவடியில் 08:00–16:00 அனுமதி வழங்கப்படுகிறது.',
-      sourceKey: 'gazetteer',
+      en: 'Permit issued at the checkpost during gate hours 06:00–17:00.',
+      ta: 'சாவடி நேரம் 06:00–17:00 வரை அனுமதி வழங்கப்படுகிறது.',
+      sourceKey: 'forest-order',
       isFolklore: false,
     },
     {

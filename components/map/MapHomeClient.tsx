@@ -717,7 +717,12 @@ export function MapHomeClient() {
           place.distanceM !== null
             ? { kind: 'CROW' as const, crowM: Math.max(0, Math.round(place.distanceM)) }
             : null,
-        verificationStatus: (place.wikipedia || place.source !== 'WEB_TOURISM' ? 'VERIFIED' : 'PARTIAL') as 'VERIFIED' | 'PARTIAL',
+        verificationStatus:
+          place.source === 'CATALOG'
+            ? 'VERIFIED'
+            : place.source === 'GOOGLE_PLACES'
+            ? 'PARTIAL'
+            : 'PARTIAL',
         sourceLinks: place.matchedSignals.slice(0, 4).map((s) => ({
           platform: s.platform,
           title: s.title,

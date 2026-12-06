@@ -208,6 +208,22 @@ export default function PlaceDossierPage() {
       })
     : 'UNKNOWN';
 
+  const confidenceLabel = (conf: 'SOURCED' | 'PARTIAL' | 'UNVERIFIED', lang: 'en' | 'ta') => {
+    if (conf === 'SOURCED') return lang === 'ta' ? 'சரிபார்க்கப்பட்டது' : 'Verified';
+    if (conf === 'PARTIAL') return lang === 'ta' ? 'முறைகளில் சரிபார்க்கப்பட்டது' : 'Partially verified';
+    return lang === 'ta' ? 'சரிபார்க்கப்படாத வழிகாட்டி' : 'Unverified lead';
+  };
+  const confidenceColor = (conf: 'SOURCED' | 'PARTIAL' | 'UNVERIFIED') =>
+    conf === 'SOURCED' ? 'text-[#1d7a4c]' : 'text-[#8e2c1b]';
+  const confidenceIcon = (conf: 'SOURCED' | 'PARTIAL' | 'UNVERIFIED') =>
+    conf === 'SOURCED' ? (
+      <img src="/assets/figma/v2/s6-imgContainer2.svg" alt="" width={9} height={11} />
+    ) : (
+      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 20 20">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.6} d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 001.414-1.414L10 8.586 8.707 7.293z" />
+      </svg>
+    );
+
   const mapsUrl =
     place.accessStatus !== 'RESTRICTED'
       ? `https://www.google.com/maps/dir/?api=1&destination=${place.accessPoint.lat},${place.accessPoint.lon}`
@@ -363,12 +379,12 @@ export default function PlaceDossierPage() {
               <FacetBadge key={facet} facet={facet} lang={language} showDot />
             ))}
             <AccessBadge status={place.accessStatus} lang={language} size="md" />
-            <span className="bg-[#f2efe9] border border-[#e6e1d8] px-3 py-1 rounded-full text-[11.5px] font-medium text-[#153e31] flex items-center gap-1.5 tabular-nums">
-              <img src="/assets/figma/v2/s6-imgContainer2.svg" alt="" width={9} height={11} />
+            <span className={`bg-[#f2efe9] border border-[#e6e1d8] px-3 py-1 rounded-full text-[11.5px] font-medium flex items-center gap-1.5 tabular-nums ${confidenceColor(place.confidence)}`}>
+              {confidenceIcon(place.confidence)}
               <span>
                 {language === 'ta'
-                  ? `கடைசி சரிபார்ப்பு ${verifiedDate} — ${place.verifiedBy}`
-                  : `Verified ${verifiedDate} by ${place.verifiedBy}`}
+                  ? `${confidenceLabel(place.confidence, 'ta')} ${verifiedDate} — ${place.verifiedBy}`
+                  : `${confidenceLabel(place.confidence, 'en')} ${verifiedDate} by ${place.verifiedBy}`}
               </span>
             </span>
           </div>
