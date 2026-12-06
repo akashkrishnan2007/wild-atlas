@@ -202,6 +202,8 @@ export const api = {
     radiusM?: 5000 | 10000 | 15000 | 25000;
     facets?: Facet[];
     limit?: number;
+    /** True for a user-initiated share, which should answer immediately. */
+    explicit?: boolean;
   }) =>
     fetchJson<LocationUpdateResponse>(`${API_BASE}/location/update`, {
       method: 'POST',

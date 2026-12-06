@@ -246,7 +246,11 @@ export const evaluateAndSendTelegramDigest = async (
     }
   }
 
-  const recentlySent = await getRecentlyNotifiedPlaceIds(input.deviceId, 7);
+  // An explicit location share is a direct request: don't hide places that were
+  // part of a recent automatic digest. Passive updates keep the 7-day filter.
+  const recentlySent = input.explicitNearby
+    ? new Set<string>()
+    : await getRecentlyNotifiedPlaceIds(input.deviceId, 7);
   let eligible: RecommendationCandidate[] = candidates.filter(
     (candidate) => !recentlySent.has(candidate.id),
   );
@@ -314,8 +318,10 @@ export const evaluateAndSendTelegramDigest = async (
       hasActiveTrip: activeTrip,
       homeDistanceM: input.explicitNearby ? null : homeDistanceM,
       sentToday: budget.sentToday,
-      lastSentAt: budget.lastSentAt,
-      placeLastSentAt,
+      // Explicit shares should answer immediately even if a digest went out
+      // recently; automatic alerts still respect the 30-minute batch window.
+      lastSentAt: input.explicitNearby ? null : budget.lastSentAt,
+      placeLastSentAt: input.explicitNearby ? null : placeLastSentAt,
       distanceM,
       radiusM: effectiveRadiusM,
       recommendable: true,

@@ -1100,6 +1100,7 @@ export function MapHomeClient() {
               sessionId: started.session.id,
               radiusM: nearbyRadiusRef.current,
               facets: activeFacets.length > 0 ? activeFacets : undefined,
+              explicit: true,
             });
             if (!cancelled) {
               lastSentRef.current = { lat: coords.lat, lon: coords.lon, ts: Date.now() };
@@ -2104,6 +2105,7 @@ export function MapHomeClient() {
         <LocationExplainer
           asModal
           language={language}
+          radiusM={nearbyRadiusM}
           onSuccess={handleLocationSuccess}
           onStartLive={handleStartLive}
           onChooseBaseTown={() => {

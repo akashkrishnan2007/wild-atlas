@@ -11,6 +11,7 @@ interface LocationExplainerProps {
   onChooseBaseTown: () => void;
   onClose?: () => void;
   asModal?: boolean;
+  radiusM?: 5000 | 10000 | 15000 | 25000;
 }
 
 export function LocationExplainer({
@@ -20,6 +21,7 @@ export function LocationExplainer({
   onChooseBaseTown,
   onClose,
   asModal = false,
+  radiusM = 5000,
 }: LocationExplainerProps) {
   const [status, setStatus] = useState<'idle' | 'locating' | 'locating_live' | 'denied'>('idle');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -91,7 +93,8 @@ export function LocationExplainer({
         lon: pos.coords.longitude,
         accuracy: pos.coords.accuracy,
         sessionId: started.session.id,
-        radiusM: 5000,
+        radiusM,
+        explicit: true,
       });
       if (onStartLive) {
         onStartLive(updated, {
@@ -149,7 +152,7 @@ export function LocationExplainer({
       const nearby = await api.nearby({
         lat: pos.coords.latitude,
         lon: pos.coords.longitude,
-        radiusM: 5000,
+        radiusM,
         lang: language,
       });
       onSuccess(nearby, {

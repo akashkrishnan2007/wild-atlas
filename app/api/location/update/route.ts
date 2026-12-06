@@ -28,6 +28,7 @@ const updateSchema = z.object({
   radiusM: z.union([z.literal(5000), z.literal(10000), z.literal(15000), z.literal(25000)]).optional(),
   facets: z.array(z.enum(FACETS)).max(7).optional(),
   limit: z.number().int().min(1).max(60).optional(),
+  explicit: z.boolean().optional(),
 });
 
 export async function POST(request: Request): Promise<Response> {
@@ -154,7 +155,7 @@ export async function POST(request: Request): Promise<Response> {
             lat: body.lat,
             lon: body.lon,
             source: 'PWA',
-            explicitNearby: false,
+            explicitNearby: body.explicit === true,
             trigger: 'DIGEST',
             extraCandidates: places,
             radiusM,
