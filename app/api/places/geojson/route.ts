@@ -3,7 +3,7 @@ import { publicPlace } from '@/db/schema/views';
 import { sql } from 'drizzle-orm';
 import type { PlaceGeoJSONProperties } from '@/lib/types';
 
-export const revalidate = 300; // 5 minutes
+export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
@@ -53,7 +53,9 @@ export async function GET() {
 
     return Response.json(featureCollection, {
       headers: {
-        'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+        // The layer mirrors publishable_place, so it must not outlive an
+        // unpublish decision in a CDN cache.
+        'Cache-Control': 'no-store',
       },
     });
   } catch (error) {
