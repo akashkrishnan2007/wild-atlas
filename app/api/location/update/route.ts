@@ -135,6 +135,8 @@ export async function POST(request: Request): Promise<Response> {
             source: 'PWA',
             explicitNearby: true, // Treat as explicit to bypass some budget checks
             trigger: 'ARRIVAL',
+            extraCandidates: places,
+            radiusM,
           });
           break; // Only one arrival per update
         }
@@ -150,6 +152,8 @@ export async function POST(request: Request): Promise<Response> {
           source: 'PWA',
           explicitNearby: false,
           trigger: 'DIGEST',
+          extraCandidates: places,
+          radiusM,
         })
       : arrivalResult.sent
         ? { sent: true as const, placesCount: 1, topSlug: arrivalResult.placeId ?? '', distanceBand: '0-5' as const }

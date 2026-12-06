@@ -47,8 +47,8 @@ const distanceLabel = (place: DigestPlace, lang: Language): string => {
 const directionsUrl = (place: PlaceCard): string =>
   `https://www.google.com/maps/dir/?api=1&destination=${place.accessPoint.lat},${place.accessPoint.lon}`;
 
-/** Keep the caption under the 900-character budget and the 1024 hard cap. */
-export const clampCaption = (text: string, budget = 900): string => {
+/** Keep the caption under the 1000-character budget and the 1024 hard cap. */
+export const clampCaption = (text: string, budget = 1000): string => {
   if (text.length <= budget) return text;
   const cut = text.slice(0, budget - 1);
   const lastNewline = cut.lastIndexOf('\n');
@@ -95,6 +95,29 @@ const getSocialVideoButtons = (
   return buttons;
 };
 
+const SOCIAL_LINK_LABELS = {
+  YOUTUBE: '▶️ YouTube',
+  INSTAGRAM: '📷 Instagram',
+  FACEBOOK: '📘 Facebook',
+} as const;
+
+/** One clickable video link per platform, rendered inside the digest body. */
+const socialLinksLine = (place: DigestPlace): string => {
+  const links: string[] = [];
+  const seen = new Set<string>();
+
+  for (const video of place.socialVideos ?? []) {
+    if (seen.has(video.platform)) continue;
+    seen.add(video.platform);
+    const label = SOCIAL_LINK_LABELS[video.platform];
+    if (!label) continue;
+    links.push(`<a href="${escapeHtml(video.url)}">${label}</a>`);
+    if (links.length >= 3) break;
+  }
+
+  return links.join(' · ');
+};
+
 export const renderDigest = (
   places: DigestPlace[],
   lang: Language,
@@ -106,13 +129,15 @@ export const renderDigest = (
 
   const lines = places.slice(0, 3).map((place, index) => {
     const name = escapeHtml(placeName(place, lang));
-    const summary = escapeHtml(truncate(place.summary[lang] ?? place.summary.en, 130));
+    const summary = escapeHtml(truncate(place.summary[lang] ?? place.summary.en, 110));
     const historyLine =
       index === 0 && place.historyNote
-        ? `\nHistory: ${escapeHtml(truncate(place.historyNote, 135))}`
+        ? `\nHistory: ${escapeHtml(truncate(place.historyNote, 110))}`
         : '';
     const meta = `${escapeHtml(statusLabel(place, lang))} · ${escapeHtml(distanceLabel(place, lang))}`;
-    return `${index + 1}. <b>${name}</b>\n${summary}${historyLine}\n<i>${meta}</i>`;
+    const social = socialLinksLine(place);
+    const socialLine = social ? `\n${social}` : '';
+    return `${index + 1}. <b>${name}</b>\n${summary}${historyLine}\n<i>${meta}</i>${socialLine}`;
   });
 
   // Add pinned location info for top place
@@ -163,12 +188,17 @@ export const renderDigest = (
 
   if (publicSite) {
     for (const place of places.slice(1, 3)) {
-      keyboard.inline_keyboard.push([
+      const row: Array<{ text: string; url: string }> = [
         {
           text: lang === 'en' ? `Open ${placeName(place, 'en')}` : `திற ${placeName(place, 'ta')}`,
           url: `${siteUrl()}/place/${place.slug}`,
         },
-      ]);
+      ];
+      for (const button of getSocialVideoButtons(place, lang)) {
+        row.push(button);
+        if (row.length >= 4) break;
+      }
+      keyboard.inline_keyboard.push(row);
     }
   }
 

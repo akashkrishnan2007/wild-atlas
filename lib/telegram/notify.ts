@@ -15,6 +15,7 @@ import { logEvent } from '@/lib/logger';
 import { searchPlacesNearby, toNearbyPlaceCard } from '@/lib/places/google-places';
 import { getLocationWikipediaHistory } from '@/lib/social/wikipedia';
 import type { Facet, Language } from '@/lib/taxonomy';
+import type { PlaceCard } from '@/lib/types';
 import { sendMessage } from './api';
 import { evaluateBudget, type BudgetReason } from './budget';
 import { selectTopCandidates, type RecommendationCandidate } from './recommend';
@@ -24,6 +25,78 @@ import { discoverTourismSpotsNearby } from '@/lib/places/web-tourism-discovery';
 import type { WebTourismVideoSignal } from '@/lib/places/web-tourism-discovery';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const normalizePlaceName = (value: string): string =>
+  value
+    .toLowerCase()
+    .replace(/\b(the|sri|shri|arulmigu)\b/g, ' ')
+    .replace(/[^a-z0-9]/g, '');
+
+export const candidateFromPlace = (
+  place: PlaceCard,
+  center: { lat: number; lon: number },
+): RecommendationCandidate => {
+  const distanceM =
+    place.distance?.kind === 'CROW'
+      ? place.distance.crowM
+      : haversineMeters(center, place.accessPoint);
+  const gem = place.hiddenGemScore ?? 55;
+  return {
+    ...place,
+    id: place.slug,
+    distanceM,
+    obscurityScore: Math.min(1, Math.max(0, gem / 100)),
+    narrativeScore: Math.min(1, place.summary.en.length / 180),
+    risingScore: place.verificationStatus === 'VERIFIED' ? 0.8 : 0.5,
+  };
+};
+
+/**
+ * Matches a radius place to its own web/social discovery spot (by name or proximity)
+ * and merges any source video links already attached to the place card.
+ */
+export const socialVideosForPlace = (
+  place: PlaceCard,
+  webSpots: Array<{
+    name: string;
+    lat: number;
+    lon: number;
+    videos: WebTourismVideoSignal[];
+  }>,
+): WebTourismVideoSignal[] => {
+  const key = normalizePlaceName(place.name.en);
+  const matched = webSpots.find((spot) => {
+    const spotKey = normalizePlaceName(spot.name);
+    if (
+      key.length >= 4 &&
+      (spotKey === key || spotKey.includes(key) || key.includes(spotKey))
+    ) {
+      return true;
+    }
+    return haversineMeters(place.accessPoint, { lat: spot.lat, lon: spot.lon }) <= 250;
+  });
+
+  const videos: WebTourismVideoSignal[] = [];
+  const seen = new Set<string>();
+  const push = (video: WebTourismVideoSignal): void => {
+    if (!video.url || seen.has(video.url)) return;
+    seen.add(video.url);
+    videos.push(video);
+  };
+
+  for (const video of matched?.videos ?? []) push(video);
+  for (const link of place.sourceLinks ?? []) {
+    push({
+      platform: link.platform,
+      title: link.title,
+      url: link.url,
+      thumbnailUrl: link.thumbnailUrl ?? null,
+      channelTitle: link.channelOrHandle ?? null,
+    });
+  }
+
+  return videos.slice(0, 6);
+};
 
 export type DigestSource = 'TELEGRAM' | 'TELEGRAM_LIVE' | 'PWA';
 
@@ -37,6 +110,10 @@ export type NotifyDigestInput = {
   explicitNearby?: boolean;
   /** What triggered this notification */
   trigger?: 'DIGEST' | 'ARRIVAL' | 'SEARCH' | 'RADIUS_EXPAND';
+  /** Merged map places (DB + Google + web/social) so the digest matches the visible radius. */
+  extraCandidates?: PlaceCard[];
+  /** Effective radius of the live-location request; defaults to the saved preference. */
+  radiusM?: number;
 };
 
 export type NotifyDigestResult =
@@ -125,14 +202,49 @@ export const evaluateAndSendTelegramDigest = async (
   }
 
   const facets = (preference.facets ?? []) as Facet[];
-  const candidates = await getNearbyCandidates({
+  const effectiveRadiusM = input.radiusM ?? preference.radius_m;
+  const candidates: RecommendationCandidate[] = await getNearbyCandidates({
     lat: input.lat,
     lon: input.lon,
-    radiusM: preference.radius_m,
+    radiusM: effectiveRadiusM,
     facets,
     timezone: preference.timezone,
     limit: 20,
   });
+
+  // Include the same web/social spots that the map shows, so a radius digest is
+  // not limited to the small DB catalog. DB candidates come first and keep their
+  // UUID ids (needed for route distance + notification history).
+  if (input.extraCandidates?.length) {
+    for (const place of input.extraCandidates) {
+      const distanceM = haversineMeters(
+        { lat: input.lat, lon: input.lon },
+        place.accessPoint,
+      );
+      if (distanceM > effectiveRadiusM) continue;
+
+      const key = normalizePlaceName(place.name.en);
+      const duplicate = candidates.some((candidate) => {
+        const candidateKey = normalizePlaceName(candidate.name.en);
+        if (
+          key.length >= 4 &&
+          (candidateKey === key ||
+            candidateKey.includes(key) ||
+            key.includes(candidateKey))
+        ) {
+          return true;
+        }
+        return (
+          haversineMeters(candidate.accessPoint, place.accessPoint) <= 250
+        );
+      });
+      if (!duplicate) {
+        candidates.push(
+          candidateFromPlace(place, { lat: input.lat, lon: input.lon }),
+        );
+      }
+    }
+  }
 
   const recentlySent = await getRecentlyNotifiedPlaceIds(input.deviceId, 7);
   let eligible: RecommendationCandidate[] = candidates.filter(
@@ -143,7 +255,7 @@ export const evaluateAndSendTelegramDigest = async (
     const gpNearby = await searchPlacesNearby(
       input.lat,
       input.lon,
-      preference.radius_m,
+      effectiveRadiusM,
       undefined,
       undefined,
       'DISTANCE',
@@ -168,7 +280,7 @@ export const evaluateAndSendTelegramDigest = async (
 
   const ranked = selectTopCandidates(
     eligible,
-    { facets, radiusM: preference.radius_m },
+    { facets, radiusM: effectiveRadiusM },
     3,
   );
 
@@ -205,7 +317,7 @@ export const evaluateAndSendTelegramDigest = async (
       lastSentAt: budget.lastSentAt,
       placeLastSentAt,
       distanceM,
-      radiusM: preference.radius_m,
+      radiusM: effectiveRadiusM,
       recommendable: true,
       timezone: preference.timezone,
     });
@@ -233,18 +345,21 @@ export const evaluateAndSendTelegramDigest = async (
     () => null,
   );
 
-  // Fetch social videos for the top winner (cached, best-effort)
-  let socialVideos: WebTourismVideoSignal[] = [];
+  // Fetch web/social discovery so every digest place can carry its own video links.
+  let webSpots: Array<{
+    name: string;
+    lat: number;
+    lon: number;
+    videos: WebTourismVideoSignal[];
+  }> = [];
   try {
     const webDiscovery = await discoverTourismSpotsNearby({
       lat: input.lat,
       lon: input.lon,
-      radiusM: preference.radius_m,
+      radiusM: effectiveRadiusM,
       facets,
     });
-    if (webDiscovery.spots.length > 0) {
-      socialVideos = webDiscovery.spots[0].videos ?? [];
-    }
+    webSpots = webDiscovery.spots;
   } catch {
     // Ignore errors, social videos are optional
   }
@@ -254,7 +369,7 @@ export const evaluateAndSendTelegramDigest = async (
     distanceBand: distanceBand(winner.distanceM),
     distanceM: winner.distanceM,
     historyNote: idx === 0 ? topWiki?.historyExcerpt ?? topWiki?.summary ?? null : null,
-    socialVideos: idx === 0 ? socialVideos : undefined,
+    socialVideos: socialVideosForPlace(winner, webSpots),
   }));
   const { text, keyboard } = renderDigest(digestPlaces, lang);
   const sent = await sendMessage({ chatId: input.chatId, text, replyMarkup: keyboard });
