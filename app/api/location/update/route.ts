@@ -96,7 +96,9 @@ export async function POST(request: Request): Promise<Response> {
 
     // Arrival detection: check if user is very close to a place (< 500m road / 200m crow-flies)
     // and hasn't been notified about it in 7 days
-    let arrivalResult: { sent: boolean; placeId?: string } = { sent: false };
+    let arrivalResult: Awaited<
+      ReturnType<typeof evaluateAndSendTelegramDigest>
+    > | null = null;
     if (chatId && places.length > 0) {
       const recentlyNotified = await getRecentlyNotifiedPlaceIds(device.id, 7);
       const arrivalThresholdM = 500; // road distance threshold for "arrival"
@@ -143,21 +145,21 @@ export async function POST(request: Request): Promise<Response> {
       }
     }
 
-    const telegram = chatId && !arrivalResult.sent
-      ? await evaluateAndSendTelegramDigest({
-          deviceId: device.id,
-          chatId,
-          lat: body.lat,
-          lon: body.lon,
-          source: 'PWA',
-          explicitNearby: false,
-          trigger: 'DIGEST',
-          extraCandidates: places,
-          radiusM,
-        })
-      : arrivalResult.sent
-        ? { sent: true as const, placesCount: 1, topSlug: arrivalResult.placeId ?? '', distanceBand: '0-5' as const }
-        : { sent: false as const, reason: 'NOT_LINKED' as const };
+    const telegram = chatId
+      ? arrivalResult?.sent
+        ? arrivalResult
+        : await evaluateAndSendTelegramDigest({
+            deviceId: device.id,
+            chatId,
+            lat: body.lat,
+            lon: body.lon,
+            source: 'PWA',
+            explicitNearby: false,
+            trigger: 'DIGEST',
+            extraCandidates: places,
+            radiusM,
+          })
+      : { sent: false as const, reason: 'NOT_LINKED' as const };
 
     const response = jsonResponse(
       {
