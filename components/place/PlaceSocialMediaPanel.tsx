@@ -239,7 +239,7 @@ export function PlaceSocialMediaPanel({
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="size-[6px] rounded-full bg-[#c98212] shrink-0" />
           <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.08em] text-[#525650] truncate">
-            {language === 'ta' ? 'சமூக ஊடகம்' : 'Social trending'}
+            {language === 'ta' ? 'சமூக ஊடகம்' : 'Social exploration'}
           </span>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">

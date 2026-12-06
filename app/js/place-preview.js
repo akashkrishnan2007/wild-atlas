@@ -402,9 +402,9 @@
             })
             .filter((spot) => spot !== null);
 
-          // Sort by hiddenGemScore descending to get the "hidden gems" first
+          // Sort by explorationSpotScore descending to get the "exploration spots" first
           const sorted = spots.sort(
-            (a, b) => b.hiddenGemScore - a.hiddenGemScore
+            (a, b) => b.explorationSpotScore - a.explorationSpotScore
           );
 
           // Return top 6, but ensure we have variety - if too many same type, limit
@@ -455,7 +455,7 @@
         <div class="p-4 text-center text-gray-500 text-sm">
           <span>No hidden spots found near this location.</span>
           <br />
-          <span class="text-xs">This area may not have documented hidden gems yet.</span>
+          <span class="text-xs">This area may not have documented exploration spots yet.</span>
         </div>
       `;
       return;

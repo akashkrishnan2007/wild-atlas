@@ -99,7 +99,7 @@ export function AppShell({
 
   return (
     <div className="min-h-screen flex flex-col bg-[#faf8f4] text-[#181917] font-sans">
-      {/* S1 Adventure Header - Enhanced with subtle depth */}
+      {/* S1 Exploration Header - Enhanced with subtle depth */}
       <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-[#e6e1d8]">
         <div className="atlas-container h-[64px] flex items-center justify-between gap-3 lg:gap-6">
           <Link href="/" className="flex flex-col shrink-0 no-underline group">
@@ -162,11 +162,11 @@ export function AppShell({
               })}
             </nav>
 
-            {/* Adventure CTA Button - NEW for rider/traveler engagement */}
+            {/* Exploration CTA Button - NEW for rider/traveler engagement */}
             <Link
               href="/search"
-              title="Start a new adventure"
-              aria-label="Start a new adventure"
+              title="Start a new exploration"
+              aria-label="Start a new exploration"
               className="size-[36px] rounded-full bg-[#e87947] hover:bg-[#d56e3b] flex items-center justify-center shrink-0 transition-all duration-200 atlas-ease atlas-shadow-flat hover:scale-[1.03]"
             >
               <svg

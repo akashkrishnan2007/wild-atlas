@@ -4,7 +4,7 @@ import { forwardRef, ButtonHTMLAttributes } from 'react';
 import { figma } from './design-tokens';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'radio' | 'radio-active' | 'chip' | 'chip-selected' | 'chip-filter' | 'filter-active' | 'filter-btn' | 'adventure' | 'social' | 'load-more' | 'nav' | 'back';
+  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'radio' | 'radio-active' | 'chip' | 'chip-selected' | 'chip-filter' | 'filter-active' | 'filter-btn' | 'social' | 'load-more' | 'nav' | 'back';
   size?: 'sm' | 'md' | 'lg' | 'xl' | 'icon-sm' | 'icon-md' | 'icon-lg' | 'filter-btn' | 'modal-btn';
   loading?: boolean;
   selected?: boolean;
@@ -259,7 +259,7 @@ const buttonBaseStyles: Record<string, React.CSSProperties> = {
     justifyContent: 'center',
   },
   // NEW: Adventurous CTA button
-  adventure: {
+  exploration: {
     fontFamily: 'Fraunces, Georgia, serif',
     fontWeight: 700,
     fontSize: '14px',
@@ -397,7 +397,7 @@ export interface ChipProps {
   onClick?: () => void;
   removable?: boolean;
   onRemove?: () => void;
-  variant?: 'default' | 'success' | 'warning' | 'info' | 'filter' | 'filter-selected' | 'adventure';
+  variant?: 'default' | 'success' | 'warning' | 'info' | 'filter' | 'filter-selected' | 'exploration';
   icon?: React.ReactNode;
   count?: number;
   pill?: boolean;
@@ -513,7 +513,7 @@ const chipBaseStyles: Record<string, React.CSSProperties> = {
     transition: 'all 200ms cubic-bezier(0.22, 1, 0.36, 1)',
   },
   // NEW: Adventurous chip for place tags
-  adventure: {
+  exploration: {
     background: 'linear-gradient(135deg, #ffe8e0 0%, #f4a279 100%)',
     color: '#c45a28',
     border: '1px solid #e87947',
@@ -701,8 +701,8 @@ const facetColors: Record<string, { bg: string; text: string; border: string; do
   INDUSTRIAL: { bg: '#f2efe9', text: '#45433c', border: '#dfdbd2', dotColor: '#5c5a52' },
   URBAN: { bg: '#eef1f8', text: '#2e3d59', border: '#d5dced', dotColor: '#425578' },
   DARK_HISTORY: { bg: '#f3f0ec', text: '#4a3d39', border: '#e0dad3', dotColor: '#614f49' },
-  // New adventure facet
-  ADVENTURE: { bg: '#fff4f0', text: '#e87947', border: '#e87947', dotColor: '#c45a28' },
+  // New exploration facet
+  EXPLORATION: { bg: '#fff4f0', text: '#e87947', border: '#e87947', dotColor: '#c45a28' },
 };
 
 export function FacetChip({ facet, selected, onClick, count }: FacetChipProps) {

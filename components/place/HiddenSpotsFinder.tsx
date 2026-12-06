@@ -210,7 +210,7 @@ export function HiddenSpotsFinder({
           placeholder={
             language === 'ta'
               ? `${name} அருகில் மறைவான இடங்களைத் தேடுங்கள்`
-              : `Search hidden gems near ${name}`
+              : `Search exploration spots near ${name}`
           }
           aria-label={`Search hidden spots near ${name}`}
           className="h-[36px] w-full rounded-[8px] border border-[#d9d2c6] bg-white pl-8 pr-[48px] text-[11.5px] font-medium text-[#181917] outline-none placeholder:text-[#8b8f87] focus:border-[#153e31] focus:ring-1 focus:ring-[#153e31]/20"
@@ -269,7 +269,7 @@ export function HiddenSpotsFinder({
             <p className="text-[11px] leading-[1.5] text-[#525650]">
               {language === 'ta'
                 ? `${name} அருகில் மறைவான இடங்கள் இன்னும் பட்டியலிடப்படவில்லை.`
-                : `No hidden gems indexed around ${name} yet. Search the live platforms:`}
+                : `No exploration spots indexed around ${name} yet. Search the live platforms:`}
             </p>
             <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
               {socialLinks.map((link) => (

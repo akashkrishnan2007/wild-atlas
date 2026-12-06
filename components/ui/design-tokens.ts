@@ -56,10 +56,10 @@ export const figma = {
       restricted: '#c53924',
       restrictedBg: '#fbe9e5',
       restrictedText: '#8e2c1b',
-      // Adventurous semantic
-      adventure: '#e87947',
-      adventureBg: '#fff4f0',
-      adventureText: '#c45a28',
+      // Exploratory semantic
+      exploration: '#e87947',
+      explorationBg: '#fff4f0',
+      explorationText: '#c45a28',
     },
     // Facets
     facets: {
@@ -70,7 +70,7 @@ export const figma = {
       INDUSTRIAL: { bg: '#eeece6', text: '#45433c', border: '#d9d5cc', dot: '#5c5a52' },
       URBAN: { bg: '#e9edf5', text: '#2e3d59', border: '#cad3e5', dot: '#425578' },
       DARK_HISTORY: { bg: '#efece8', text: '#4a3d39', border: '#dcd6cf', dot: '#614f49' },
-      ADVENTURE: { bg: '#fff4f0', text: '#e87947', border: '#e87947', dot: '#c45a28' },
+      EXPLORATION: { bg: '#fff4f0', text: '#e87947', border: '#e87947', dot: '#c45a28' },
     },
     // Access statuses
     access: {

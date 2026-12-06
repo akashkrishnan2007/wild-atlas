@@ -1,15 +1,15 @@
 /**
  * Wild Atlas Revamped Design Tokens
- * Award-winning UI redesign for adventurous riders and travelers
+ * Award-winning UI exploration for riders and travelers
  * Developed by senior and junior designers
  * 
- * This token file introduces a richer, more adventurous visual language
+ * This token file introduces a richer, more exploration visual language
  * while maintaining the core brand identity and all existing UX functionality.
  */
 
 export const figma = {
   colors: {
-    // Primary brand - kept from original, represents the heart of adventure
+    // Primary brand - kept from original, represents the heart of exploration
     brand: {
       primary: '#153e31',
       primaryHover: '#0e2c22',
@@ -66,10 +66,10 @@ export const figma = {
       restrictedBg: '#fbe9e5',
       restrictedText: '#8e2c1b',
       restrictedBorder: '#f2c6bc',
-      // New semantic for adventure
-      adventure: '#e87947',
-      adventureBg: '#fff4f0',
-      adventureText: '#c45a28',
+      // New semantic for exploration
+      exploration: '#e87947',
+      explorationBg: '#fff4f0',
+      explorationText: '#c45a28',
     },
     // Facets - kept and refined with new backgrounds
     facets: {
@@ -80,8 +80,8 @@ export const figma = {
       INDUSTRIAL: { bg: '#eeece6', text: '#45433c', border: '#d9d5cc', dot: '#5c5a52' },
       URBAN: { bg: '#e9edf5', text: '#2e3d59', border: '#cad3e5', dot: '#425578' },
       DARK_HISTORY: { bg: '#efece8', text: '#4a3d39', border: '#dcd6cf', dot: '#614f49' },
-      // New adventure facet
-      ADVENTURE: { bg: '#fff4f0', text: '#e87947', border: '#e87947', dot: '#c45a28' },
+      // New exploration facet
+      EXPLORATION: { bg: '#fff4f0', text: '#e87947', border: '#e87947', dot: '#c45a28' },
     },
     // Access statuses - refined
     access: {

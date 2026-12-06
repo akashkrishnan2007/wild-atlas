@@ -23,9 +23,9 @@
   --color-border: #e6e1d8;
   --color-input: #e6e1d8;
   --color-ring: #153e31;
-  --color-adventure: #e87947;
-  --color-adventure-bg: #fff4f0;
-  --color-adventure-foreground: #c45a28;
+  --color-exploration: #e87947;
+  --color-exploration-bg: #fff4f0;
+  --color-exploration-foreground: #c45a28;
   --radius: 0.625rem;
 
   --font-display: 'Fraunces', Georgia, serif;
@@ -113,11 +113,11 @@
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
   }
 
-  .atlas-shadow-adventure {
+  .atlas-shadow-exploration {
     box-shadow: 0 4px 20px rgba(232, 121, 71, 0.3);
   }
 
-  .atlas-shadow-adventure-strong {
+  .atlas-shadow-exploration-strong {
     box-shadow: 0 8px 30px rgba(232, 121, 71, 0.4);
   }
 
@@ -146,32 +146,32 @@
     }
   }
 
-  /* NEW: Adventurous border utilities */
-  .border-adventure {
+  /* NEW: Exploration border utilities */
+  .border-exploration {
     border-color: #e87947;
   }
 
-  .border-adventure-light {
+  .border-exploration-light {
     border-color: #f4a279;
   }
 
-  .bg-adventure {
+  .bg-exploration {
     background: linear-gradient(135deg, #ffe8e0 0%, #f4a279 100%);
   }
 
-  .bg-adventure-subtle {
+  .bg-exploration-subtle {
     background: #fff4f0;
   }
 
-  .bg-gradient-adventure {
+  .bg-gradient-exploration {
     background: linear-gradient(135deg, #e87947 0%, #c45a28 100%);
   }
 
-  .text-adventure {
+  .text-exploration {
     color: #e87947;
   }
 
-  .text-adventure-light {
+  .text-exploration-light {
     color: #f4a279;
   }
 
@@ -179,15 +179,15 @@
     background-color: #ffffff;
   }
 
-  .hover\:bg-adventure-hover:hover {
+  .hover\:bg-exploration-hover:hover {
     background: linear-gradient(135deg, #ffd0c5 0%, #f4a279 100%);
   }
 
-  .hover\:text-adventure-hover:hover {
+  .hover\:text-exploration-hover:hover {
     color: #f4a279;
   }
 
-  .focus-visible\:outline-adventure:focus-visible {
+  .focus-visible\:outline-exploration:focus-visible {
     outline: 2px solid #e87947;
     outline-offset: 2px;
   }

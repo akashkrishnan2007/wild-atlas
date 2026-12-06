@@ -38,7 +38,7 @@ const main = async (): Promise<void> => {
       (access_point IS NOT NULL) AS has_access_point,
       access_status, confidence, season_start_month, season_end_month,
       cultural_status, narrative_score, last_verified_at,
-      publish_site_coordinates, authored_by, reviewed_by
+      publish_site_coordinates, authored_by, reviewed_by, tamil_reviewed_by
     FROM place
     ORDER BY slug
     LIMIT 1000

@@ -10,7 +10,7 @@ const accessBadgeStyles: Record<string, { bg: string; text: string; dot: string;
   RESTRICTED: { bg: '#fbe9e5', text: '#8e2c1b', dot: '#c53924', border: '#f2c6bc' },
   CLOSED: { bg: '#eceae4', text: '#4a4d48', dot: '#747872', border: '#d7d4cc' },
   UNKNOWN: { bg: '#f2efe9', text: '#525650', dot: '#7d8179', border: '#e6e1d8' },
-  ADVENTURE: { bg: '#fff4f0', text: '#e87947', dot: '#c45a28', border: '#e87947' },
+  EXPLORATION: { bg: '#fff4f0', text: '#e87947', dot: '#c45a28', border: '#e87947' },
 };
 
 function getAccessBadgeStyle(status: AccessBadgeState): { bg: string; text: string; dot: string; border: string } {
@@ -31,8 +31,8 @@ export function AccessBadge({
 
   const statusKey = String(status);
   let label: string;
-  if (statusKey === 'ADVENTURE') {
-    label = lang === 'ta' ? 'غامض' : 'ADVENTURE';
+  if (statusKey === 'EXPLORATION') {
+    label = lang === 'ta' ? 'غامض' : 'EXPLORATION';
   } else if (statusKey === 'UNKNOWN') {
     label = lang === 'ta'
       ? 'தெரியவில்லை'
@@ -77,7 +77,7 @@ const facetStyles: Record<string, { bg: string; text: string; border: string }> 
   INDUSTRIAL: { bg: '#f2efe9', text: '#45433c', border: '#dfdbd2' },
   URBAN: { bg: '#eef1f8', text: '#2e3d59', border: '#d5dced' },
   DARK_HISTORY: { bg: '#f3f0ec', text: '#4a3d39', border: '#e0dad3' },
-  ADVENTURE: { bg: '#fff4f0', text: '#e87947', border: '#e87947' },
+  EXPLORATION: { bg: '#fff4f0', text: '#e87947', border: '#e87947' },
 };
 
 function getFacetStyle(facet: Facet): { bg: string; text: string; border: string } {
