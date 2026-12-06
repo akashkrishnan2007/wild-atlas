@@ -9,12 +9,13 @@
 node_modules
 
 # Standalone Playwright test project (not part of the Next.js app)
-playwright-test
+/playwright-test
 
-# Local scratch scripts
-list-tables.js
-query
-run-migrate.js
-start
-test-db.js
-app/js/place-preview.js
+# Local scratch scripts (leading slash keeps these anchored to the repo root,
+# so directories like app/api/location/start are still deployed)
+/list-tables.js
+/query
+/run-migrate.js
+/start
+/test-db.js
+/app/js/place-preview.js
