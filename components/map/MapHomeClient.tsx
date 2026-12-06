@@ -876,7 +876,7 @@ export function MapHomeClient() {
     // A base-town change is an explicit search: send the linked Telegram chat a
     // concise digest with the nearby spots and their social video links.
     if (next.baseTown && next.baseTown !== activeBaseTown) {
-      api.telegramDigest({ town: next.baseTown, radiusM: 25000 }).catch(() => {});
+      api.telegramDigest({ town: next.baseTown }).catch(() => {});
     }
 
     const params = new URLSearchParams();
