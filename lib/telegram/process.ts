@@ -13,16 +13,19 @@ import {
   renderNearbyPrompt,
   renderNoPlaces,
   renderPlanningMode,
+  renderRadiusNoPlaces,
   renderSettings,
   renderUnlinked,
   renderWelcome,
 } from './templates';
 import type { Language } from '@/lib/taxonomy';
+import { decodeGeohash } from '@/lib/geo';
 import { getPlaceIdBySlug, insertSuppressedPlace } from '@/db/queries/telegram';
 import {
   ensurePreference,
   getPreferenceForTelegram,
   getPreferences,
+  type PreferenceRow,
   updatePreferences,
 } from '@/db/queries/preferences';
 import { stopLocationSession, touchLocationSession } from '@/db/queries/location';
@@ -40,6 +43,20 @@ const send = async (
 
 const languageOf = (preference: { language: Language } | null): Language =>
   preference?.language ?? 'ta';
+
+const LAST_SEARCH_TTL_MS = 24 * 60 * 60 * 1000;
+
+/** Uses only the coarse ~5 km cell saved for the last search. */
+const lastSearchCenter = (
+  preference: PreferenceRow | null,
+): { lat: number; lon: number } | null => {
+  if (!preference?.last_search_geohash5 || !preference.last_search_at) return null;
+  const searchedAt = new Date(preference.last_search_at).getTime();
+  if (!Number.isFinite(searchedAt) || Date.now() - searchedAt > LAST_SEARCH_TTL_MS) {
+    return null;
+  }
+  return decodeGeohash(preference.last_search_geohash5);
+};
 
 export const processTelegramUpdate = async (update: TelegramUpdate): Promise<void> => {
   if (!isPrivateChat(update)) {
@@ -142,22 +159,52 @@ export const processTelegramUpdate = async (update: TelegramUpdate): Promise<voi
       }
       await ensurePreference(connection.deviceId, lang);
       const updated = await updatePreferences(connection.deviceId, { radiusM: radius });
-      if (updated.status === 'ok') {
+      if (updated.status !== 'ok') break;
+
+      // Re-run the last shared location at the new radius instead of sending
+      // only a settings confirmation. The cell is coarse (~5 km) and short-lived.
+      const preference = await getPreferenceForTelegram(connection.deviceId);
+      const lastSearch = lastSearchCenter(preference);
+      if (lastSearch) {
+        const result = await evaluateAndSendTelegramDigest({
+          deviceId: connection.deviceId,
+          chatId,
+          lat: lastSearch.lat,
+          lon: lastSearch.lon,
+          source: 'TELEGRAM',
+          explicitNearby: true,
+          trigger: 'SEARCH',
+          radiusM: radius,
+        });
+        if (result.sent) break;
+        if (result.reason === 'NO_PLACES' || result.reason === 'OUTSIDE_RADIUS') {
+          await send(chatId, renderRadiusNoPlaces(radius, lang));
+          break;
+        }
+      }
+
+      await send(
+        chatId,
+        renderSettings(
+          {
+            radiusM: updated.preferences.radiusM,
+            notificationsEnabled: updated.preferences.notificationsEnabled,
+            digestMode: updated.preferences.digestMode,
+            quietStart: updated.preferences.quietStart,
+            quietEnd: updated.preferences.quietEnd,
+            pausedUntil: updated.preferences.pausedUntil,
+            language: updated.preferences.language,
+            linked: updated.preferences.telegram.linked,
+          },
+          lang,
+        ),
+      );
+      if (!lastSearch) {
         await send(
           chatId,
-          renderSettings(
-            {
-              radiusM: updated.preferences.radiusM,
-              notificationsEnabled: updated.preferences.notificationsEnabled,
-              digestMode: updated.preferences.digestMode,
-              quietStart: updated.preferences.quietStart,
-              quietEnd: updated.preferences.quietEnd,
-              pausedUntil: updated.preferences.pausedUntil,
-              language: updated.preferences.language,
-              linked: updated.preferences.telegram.linked,
-            },
-            lang,
-          ),
+          lang === 'en'
+            ? 'Share a one-time location with /nearby and I will send nearby places at this radius.'
+            : 'ஒரு முறை இருப்பிடத்தை /nearby மூலம் பகிருங்கள்; இந்த ஆரத்திற்குள் உள்ள இடங்களை அனுப்புவேன்.',
         );
       }
       break;

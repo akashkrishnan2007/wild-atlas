@@ -29,6 +29,9 @@ export const preference = pgTable('preference', {
   pausedUntil: timestamp('paused_until', { withTimezone: true }),
   lastDigestAt: timestamp('last_digest_at', { withTimezone: true }),
   lastDigestGeohash5: text('last_digest_geohash5'),
+  /** Coarse 5 km cell of the last Telegram/website search, used by /radius retries. */
+  lastSearchGeohash5: text('last_search_geohash5'),
+  lastSearchAt: timestamp('last_search_at', { withTimezone: true }),
   notifyOnArrival: boolean('notify_on_arrival').notNull().default(true),
   notifyOnSearch: boolean('notify_on_search').notNull().default(true),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

@@ -22,6 +22,8 @@ export type PreferenceRow = {
   paused_until: Date | string | null;
   last_digest_at: Date | string | null;
   last_digest_geohash5: string | null;
+  last_search_geohash5: string | null;
+  last_search_at: Date | string | null;
   notify_on_arrival: boolean;
   notify_on_search: boolean;
   updated_at: Date | string;
@@ -74,6 +76,7 @@ const getPreferenceRow = async (deviceId: string): Promise<PreferenceRow | null>
       quiet_start, quiet_end, timezone,
       notifications_enabled, digest_mode, paused_until,
       last_digest_at, last_digest_geohash5,
+      last_search_geohash5, last_search_at,
       notify_on_arrival, notify_on_search,
       updated_at
     FROM preference
@@ -274,6 +277,22 @@ export const recordDigest = async (
     SET last_digest_at = now(),
         last_digest_geohash5 = ${geohash5},
         updated_at = now()
+    WHERE device_id = ${deviceId}::uuid
+  `);
+};
+
+/**
+ * Stores only a coarse ~5 km cell of the last search so /radius can re-run it
+ * without keeping exact coordinates.
+ */
+export const recordSearchCell = async (
+  deviceId: string,
+  geohash5: string,
+): Promise<void> => {
+  await db.execute(sql`
+    UPDATE preference
+    SET last_search_geohash5 = ${geohash5},
+        last_search_at = now()
     WHERE device_id = ${deviceId}::uuid
   `);
 };

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ensureHomeGeohash } from '@/db/queries/devices';
 import { deactivateChatConnection } from '@/db/queries/location';
-import { ensurePreference, getPreferenceForTelegram, recordDigest } from '@/db/queries/preferences';
+import { ensurePreference, getPreferenceForTelegram, recordDigest, recordSearchCell } from '@/db/queries/preferences';
 import {
   getLastNotificationAt,
   getNotificationBudget,
@@ -23,7 +23,7 @@ import { sendMessage } from './api';
 import { evaluateBudget, type BudgetReason } from './budget';
 import { selectTopCandidates, type RecommendationCandidate } from './recommend';
 import { routeDistanceMeters } from './route';
-import { renderDigest, type DigestPlace } from './templates';
+import { renderDigest, renderUnverifiedOnly, type DigestPlace } from './templates';
 import {
   discoverTourismSpotsNearby,
   mergeNearbyDiscovery,
@@ -32,6 +32,7 @@ import type {
   WebTourismSpot,
   WebTourismVideoSignal,
 } from '@/lib/places/web-tourism-discovery';
+import type { UnverifiedDiscoverySpot } from '@/lib/types';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -129,8 +130,9 @@ export type NotifyDigestResult =
   | {
       sent: true;
       placesCount: number;
-      topSlug: string;
-      distanceBand: string;
+      topSlug?: string;
+      distanceBand?: string;
+      unverifiedCount?: number;
       platforms: { youtube: number; instagram: number; facebook: number };
     }
   | {
@@ -198,7 +200,7 @@ export const evaluateAndSendTelegramDigest = async (
   if (trigger === 'ARRIVAL' && !preference.notify_on_arrival) {
     return { sent: false, reason: 'NOTIFICATIONS_OFF', language: lang };
   }
-  if (trigger === 'SEARCH' && !preference.notify_on_search) {
+  if (trigger === 'SEARCH' && !input.explicitNearby && !preference.notify_on_search) {
     return { sent: false, reason: 'NOTIFICATIONS_OFF', language: lang };
   }
 
@@ -216,12 +218,17 @@ export const evaluateAndSendTelegramDigest = async (
     return { sent: false, reason: 'OUTSIDE_REGION', language: lang };
   }
 
+  // Keep only a coarse cell so a later /radius can retry the same area without
+  // storing exact coordinates.
+  await recordSearchCell(input.deviceId, encodeGeohash(input.lat, input.lon, 6));
+
   const facets = (preference.facets ?? []) as Facet[];
   const effectiveRadiusM = input.radiusM ?? preference.radius_m;
 
   // Fetch web/social spots once. They feed both the candidate list and the
   // per-place video links, so the bot digest matches the map.
   let webSpots: WebTourismSpot[] = [];
+  let unverifiedSpots: UnverifiedDiscoverySpot[] = [];
   let socialVideos: WebTourismVideoSignal[] = [];
   let areaLabel: string | null = null;
   try {
@@ -232,6 +239,7 @@ export const evaluateAndSendTelegramDigest = async (
       facets,
     });
     webSpots = webDiscovery.spots;
+    unverifiedSpots = webDiscovery.unverifiedSpots;
     socialVideos = webDiscovery.socialVideos;
     areaLabel = webDiscovery.areaLabel;
   } catch {
@@ -299,6 +307,59 @@ export const evaluateAndSendTelegramDigest = async (
     (candidate) => !recentlySent.has(candidate.id),
   );
 
+  /**
+   * A direct location share or /radius can still return unverified video leads
+   * when no verified place matches. They are always labelled as unverified.
+   */
+  const sendUnverifiedOnly = async (): Promise<Extract<
+    NotifyDigestResult,
+    { sent: true }
+  > | null> => {
+    if (!input.explicitNearby || unverifiedSpots.length === 0) return null;
+
+    const { text, keyboard } = renderUnverifiedOnly(unverifiedSpots, lang, {
+      lat: input.lat,
+      lon: input.lon,
+      radiusM: effectiveRadiusM,
+      searchQuery: areaLabel ?? null,
+    });
+    const sent = await sendMessage({ chatId: input.chatId, text, replyMarkup: keyboard });
+    if (!sent.ok) {
+      logEvent('warn', {
+        outcome: 'telegram_unverified_send_failed',
+        reason: sent.reason,
+      });
+      return null;
+    }
+
+    const platforms = { youtube: 0, instagram: 0, facebook: 0 };
+    for (const spot of unverifiedSpots) {
+      for (const link of spot.sourceLinks ?? []) {
+        if (link.platform === 'YOUTUBE') platforms.youtube += 1;
+        else if (link.platform === 'INSTAGRAM') platforms.instagram += 1;
+        else if (link.platform === 'FACEBOOK') platforms.facebook += 1;
+      }
+    }
+
+    await recordDigest(input.deviceId, encodeGeohash(input.lat, input.lon, 5));
+    logEvent('info', {
+      outcome: 'telegram_unverified_sent',
+      kind: input.source,
+      trigger: input.trigger,
+      leads: unverifiedSpots.length,
+      youtube: platforms.youtube,
+      instagram: platforms.instagram,
+      facebook: platforms.facebook,
+    });
+
+    return {
+      sent: true,
+      placesCount: 0,
+      unverifiedCount: unverifiedSpots.length,
+      platforms,
+    };
+  };
+
   if (eligible.length === 0) {
     const gpNearby = await searchPlacesNearby(
       input.lat,
@@ -323,6 +384,8 @@ export const evaluateAndSendTelegramDigest = async (
   }
 
   if (eligible.length === 0) {
+    const unverifiedResult = await sendUnverifiedOnly();
+    if (unverifiedResult) return unverifiedResult;
     return { sent: false, reason: 'NO_PLACES', language: lang };
   }
 
@@ -383,6 +446,8 @@ export const evaluateAndSendTelegramDigest = async (
   }
 
   if (winners.length === 0) {
+    const unverifiedResult = await sendUnverifiedOnly();
+    if (unverifiedResult) return unverifiedResult;
     const reason = mapBudgetReason(firstBlockedReason);
     logEvent('info', {
       outcome: 'telegram_budget_blocked',
@@ -527,12 +592,18 @@ export const evaluateAndSendTelegramDigest = async (
       ...socialSignalsForPlace(winner),
     ],
   }));
-  const { text, keyboard } = renderDigest(digestPlaces, lang, allSocialVideos, {
-    lat: input.lat,
-    lon: input.lon,
-    radiusM: effectiveRadiusM,
-    searchQuery: areaLabel ?? winners[0]?.name.en ?? null,
-  });
+  const { text, keyboard } = renderDigest(
+    digestPlaces,
+    lang,
+    allSocialVideos,
+    {
+      lat: input.lat,
+      lon: input.lon,
+      radiusM: effectiveRadiusM,
+      searchQuery: areaLabel ?? winners[0]?.name.en ?? null,
+    },
+    unverifiedSpots,
+  );
   const sent = await sendMessage({ chatId: input.chatId, text, replyMarkup: keyboard });
 
   if (!sent.ok) {

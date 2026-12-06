@@ -1,6 +1,6 @@
 import { env } from '@/lib/env';
 import { ACCESS_META, type Language } from '@/lib/taxonomy';
-import type { Localized, PlaceCard } from '@/lib/types';
+import type { Localized, PlaceCard, UnverifiedDiscoverySpot } from '@/lib/types';
 import {
   escapeHtml,
   type TelegramKeyboard,
@@ -29,6 +29,17 @@ const placeName = (place: PlaceCard, lang: Language): string =>
 const statusLabel = (place: PlaceCard, lang: Language): string => {
   const meta = ACCESS_META[place.accessStatus];
   return meta ? (lang === 'en' ? meta.en : meta.ta) : place.accessStatus;
+};
+
+/** Only web/social leads can be partial or unverified; DB places are verified. */
+const verificationTag = (place: PlaceCard, lang: Language): string | null => {
+  if (place.verificationStatus === 'UNVERIFIED') {
+    return lang === 'en' ? 'Unverified' : 'சரிபார்க்கப்படாதது';
+  }
+  if (place.verificationStatus === 'PARTIAL') {
+    return lang === 'en' ? 'Partial' : 'பகுதி சரிபார்ப்பு';
+  }
+  return null;
 };
 
 /** Compact distance: `2.1 km`, never a sentence. */
@@ -142,11 +153,27 @@ const socialLinksLine = (place: DigestPlace): string => {
   return links.join(' · ');
 };
 
+const unverifiedHeading = (lang: Language): string =>
+  lang === 'en'
+    ? '⚠️ <b>Unverified leads</b> (check before going)'
+    : '⚠️ <b>சரிபார்க்கப்படாத இடங்கள்</b> (செல்லும் முன் சரிபார்க்கவும்)';
+
+const unverifiedLeadLine = (spot: UnverifiedDiscoverySpot): string => {
+  const sourceUrl = spot.sourceLinks?.find((link) => link.url)?.url;
+  const name = escapeHtml(spot.name);
+  const linkedName = sourceUrl
+    ? `<a href="${escapeHtml(sourceUrl)}">${name}</a>`
+    : name;
+  const category = spot.category ? ` · ${escapeHtml(spot.category)}` : '';
+  return `• ${linkedName}${category}`;
+};
+
 export const renderDigest = (
   places: DigestPlace[],
   lang: Language,
   socialRoundup: WebTourismVideoSignal[] = [],
   context?: DigestContext,
+  unverified: UnverifiedDiscoverySpot[] = [],
 ): { text: string; keyboard: TelegramKeyboard } => {
   const header =
     lang === 'en'
@@ -167,9 +194,10 @@ export const renderDigest = (
   const lines = places.slice(0, 3).map((place, index) => {
     const name = escapeHtml(placeName(place, lang));
     const distance = distanceLabel(place, lang);
-    const meta = distance
-      ? `${escapeHtml(statusLabel(place, lang))} · ${escapeHtml(distance)}`
-      : escapeHtml(statusLabel(place, lang));
+    const meta = [statusLabel(place, lang), distance, verificationTag(place, lang)]
+      .filter((part): part is string => Boolean(part))
+      .map(escapeHtml)
+      .join(' · ');
     const social = socialLinksLine(place);
     const socialLine = social ? `\n${social}` : '';
     return `${index + 1}. <b>${name}</b> · ${meta}${socialLine}`;
@@ -221,6 +249,11 @@ export const renderDigest = (
       : `<a href="${siteUrl()}/method">சரிபார்ப்பு</a> · /stop`;
 
   const blocks = [header, ...lines];
+  if (unverified.length > 0) {
+    blocks.push(
+      [unverifiedHeading(lang), ...unverified.slice(0, 2).map(unverifiedLeadLine)].join('\n'),
+    );
+  }
   if (roundupLine) blocks.push(roundupLine);
   if (searchLine) blocks.push(searchLine);
   if (mapLine) blocks.push(mapLine);
@@ -287,6 +320,72 @@ export const renderDigest = (
   return { text, keyboard };
 };
 
+/** Compact reply when the radius has only unverified video leads. */
+export const renderUnverifiedOnly = (
+  unverified: UnverifiedDiscoverySpot[],
+  lang: Language,
+  context?: DigestContext,
+): { text: string; keyboard: TelegramKeyboard } => {
+  const radiusKm = context?.radiusM ? Math.round(context.radiusM / 1000) : null;
+  const header =
+    lang === 'en'
+      ? `<b>Wild Atlas</b> · no verified place${radiusKm ? ` within ${radiusKm} km` : ' nearby'}`
+      : `<b>வைல்ட் அட்லஸ்</b> · ${
+          radiusKm ? `${radiusKm} கி.மீ தூரத்தில் ` : 'அருகில் '
+        }சரிபார்க்கப்பட்ட இடம் இல்லை`;
+
+  const leads = [
+    unverifiedHeading(lang),
+    ...unverified.slice(0, 3).map(unverifiedLeadLine),
+  ].join('\n');
+
+  const searchTarget = context?.searchQuery?.trim() || '';
+  const searchLinks: string[] = [];
+  for (const platform of SOCIAL_PLATFORMS) {
+    const url = searchTarget ? platformSearchUrl(platform, searchTarget) : null;
+    if (!url) continue;
+    searchLinks.push(`<a href="${escapeHtml(url)}">${SOCIAL_LINK_LABELS[platform]}</a>`);
+  }
+  const searchLine =
+    searchLinks.length > 0
+      ? lang === 'en'
+        ? `🔎 Search: ${searchLinks.join(' · ')}`
+        : `🔎 தேடு: ${searchLinks.join(' · ')}`
+      : '';
+
+  const mapUrl = context
+    ? `${siteUrl()}/map?focusLat=${context.lat}&focusLon=${context.lon}${
+        context.radiusM ? `&radiusM=${context.radiusM}` : ''
+      }`
+    : null;
+  const mapLine = mapUrl
+    ? lang === 'en'
+      ? `🗺 <a href="${escapeHtml(mapUrl)}">Open map with these videos</a>`
+      : `🗺 <a href="${escapeHtml(mapUrl)}">இந்த வீடியோக்களுடன் வரைபடம்</a>`
+    : '';
+
+  const footer =
+    lang === 'en'
+      ? `<a href="${siteUrl()}/method">How we verify</a> · /stop`
+      : `<a href="${siteUrl()}/method">சரிபார்ப்பு</a> · /stop`;
+
+  const blocks = [header, leads];
+  if (searchLine) blocks.push(searchLine);
+  if (mapLine) blocks.push(mapLine);
+  blocks.push(footer);
+  const text = clampCaption(blocks.join('\n\n'));
+
+  const keyboard: TelegramKeyboard = mapUrl
+    ? {
+        inline_keyboard: [
+          [{ text: lang === 'en' ? '🗺 Map' : '🗺 வரைபடம்', url: mapUrl }],
+        ],
+      }
+    : { inline_keyboard: [] };
+
+  return { text, keyboard };
+};
+
 export const renderWelcome = (lang: Language): string =>
   lang === 'en'
     ? '<b>Wild Atlas</b>\nSourced, bilingual dossiers for Coimbatore district and 60 km around it.\n\nLink this chat from the website to receive one digest with up to three places. Use /help for commands.'
@@ -345,8 +444,8 @@ export const renderNearbyPrompt = (lang: Language): {
 } => ({
   text:
     lang === 'en'
-      ? 'Share a one-time location and I will check verified places inside your radius. The coordinate is used once and never stored. A bot cannot start live location; use Attach → Location if you want to share it.'
-      : 'ஒரு முறை இருப்பிடத்தைப் பகிருங்கள்; உங்கள் ஆரத்திற்குள் உள்ள சரிபார்க்கப்பட்ட இடங்களைப் பார்ப்பேன். அந்த இடம் ஒரு முறை மட்டும் பயன்படுத்தப்படும், சேமிக்கப்படாது. போட் நேரடி இருப்பிடத்தைத் தொடங்க முடியாது; பகிர விரும்பினால் Attach → Location பயன்படுத்தவும்.',
+      ? 'Share a one-time location and I will check verified places inside your radius. I keep only a coarse 1 km grid cell for 24 hours so /radius can re-check; exact coordinates are never stored. A bot cannot start live location; use Attach → Location if you want to share it.'
+      : 'ஒரு முறை இருப்பிடத்தைப் பகிருங்கள்; உங்கள் ஆரத்திற்குள் உள்ள சரிபார்க்கப்பட்ட இடங்களைப் பார்ப்பேன். /radius மீண்டும் தேட 1 கி.மீ தோராயமான கட்டத்தை மட்டும் 24 மணி நேரம் வைத்திருப்பேன்; சரியான ஆயத்தொலைவுகள் சேமிக்கப்படாது. போட் நேரடி இருப்பிடத்தைத் தொடங்க முடியாது; பகிர விரும்பினால் Attach → Location பயன்படுத்தவும்.',
   keyboard: {
     keyboard: [[{ text: lang === 'en' ? 'Share one-time location' : 'ஒரு முறை இருப்பிடம் பகிர்', request_location: true }]],
     resize_keyboard: true,
@@ -368,6 +467,14 @@ export const renderNoPlaces = (lang: Language): string =>
   lang === 'en'
     ? 'No verified place matched inside your radius right now. Try /radius 25, or open the map to plan a wider trip.'
     : 'இப்போது உங்கள் ஆரத்திற்குள் சரிபார்க்கப்பட்ட இடம் எதுவும் பொருந்தவில்லை. /radius 25 முயற்சிக்கவும் அல்லது வரைபடத்தில் பரந்த பயணத்தைத் திட்டமிடவும்.';
+
+/** After /radius re-runs the last location and still finds nothing at all. */
+export const renderRadiusNoPlaces = (radiusM: number, lang: Language): string => {
+  const km = radiusM / 1000;
+  return lang === 'en'
+    ? `Radius set to ${km} km, but no verified or unverified place matched near your last shared location. Share a fresh location with /nearby, or open the map to plan wider.`
+    : `ஆரம் ${km} கி.மீ ஆக அமைக்கப்பட்டது; ஆனால் உங்கள் கடைசி இருப்பிடத்திற்கு அருகில் சரிபார்க்கப்பட்ட அல்லது சரிபார்க்கப்படாத இடம் எதுவும் கிடைக்கவில்லை. புதிய இருப்பிடத்தை /nearby மூலம் பகிரவும் அல்லது வரைபடத்தில் பரந்த பயணத்தைத் திட்டமிடவும்.`;
+};
 
 export const renderSettings = (
   settings: {
