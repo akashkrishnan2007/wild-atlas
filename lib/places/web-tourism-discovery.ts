@@ -2,6 +2,7 @@ import { cached } from '@/lib/cache';
 import { haversineMeters } from '@/lib/geo';
 import { reverseGeocode } from '@/lib/media/geocode';
 import { resolveFastPlaceImageUrl, toRenderableImageUrl } from '@/lib/media/online-images';
+import { geocodePlaceWithGoogleFirst } from '@/lib/places/google-places';
 import { isTourismQuery, isTourismVideoTitle } from '@/lib/search/tourism';
 import { extractMentionedLocations, searchInstagramViaBingRss } from '@/lib/social/instagram';
 import { buildTourismSearchQueries, isTourismSocialContent } from '@/lib/social/tourism';
@@ -63,7 +64,7 @@ const REQUEST_HEADERS = {
 };
 
 const NON_TOURISM_NAME_RE =
-  /\b(hospital|clinic|medical|pharmacy|dental|nursing|diagnostic|laboratory|bank|atm|branch|supermarket|hypermarket|kirana|grocery|department\s+store|shopping\s+mall|\bmall\b|showroom|dealership|service\s+center|petrol|diesel|fuel\s+station|gas\s+station|school|convent\b|academy|tuition|coaching|hostel|pg\b|paying\s+guest|apartment|residency|enclave|villa\b|flats\b|real\s+estate|builders|promoters|office|warehouse|godown|factory|mill\b|industry|logistics|courier|salon|spa\b|parlour|gym|fitness|barber|laundry|hardware|traders|enterprises|agency|consultancy|police\s+station|post\s+office|court\b|collectorate|taluk\s+office|bus\s+stop|bus\s+stand|bus\s+terminus|railway\s+station|junction|flyover|prison|central\s+jail|hotel\b|toll\s+plaza|parking\s+lot|atm\s+center|wine\s+shop|tasmac|bar\s+and\s+restaurant)\b/i;
+  /\b(hospital|clinic|medical|pharmacy|dental|nursing|diagnostic|laboratory|bank|atm|branch|supermarket|hypermarket|kirana|grocery|department\s+store|shopping\s+mall|\bmall\b|showroom|dealership|service\s+center|petrol|diesel|fuel\s+station|gas\s+station|school|convent\b|academy|tuition|coaching|hostel|pg\b|paying\s+guest|apartment|residency|enclave|villa\b|flats\b|real\s+estate|builders|promoters|office|warehouse|godown|factory|mill\b|industry|logistics|courier|salon|spa\b|parlour|gym|fitness|barber|laundry|hardware|traders|enterprises|agency|consultancy|police\s+station|post\s+office|court\b|collectorate|taluk\s+office|bus\s+stop|bus\s+stand|bus\s+terminus|railway\s+station|junction|flyover|prison|central\s+jail|hotel\b|toll\s+plaza|parking\s+lot|atm\s+center|wine\s+shop|tasmac|bar\s+and\s+restaurant|district)\b/i;
 
 const TOURISM_POSITIVE_NAME_RE =
   /\b(falls|waterfall|waterfalls|dam|reservoir|lake|pond|river|stream|hill|hills|peak|view\s*point|viewpoint|mountain|valley|ridge|cave|caves|forest|wildlife|sanctuary|national\s+park|biosphere|reserve|park|garden|botanical|zoo|aquarium|safari|elephant\s+camp|temple|kovil|koil|mandir|shrine|church|cathedral|basilica|mosque|jamad|dargah|monastery|ashram|statue|memorial|monument|fort|palace|heritage|museum|art\s+gallery|gallery|planetarium|science\s+cent(?:re|er)|theme\s+park|water\s+park|amusement|boating|check\s*dam|island|beach|lighthouse|tower|arch|bridge|ruins|archaeological|eco\s*tourism|ecotourism|picnic|sunrise|sunset)\b/i;
@@ -487,10 +488,18 @@ export function extractTourismPlaceCandidatesFromTitle(
   const candidates = new Set<string>();
   const cleaned = title.replace(/[|#[\]()]/g, ' ').replace(/\s+/g, ' ').trim();
 
+  const stripLeadingFiller = (s: string): string =>
+    s
+      .replace(
+        /^(?:(?:top|best|famous|popular|hidden|nearest|nearby|must|visit|places|things|offbeat|telugu|tamil|hindi|english|kannada|malayalam|budget|itinerary|vlog|tour|guide|travel|one|day|trip|plan|in|at|near|of|the)\s+)+/i,
+        '',
+      )
+      .trim();
+
   let match: RegExpExecArray | null;
   LANDMARK_CANDIDATE_RE.lastIndex = 0;
   while ((match = LANDMARK_CANDIDATE_RE.exec(cleaned)) !== null) {
-    const phrase = match[1].trim();
+    const phrase = stripLeadingFiller(match[1].trim());
     if (
       phrase.length >= 5 &&
       !GENERIC_PLACE_STOP_WORDS.has(phrase.toLowerCase()) &&
@@ -710,6 +719,7 @@ async function discoverTourismFromSocialVideos(
   areaHint: string | null,
   subLocality: string | null,
   extraKeywords = false,
+  providedKeywords: string[] = [],
 ): Promise<{
   videos: WebTourismVideoSignal[];
   candidates: RawCandidate[];
@@ -721,7 +731,13 @@ async function discoverTourismFromSocialVideos(
       ? subLocality
       : null;
 
+  const cleanProvided = providedKeywords
+    .map((k) => k.trim())
+    .filter((k) => k.length >= 3 && k.toLowerCase() !== anchorLabel.toLowerCase())
+    .slice(0, 2);
+
   const baseQueries = [
+    ...cleanProvided.map((kw) => `${anchorLabel} ${kw} tourist`),
     ...buildTourismSearchQueries({
       areaName: anchorLabel,
       limit: 2,
@@ -1046,6 +1062,75 @@ async function reverseAreaFast(
 }
 
 /**
+ * Resolves a searched city, town, or tourism landmark outside the local DB
+ * to exact center coordinates `(lat, lon)` using Google Places first, then Photon and Wikipedia.
+ */
+export async function resolveDestinationCenter(
+  query: string,
+): Promise<{ name: string; lat: number; lon: number } | null> {
+  const clean = query
+    .replace(/\b(tourist|places|spots|attractions|near|around|hidden|gems|famous|waterfalls?|temples?|best)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const target = clean.length >= 3 ? clean : query.trim();
+  if (target.length < 3) return null;
+
+  return cached(`resolve-dest:v2:${target.toLowerCase()}`, 30 * 60 * 1000, async () => {
+    const gp = await withTimeout(geocodePlaceWithGoogleFirst(target), 2_800, null);
+    if (gp) return { name: gp.name, lat: gp.lat, lon: gp.lon };
+
+    const [photonHit, wikiHit] = await Promise.all([
+      withTimeout(
+        fetch(
+          `https://photon.komoot.io/api/?q=${encodeURIComponent(target)}&limit=5`,
+          { headers: REQUEST_HEADERS, signal: AbortSignal.timeout(2_500), cache: 'no-store' },
+        )
+          .then((r) => (r.ok ? (r.json() as Promise<{ features?: PhotonFeature[] }>) : null))
+          .then((j) => {
+            const feats = (j?.features ?? []).filter(
+              (f) => !/\bdistrict\b/i.test(f.properties?.name ?? ''),
+            );
+            const chosen =
+              feats.find((f) => ['city', 'town', 'village', 'tourism', 'natural', 'historic'].includes(f.properties?.osm_value ?? '') || ['tourism', 'natural', 'historic', 'place'].includes(f.properties?.osm_key ?? '')) ??
+              feats[0];
+            const c = chosen?.geometry?.coordinates;
+            if (!c || c.length < 2) return null;
+            return {
+              name: chosen?.properties?.name?.trim() || target,
+              lat: c[1],
+              lon: c[0],
+            };
+          })
+          .catch(() => null),
+        2_700,
+        null,
+      ),
+      withTimeout(
+        fetch(
+          `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(target)}&gsrlimit=4&prop=coordinates&colimit=max&format=json`,
+          { headers: REQUEST_HEADERS, signal: AbortSignal.timeout(2_500), cache: 'no-store' },
+        )
+          .then((r) => (r.ok ? (r.json() as Promise<{ query?: { pages?: Record<string, WikiQueryPage> } }>) : null))
+          .then((j) => {
+            const pages = Object.values(j?.query?.pages ?? {}).filter(
+              (p) => p.coordinates?.[0] && !/\bdistrict\b/i.test(p.title ?? ''),
+            );
+            const page = pages[0];
+            const coord = page?.coordinates?.[0];
+            if (!page?.title || typeof coord?.lat !== 'number' || typeof coord?.lon !== 'number') return null;
+            return { name: page.title, lat: coord.lat, lon: coord.lon };
+          })
+          .catch(() => null),
+        2_700,
+        null,
+      ),
+    ]);
+
+    return wikiHit || photonHit || null;
+  });
+}
+
+/**
  * Discovers real tourism places around `(lat, lon)` strictly within `radiusM`
  * by querying Wikipedia GeoSearch, OpenStreetMap Overpass, Photon OSM, YouTube videos,
  * and Instagram Reels. If insufficient results are found inside `radiusM`, expands
@@ -1057,13 +1142,15 @@ export async function discoverTourismSpotsNearby(input: {
   radiusM: number;
   facets?: Facet[];
   areaHint?: string | null;
+  keywords?: string[];
 }): Promise<{
   spots: WebTourismSpot[];
   unverifiedSpots: UnverifiedDiscoverySpot[];
   areaLabel: string | null;
   socialVideos: WebTourismVideoSignal[];
 }> {
-  const cacheKey = `web-tourism:v7:${input.lat.toFixed(3)}:${input.lon.toFixed(3)}:${input.radiusM}:${(input.facets ?? []).slice().sort().join(',')}`;
+  const kwKey = (input.keywords ?? []).map((k) => k.toLowerCase().trim()).filter(Boolean).sort().join(',');
+  const cacheKey = `web-tourism:v9:${input.lat.toFixed(3)}:${input.lon.toFixed(3)}:${input.radiusM}:${(input.facets ?? []).slice().sort().join(',')}:${kwKey}`;
 
   return cached(cacheKey, 15 * 60 * 1000, async () => {
     const revInfo = await reverseAreaFast(input.lat, input.lon);
@@ -1075,7 +1162,15 @@ export async function discoverTourismSpotsNearby(input: {
       withTimeout(fetchWikipediaTourismSpots(input.lat, input.lon, input.radiusM, areaHint), 4_200, []),
       withTimeout(fetchPhotonTourismSpots(input.lat, input.lon, input.radiusM, areaHint), 3_500, []),
       withTimeout(
-        discoverTourismFromSocialVideos(input.lat, input.lon, input.radiusM, areaHint, subLocality, false),
+        discoverTourismFromSocialVideos(
+          input.lat,
+          input.lon,
+          input.radiusM,
+          areaHint,
+          subLocality,
+          false,
+          input.keywords ?? [],
+        ),
         8_500,
         { videos: [], candidates: [], unverified: [] },
       ),
@@ -1309,8 +1404,37 @@ export async function discoverTourismSpotsNearby(input: {
       const k = normalizeNameKey(u.name);
       if (!k || matchesVerifiedSpot(u.name) || seenUnverified.has(k)) continue;
       seenUnverified.add(k);
-      dedupUnverified.push(u);
+      dedupUnverified.push({
+        ...u,
+        crawledKeywords: Array.from(
+          new Set([u.category, areaHint ?? 'tourism', ...(input.keywords ?? [])].filter(Boolean)),
+        ).slice(0, 5),
+      });
     }
+
+    // Run targeted tourism-defined crawling for unverified spots that only had 1 link so far
+    await withTimeout(
+      Promise.all(
+        dedupUnverified.slice(0, 3).map(async (u) => {
+          if (u.sourceLinks.length >= 2) return;
+          const extraVids = await discoverTourismVideosForPlace(u.name, areaHint, 3).catch(() => []);
+          const existing = new Set(u.sourceLinks.map((l) => l.url));
+          for (const v of extraVids) {
+            if (existing.has(v.url)) continue;
+            existing.add(v.url);
+            u.sourceLinks.push({
+              platform: v.platform,
+              title: v.title,
+              url: v.url,
+              thumbnailUrl: v.thumbnailUrl ?? null,
+              channelOrHandle: v.channelTitle ?? v.authorHandle ?? null,
+            });
+          }
+        }),
+      ),
+      2_000,
+      undefined,
+    );
 
     return {
       spots: spots.slice(0, 35),

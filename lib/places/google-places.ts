@@ -201,13 +201,6 @@ export async function searchPlacesNearby(
       .map(normalizePlace)
       .filter((p): p is GooglePlace => p !== null && isTourismGooglePlace(p));
 
-    if (rankPreference === 'DISTANCE' && !type) {
-      const notable = normalized.filter((p) => (p.user_ratings_total ?? 0) >= 20);
-      if (notable.length >= 4) {
-        return notable;
-      }
-    }
-
     return normalized;
   } catch (error) {
     console.error('Places nearby search failed:', error);
@@ -216,11 +209,11 @@ export async function searchPlacesNearby(
 }
 
 /**
- * Search places by text query (ideal for Instagram/YouTube mentioned locations).
+ * Search places by text query (ideal for Instagram/YouTube mentioned locations or destination searches).
  */
 export async function searchPlacesByText(
   textQuery: string,
-  center: { lat: number; lng: number } = { lat: 11.0168, lng: 76.9558 },
+  center?: { lat: number; lng: number } | null,
   radius: number = 50000,
 ): Promise<GooglePlace[]> {
   const apiKey = getApiKey();
@@ -233,6 +226,18 @@ export async function searchPlacesByText(
     : `${textQuery} tourist attraction`;
 
   try {
+    const payload: Record<string, unknown> = {
+      textQuery: tourismQuery,
+      maxResultCount: 15,
+    };
+    if (center) {
+      payload.locationBias = {
+        circle: {
+          center: { latitude: center.lat, longitude: center.lng },
+          radius: clampedRadius,
+        },
+      };
+    }
     const response = await fetch(`${PLACES_V1_BASE}/places:searchText`, {
       method: 'POST',
       headers: {
@@ -240,16 +245,7 @@ export async function searchPlacesByText(
         'X-Goog-Api-Key': apiKey,
         'X-Goog-FieldMask': FIELD_MASK,
       },
-      body: JSON.stringify({
-        textQuery: tourismQuery,
-        maxResultCount: 15,
-        locationBias: {
-          circle: {
-            center: { latitude: center.lat, longitude: center.lng },
-            radius: clampedRadius,
-          },
-        },
-      }),
+      body: JSON.stringify(payload),
       cache: 'no-store',
     });
 
@@ -266,6 +262,91 @@ export async function searchPlacesByText(
     console.error('Places text search failed:', error);
     return [];
   }
+}
+
+/**
+ * Resolves a destination name or link landmark using Google Places Text Search first.
+ */
+export async function geocodePlaceWithGoogleFirst(
+  query: string,
+): Promise<{ name: string; lat: number; lon: number; place: GooglePlace } | null> {
+  const clean = query.trim();
+  if (!clean) return null;
+  const apiKey = getApiKey();
+  if (!apiKey) return null;
+
+  try {
+    const response = await fetch(`${PLACES_V1_BASE}/places:searchText`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': apiKey,
+        'X-Goog-FieldMask': FIELD_MASK,
+      },
+      body: JSON.stringify({
+        textQuery: clean,
+        maxResultCount: 5,
+      }),
+      cache: 'no-store',
+    });
+    if (!response.ok) return null;
+    const data = (await response.json()) as { places?: PlacesV1Place[] };
+    const first = (data.places ?? []).map(normalizePlace).find((p): p is GooglePlace => p !== null);
+    if (!first) return null;
+    return {
+      name: first.name,
+      lat: first.geometry.location.lat,
+      lon: first.geometry.location.lng,
+      place: first,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Stage 1 crawl: fetches all tourism spots strictly within `radius` around `(lat, lng)`
+ * from Google Places across tourism, nature, park, heritage, and temple categories.
+ */
+export async function crawlGoogleTourismRadius(
+  lat: number,
+  lng: number,
+  radius: number = 5000,
+  keyword?: string,
+): Promise<GooglePlace[]> {
+  const apiKey = getApiKey();
+  if (!apiKey) return [];
+
+  const typeBatches = [
+    undefined, // defaults to ['tourist_attraction', 'museum', 'national_park', 'hiking_area']
+    'park',
+    'hindu_temple',
+  ];
+
+  const [nearbyBatches, keywordMatches] = await Promise.all([
+    Promise.all(
+      typeBatches.map((t) => searchPlacesNearby(lat, lng, radius, t, undefined, 'DISTANCE').catch(() => [])),
+    ),
+    keyword?.trim()
+      ? searchPlacesByText(keyword.trim(), { lat, lng }, radius).catch(() => [])
+      : Promise.resolve([]),
+  ]);
+
+  const seen = new Set<string>();
+  const out: GooglePlace[] = [];
+  for (const list of [...nearbyBatches, keywordMatches]) {
+    for (const p of list) {
+      if (seen.has(p.place_id)) continue;
+      const distM = haversineMeters(
+        { lat, lon: lng },
+        { lat: p.geometry.location.lat, lon: p.geometry.location.lng },
+      );
+      if (distM > radius) continue;
+      seen.add(p.place_id);
+      out.push(p);
+    }
+  }
+  return out;
 }
 
 /**

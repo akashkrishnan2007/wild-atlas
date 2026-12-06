@@ -19,6 +19,7 @@ interface HiddenSpotsFinderProps {
   lat: number;
   lon: number;
   language: Language;
+  onVideosLoaded?: (videos: HiddenSpotMediaDto[]) => void;
 }
 
 const PLATFORM_STYLES: Record<HiddenSpotMediaDto['platform'], string> = {
@@ -76,6 +77,7 @@ export function HiddenSpotsFinder({
   lat,
   lon,
   language,
+  onVideosLoaded,
 }: HiddenSpotsFinderProps) {
   const [searchInput, setSearchInput] = useState('');
   const [query, setQuery] = useState('');
@@ -111,7 +113,13 @@ export function HiddenSpotsFinder({
       .then((response: HiddenSpotsResponse) => {
         const spots = response.spots ?? [];
         cache.set(cacheKey, spots);
-        if (!cancelled) setItems(spots);
+        if (!cancelled) {
+          setItems(spots);
+          if (onVideosLoaded && !query) {
+            const videos = spots.flatMap((s) => s.media ?? []).filter((m) => Boolean(m.url));
+            onVideosLoaded(videos);
+          }
+        }
       })
       .catch((error) => {
         if (!cancelled) {

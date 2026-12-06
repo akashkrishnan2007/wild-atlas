@@ -43,6 +43,15 @@ export function middleware(request: NextRequest): NextResponse {
   const extraOrigins = [packs, images].filter((value): value is string => Boolean(value));
   const connect = ["'self'", assets, posthog, siteUrl, osmTiles, nominatim, 'ws:', 'wss:'].join(' ');
   const img = ["'self'", 'data:', 'blob:', assets, posthog, osmTiles, ...extraOrigins, ...socialImages].join(' ');
+  // Inline playback for a single social post in the map preview card.
+  const frame = [
+    "'self'",
+    'https://www.youtube.com',
+    'https://www.youtube-nocookie.com',
+    'https://www.instagram.com',
+    'https://www.facebook.com',
+    'https://web.facebook.com',
+  ].join(' ');
   const font = ["'self'", googleFontsStatic].join(' ');
   const style = ["'self'", "'unsafe-inline'", googleFonts].join(' ');
   const script = isDev ? "'self' 'unsafe-inline' 'unsafe-eval'" : "'self' 'unsafe-inline'";
@@ -54,6 +63,8 @@ export function middleware(request: NextRequest): NextResponse {
     `img-src ${img}`,
     `font-src ${font}`,
     `connect-src ${connect}`,
+    `frame-src ${frame}`,
+    `child-src ${frame}`,
     "worker-src 'self' blob:",
     "frame-ancestors 'none'",
     "base-uri 'self'",

@@ -1,0 +1,17 @@
+# Never upload local secrets or build output
+.env*
+!.env.example
+.vercel
+.neon
+.next
+.next-build
+.open-next
+node_modules
+
+# Local scratch scripts
+list-tables.js
+query
+run-migrate.js
+start
+test-db.js
+app/js/place-preview.js

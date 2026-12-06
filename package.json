@@ -44,6 +44,7 @@
     "lucide-react": "^1.80.0",
     "maplibre-gl": "^6.19.0",
     "next": "15.5.29",
+    "pg": "^8.23.1",
     "pmtiles": "^4.5.0",
     "postgres": "^4.1.1",
     "react": "19.1.0",

@@ -6,7 +6,8 @@ import { int, iso, num, toRows } from '@/db/queries/util';
 import { badRequest, runApi } from '@/lib/api/errors';
 import { CACHE_CONTROL, jsonResponse } from '@/lib/api/respond';
 import { haversineMeters } from '@/lib/geo';
-import { mapGoogleTypesToFacets } from '@/lib/places/google-places';
+import { crawlGoogleTourismRadius, mapGoogleTypesToFacets, toNearbyPlaceCard } from '@/lib/places/google-places';
+import { discoverTourismSpotsNearby } from '@/lib/places/web-tourism-discovery';
 import { TOURISM_HINT_RE } from '@/lib/search/tourism';
 import { assessTourismContent } from '@/lib/social/tourism';
 import type { Facet } from '@/lib/taxonomy';
@@ -425,6 +426,88 @@ export async function GET(
         return true;
       })
       .slice(0, limit);
+
+    // If local DB spots inside radius are sparse (e.g., searched cities or web/social spots),
+    // crawl Google Places inside radius first, then move on to tourism-defined keyword crawling.
+    if (unique.length < limit) {
+      const seenKeys = new Set(
+        unique.map((u) => u.name.en.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()),
+      );
+      const excludeKey = excludeName.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+      const [gpList, webRes] = await Promise.all([
+        crawlGoogleTourismRadius(lat, lon, Math.min(radiusM, 25_000), filterQuery || undefined).catch(() => []),
+        discoverTourismSpotsNearby({
+          lat,
+          lon,
+          radiusM: Math.min(radiusM, 25_000),
+          keywords: filterQuery ? [filterQuery] : undefined,
+        }).catch(() => ({ spots: [], unverifiedSpots: [], areaLabel: null, socialVideos: [] })),
+      ]);
+
+      for (const spot of webRes.spots) {
+        if (unique.length >= limit) break;
+        const k = spot.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+        if (!k || k === excludeKey || seenKeys.has(k)) continue;
+        if (spot.slug === slug) continue;
+        if (filterQuery) {
+          const hay = `${spot.name} ${spot.summary} ${spot.categoryLabel}`.toLowerCase();
+          if (!hay.includes(filterQuery.toLowerCase()) && spot.hiddenGemScore < 50) continue;
+        }
+        seenKeys.add(k);
+        unique.push({
+          key: `web:${spot.slug}`,
+          slug: spot.slug,
+          name: { en: spot.name, ta: spot.name },
+          summary: { en: truncate(spot.summary), ta: truncate(spot.summary) },
+          lat: spot.lat,
+          lon: spot.lon,
+          distanceM: spot.distanceM,
+          facets: spot.facets,
+          tag: 'HIDDEN_GEM',
+          source: 'SOCIAL',
+          obscurityScore: Number((spot.hiddenGemScore / 100).toFixed(2)),
+          thumbnailUrl: spot.thumbnailUrl,
+          dossierUrl: `/place/${spot.slug}`,
+          directionsUrl: directionsUrl(spot.lat, spot.lon),
+          media: spot.videos.slice(0, 3).map((v) => ({
+            platform: v.platform,
+            title: v.title,
+            url: v.url,
+            thumbnailUrl: v.thumbnailUrl ?? null,
+            authorHandle: v.channelTitle ?? v.authorHandle ?? null,
+            postedAt: v.publishedAt ?? null,
+          })),
+        });
+      }
+
+      for (const gp of gpList) {
+        if (unique.length >= limit) break;
+        const card = toNearbyPlaceCard(gp, center);
+        const k = card.name.en.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+        if (!k || k === excludeKey || seenKeys.has(k)) continue;
+        const distM = card.distance?.kind === 'CROW' ? card.distance.crowM : Math.round(haversineMeters(center, card.accessPoint));
+        if (distM > radiusM) continue;
+        seenKeys.add(k);
+        unique.push({
+          key: `google:${card.slug}`,
+          slug: card.slug,
+          name: card.name,
+          summary: card.summary,
+          lat: card.accessPoint.lat,
+          lon: card.accessPoint.lon,
+          distanceM: distM,
+          facets: card.facets,
+          tag: 'HIDDEN_GEM',
+          source: 'SOCIAL',
+          obscurityScore: 0.6,
+          thumbnailUrl: card.thumbnailUrl,
+          dossierUrl: `/place/${card.slug}`,
+          directionsUrl: directionsUrl(card.accessPoint.lat, card.accessPoint.lon),
+          media: [],
+        });
+      }
+    }
 
     const body: HiddenSpotsResponse = {
       place: {

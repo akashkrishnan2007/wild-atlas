@@ -33,12 +33,17 @@ const patchSchema = z.object({
 });
 
 export async function GET(request: Request): Promise<Response> {
-  return runApi('GET /api/preferences', request, async () => {
-    const device = ensureDevice(request);
-    await ensurePreference(device.id);
-    const preferences = await getPreferences(device.id);
-    const response = jsonResponse(preferences, { cache: CACHE_CONTROL.noStore });
-    return device.isNew ? withSetCookie(response, deviceCookie(device.id)) : response;
+  return runApi('GET /api/preferences', request, async (requestId) => {
+    try {
+      const device = ensureDevice(request);
+      await ensurePreference(device.id);
+      const preferences = await getPreferences(device.id);
+      const response = jsonResponse(preferences, { cache: CACHE_CONTROL.noStore });
+      return device.isNew ? withSetCookie(response, deviceCookie(device.id)) : response;
+    } catch (error) {
+      console.error(`[${requestId}] GET /api/preferences error:`, error);
+      throw error;
+    }
   });
 }
 

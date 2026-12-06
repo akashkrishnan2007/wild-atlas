@@ -141,6 +141,7 @@ export const api = {
     town?: string;
     withinMinutes?: number;
     facets?: Facet[];
+    radiusM?: 5000 | 10000 | 15000 | 25000;
     lang?: Language;
   }) => {
     const searchParams = new URLSearchParams();
@@ -148,6 +149,7 @@ export const api = {
     if (params.town) searchParams.set('town', params.town);
     if (params.withinMinutes) searchParams.set('within', params.withinMinutes.toString());
     if (params.facets?.length) searchParams.set('facets', params.facets.join(','));
+    if (params.radiusM) searchParams.set('radiusM', params.radiusM.toString());
     if (params.lang) searchParams.set('lang', params.lang);
 
     return fetchJson<SearchResponse>(`${API_BASE}/search?${searchParams}`);
@@ -269,6 +271,8 @@ export const api = {
     notificationsEnabled: boolean;
     digestMode: boolean;
     pausedUntil: string | null;
+    notifyOnArrival: boolean;
+    notifyOnSearch: boolean;
   }>) =>
     fetchJson<PreferenceDto>(`${API_BASE}/preferences`, {
       method: 'PATCH',
@@ -305,6 +309,24 @@ export const api = {
   unlinkTelegram: () =>
     fetchJson<{ unlinked: boolean; notificationsEnabled: boolean }>(`${API_BASE}/telegram/unlink`, {
       method: 'POST',
+    }),
+
+  telegramArrival: (params: {
+    deviceId: string;
+    placeId: string;
+    lat: number;
+    lon: number;
+    source: 'PWA' | 'TELEGRAM_LIVE';
+    trigger: 'GEOFENCE' | 'MANUAL_CHECKIN' | 'SEARCH' | 'RADIUS_EXPAND';
+  }) =>
+    fetchJson<{
+      sent: boolean;
+      reason?: string;
+      placesCount?: number;
+      topSlug?: string;
+    }>(`${API_BASE}/telegram/arrival`, {
+      method: 'POST',
+      body: JSON.stringify(params),
     }),
 
   // Corrections

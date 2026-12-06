@@ -158,48 +158,67 @@ export async function searchYouTubePublic(
 
 export interface YouTubeVideoContext {
   videoId: string;
+  title: string;
   description: string;
   keywords: string[];
   transcriptExcerpt: string;
 }
 
 /**
- * Fetches full description, video tags/keywords, and public caption transcript
- * from a YouTube watch page when deeper destination extraction is needed.
+ * Fetches title (via fast YouTube oEmbed), full description, tags/keywords, and public
+ * caption transcript when deeper destination extraction is needed.
  */
 export async function fetchYouTubeVideoContext(videoId: string): Promise<YouTubeVideoContext | null> {
   if (!/^[A-Za-z0-9_-]{6,15}$/.test(videoId)) return null;
   try {
-    const res = await fetch(`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`, {
-      headers: {
-        'user-agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36',
-        'accept-language': 'en-US,en;q=0.9',
-      },
-      cache: 'no-store',
-      signal: AbortSignal.timeout(2_500),
-    });
-    if (!res.ok) return null;
-    const html = await res.text();
-    const playerMatch = html.match(/var ytInitialPlayerResponse = (\{[\s\S]*?\});<\/script>/);
-    if (!playerMatch?.[1]) return null;
+    const [oembedTitle, html] = await Promise.all([
+      fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}&format=json`, {
+        signal: AbortSignal.timeout(2_500),
+        cache: 'no-store',
+      })
+        .then((r) => (r.ok ? (r.json() as Promise<{ title?: string }>) : null))
+        .then((j) => j?.title?.trim() ?? '')
+        .catch(() => ''),
+      fetch(`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`, {
+        headers: {
+          'user-agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36',
+          'accept-language': 'en-US,en;q=0.9',
+        },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(3_500),
+      })
+        .then((r) => (r.ok ? r.text() : ''))
+        .catch(() => ''),
+    ]);
 
-    const player = JSON.parse(playerMatch[1]) as {
-      videoDetails?: { shortDescription?: string; keywords?: string[] };
+    const playerMatch = html.match(/var ytInitialPlayerResponse = (\{[\s\S]*?\});<\/script>/);
+    let player: {
+      videoDetails?: { title?: string; shortDescription?: string; keywords?: string[] };
       captions?: {
         playerCaptionsTracklistRenderer?: {
           captionTracks?: Array<{ baseUrl?: string; languageCode?: string }>;
         };
       };
-    };
+    } | null = null;
+    if (playerMatch?.[1]) {
+      try {
+        player = JSON.parse(playerMatch[1]);
+      } catch {
+        player = null;
+      }
+    }
 
-    const description = player.videoDetails?.shortDescription?.trim() ?? '';
-    const keywords = Array.isArray(player.videoDetails?.keywords)
+    const title = player?.videoDetails?.title?.trim() || oembedTitle;
+    const description = player?.videoDetails?.shortDescription?.trim() ?? '';
+    const keywords = Array.isArray(player?.videoDetails?.keywords)
       ? player.videoDetails.keywords.slice(0, 20)
       : [];
 
+    if (!title && !description) return null;
+
     let transcriptExcerpt = '';
-    const tracks = player.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [];
+    const tracks = player?.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [];
     const track =
       tracks.find((t) => t.languageCode?.startsWith('en')) ??
       tracks.find((t) => Boolean(t.baseUrl)) ??
@@ -226,7 +245,7 @@ export async function fetchYouTubeVideoContext(videoId: string): Promise<YouTube
       }
     }
 
-    return { videoId, description, keywords, transcriptExcerpt };
+    return { videoId, title, description, keywords, transcriptExcerpt };
   } catch {
     return null;
   }

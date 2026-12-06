@@ -20,6 +20,8 @@ import { evaluateBudget, type BudgetReason } from './budget';
 import { selectTopCandidates, type RecommendationCandidate } from './recommend';
 import { routeDistanceMeters } from './route';
 import { renderDigest, type DigestPlace } from './templates';
+import { discoverTourismSpotsNearby } from '@/lib/places/web-tourism-discovery';
+import type { WebTourismVideoSignal } from '@/lib/places/web-tourism-discovery';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -33,6 +35,8 @@ export type NotifyDigestInput = {
   source: DigestSource;
   /** True when the user explicitly shared location via Telegram /nearby or attachment. */
   explicitNearby?: boolean;
+  /** What triggered this notification */
+  trigger?: 'DIGEST' | 'ARRIVAL' | 'SEARCH' | 'RADIUS_EXPAND';
 };
 
 export type NotifyDigestResult =
@@ -94,6 +98,15 @@ export const evaluateAndSendTelegramDigest = async (
   const lang: Language = preference?.language ?? 'ta';
 
   if (!preference) {
+    return { sent: false, reason: 'NOTIFICATIONS_OFF', language: lang };
+  }
+
+  // Check trigger-specific preferences
+  const trigger = input.trigger ?? (input.explicitNearby ? 'SEARCH' : 'DIGEST');
+  if (trigger === 'ARRIVAL' && !preference.notify_on_arrival) {
+    return { sent: false, reason: 'NOTIFICATIONS_OFF', language: lang };
+  }
+  if (trigger === 'SEARCH' && !preference.notify_on_search) {
     return { sent: false, reason: 'NOTIFICATIONS_OFF', language: lang };
   }
 
@@ -220,11 +233,28 @@ export const evaluateAndSendTelegramDigest = async (
     () => null,
   );
 
+  // Fetch social videos for the top winner (cached, best-effort)
+  let socialVideos: WebTourismVideoSignal[] = [];
+  try {
+    const webDiscovery = await discoverTourismSpotsNearby({
+      lat: input.lat,
+      lon: input.lon,
+      radiusM: preference.radius_m,
+      facets,
+    });
+    if (webDiscovery.spots.length > 0) {
+      socialVideos = webDiscovery.spots[0].videos ?? [];
+    }
+  } catch {
+    // Ignore errors, social videos are optional
+  }
+
   const digestPlaces: DigestPlace[] = winners.map((winner, idx) => ({
     ...winner,
     distanceBand: distanceBand(winner.distanceM),
     distanceM: winner.distanceM,
     historyNote: idx === 0 ? topWiki?.historyExcerpt ?? topWiki?.summary ?? null : null,
+    socialVideos: idx === 0 ? socialVideos : undefined,
   }));
   const { text, keyboard } = renderDigest(digestPlaces, lang);
   const sent = await sendMessage({ chatId: input.chatId, text, replyMarkup: keyboard });

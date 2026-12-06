@@ -4,7 +4,8 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
-import { MapCanvas } from '@/components/map/MapCanvas';
+import { MapCanvas, type SocialMediaPin } from '@/components/map/MapCanvas';
+import { SocialMediaPreviewCard } from '@/components/map/SocialMediaPreviewCard';
 import { SearchOverlay } from '@/components/search/SearchOverlay';
 import { FilterModal } from '@/components/filters/FilterModal';
 import { PreviewCard } from '@/components/place/PreviewCard';
@@ -37,6 +38,39 @@ const metersBetween = (lat1: number, lon1: number, lat2: number, lon2: number): 
   const sinLon = Math.sin(dLon / 2);
   const h = sinLat * sinLat + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * sinLon * sinLon;
   return 2 * 6_371_008.8 * Math.asin(Math.min(1, Math.sqrt(h)));
+};
+
+const normalizeSocialLabel = (value: string): string =>
+  value
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+
+/** Labels that point at the whole city, not a specific spot. */
+const GENERIC_AREA_LABELS = new Set(['coimbatore', 'kovai', 'tamil nadu', 'india']);
+
+const hashString = (value: string): number => {
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+};
+
+/** Small deterministic offset so posts sharing a label do not stack. */
+const offsetPoint = (
+  lat: number,
+  lon: number,
+  key: string,
+  distanceM: number,
+): { lat: number; lon: number } => {
+  const angle = ((hashString(key) % 360) * Math.PI) / 180;
+  const latDelta = (Math.cos(angle) * distanceM) / 111_320;
+  const lonDelta =
+    (Math.sin(angle) * distanceM) /
+    (111_320 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
+  return { lat: lat + latDelta, lon: lon + lonDelta };
 };
 
 const NEARBY_RADII = [5000, 10000, 15000, 25000] as const;
@@ -72,19 +106,11 @@ export function MapHomeClient() {
 
   const [places, setPlaces] = useState<PlaceCard[]>([]);
   const [unverifiedSpots, setUnverifiedSpots] = useState<UnverifiedDiscoverySpot[]>([]);
+  const [selectedUnverifiedName, setSelectedUnverifiedName] = useState<string | null>(null);
   const [socialPlaces, setSocialPlaces] = useState<SocialRecommendedPlaceDto[]>([]);
   const [socialMediaResponse, setSocialMediaResponse] = useState<SocialRecommendResponse | null>(null);
-  const [socialMediaPins, setSocialMediaPins] = useState<Array<{
-    id: string;
-    type: 'youtube' | 'instagram' | 'facebook';
-    title: string;
-    url: string;
-    thumbnailUrl?: string;
-    lat: number;
-    lon: number;
-    locationName: string;
-    channelTitle?: string;
-  }>>([]);
+  const [socialMediaPins, setSocialMediaPins] = useState<SocialMediaPin[]>([]);
+  const [selectedMediaPin, setSelectedMediaPin] = useState<SocialMediaPin | null>(null);
   const [towns, setTowns] = useState<TownCard[]>([]);
   const [hull, setHull] = useState<GeoJSONGeometry | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -133,6 +159,7 @@ export function MapHomeClient() {
     liveUserLocation ? { lat: liveUserLocation.lat, lon: liveUserLocation.lon } : null,
   );
   const nearbyRadiusRef = useRef<NearbyRadius>(5000);
+  const socialGeocodeCacheRef = useRef(new Map<string, { lat: number; lon: number } | null>());
 
   // Handle Meta / Instagram OAuth redirect on deployed root URL (https://urimaiguide-ten.vercel.app/)
   useEffect(() => {
@@ -161,6 +188,12 @@ export function MapHomeClient() {
     const urlTown = searchParams.get('town');
     const urlWithin = searchParams.get('within');
     const urlFacets = searchParams.get('facets');
+    const focusLatRaw = searchParams.get('focusLat');
+    const focusLonRaw = searchParams.get('focusLon');
+    const focusQuery = searchParams.get('q');
+    const focusRadiusRaw = Number(searchParams.get('radiusM'));
+    const validRadius: NearbyRadius = isNearbyRadius(focusRadiusRaw) ? focusRadiusRaw : 5000;
+
     if (urlTown !== null) setActiveBaseTown(urlTown || null);
     if (urlWithin) {
       const parsed = Number(urlWithin);
@@ -171,6 +204,40 @@ export function MapHomeClient() {
         .split(',')
         .filter((f): f is Facet => (FACETS as readonly string[]).includes(f));
       setActiveFacets(valid);
+    }
+
+    const focusLat = focusLatRaw !== null ? Number(focusLatRaw) : NaN;
+    const focusLon = focusLonRaw !== null ? Number(focusLonRaw) : NaN;
+    if (Number.isFinite(focusLat) && Number.isFinite(focusLon)) {
+      const targetPos = { lat: focusLat, lon: focusLon };
+      setUserPosition(targetPos);
+      setLiveUserLocation(targetPos);
+      userPositionRef.current = targetPos;
+      setNearbyRadiusM(validRadius);
+      nearbyRadiusRef.current = validRadius;
+      setNearbyActive(true);
+      setMapCenter([focusLon, focusLat]);
+      setMapZoom(zoomForRadius(validRadius));
+    } else if (focusQuery?.trim()) {
+      api
+        .search({ q: focusQuery.trim(), radiusM: validRadius, lang: language })
+        .then((res) => {
+          if (res.searchCenter) {
+            const targetPos = { lat: res.searchCenter.lat, lon: res.searchCenter.lon };
+            setUserPosition(targetPos);
+            setLiveUserLocation(targetPos);
+            userPositionRef.current = targetPos;
+            setNearbyRadiusM(validRadius);
+            nearbyRadiusRef.current = validRadius;
+            setNearbyActive(true);
+            setMapCenter([res.searchCenter.lon, res.searchCenter.lat]);
+            setMapZoom(zoomForRadius(validRadius));
+          }
+          setPlaces(res.places);
+          setUnverifiedSpots(res.unverifiedSpots ?? []);
+          setIsLoading(false);
+        })
+        .catch(() => {});
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -184,6 +251,7 @@ export function MapHomeClient() {
       } else if (e.key === 'Escape' && !isSearchOpen && !isFilterOpen && !isLocationModalOpen) {
         setSelectedPlace(null);
         setSelectedSocialSpot(null);
+        setSelectedMediaPin(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -335,8 +403,10 @@ export function MapHomeClient() {
     };
   }, [liveUserLocation, mapCenter, nearbyRadiusM, activeFacets]);
 
-  // Convert social media items (YouTube, Instagram, Facebook) into map pins
-  // by geocoding their mentioned locations
+  // Convert social media items (YouTube, Instagram, Facebook) into map pins.
+  // Coordinates from the social response's matched places win; geocoding is a
+  // cache-backed second pass; a deterministic area offset keeps ungeocoded
+  // posts visible so Instagram/Facebook links stay reachable from the map.
   useEffect(() => {
     if (!socialMediaResponse) {
       setSocialMediaPins([]);
@@ -347,34 +417,114 @@ export function MapHomeClient() {
     const centerLat = liveUserLocation?.lat ?? mapCenter?.[1] ?? 11.0168;
     const centerLon = liveUserLocation?.lon ?? mapCenter?.[0] ?? 76.9558;
     const radius = nearbyRadiusM ?? 5000;
+    const geocodeCache = socialGeocodeCacheRef.current;
+    const coordinateUses = new Map<string, number>();
+
+    const knownPlaceCoords = new Map<string, { lat: number; lon: number }>();
+    for (const place of socialMediaResponse.places ?? []) {
+      const coords = { lat: place.lat, lon: place.lon };
+      if (!Number.isFinite(coords.lat) || !Number.isFinite(coords.lon)) continue;
+      for (const label of [place.name, place.nameTa, place.slug]) {
+        const key = normalizeSocialLabel(label);
+        if (key) knownPlaceCoords.set(key, coords);
+      }
+    }
 
     const geocodeLocation = async (label: string): Promise<{ lat: number; lon: number } | null> => {
+      const normalized = normalizeSocialLabel(label);
+      if (!normalized) return null;
+      if (geocodeCache.has(normalized)) return geocodeCache.get(normalized) ?? null;
+
+      const known = knownPlaceCoords.get(normalized);
+      if (known) {
+        geocodeCache.set(normalized, known);
+        return known;
+      }
+
       try {
         const latDelta = radius / 111_320;
-        const lonDelta = radius / (111_320 * Math.max(0.2, Math.cos((centerLat * Math.PI) / 180)));
-        const params = new URLSearchParams({
+        const lonDelta =
+          radius / (111_320 * Math.max(0.2, Math.cos((centerLat * Math.PI) / 180)));
+        const searchParams = new URLSearchParams({
           q: `${label}, India`,
           format: 'jsonv2',
           limit: '3',
           addressdetails: '1',
           countrycodes: 'in',
+          lat: String(centerLat),
+          lon: String(centerLon),
+          radiusM: String(radius),
           viewbox: `${(centerLon - lonDelta).toFixed(4)},${(centerLat + latDelta).toFixed(4)},${(centerLon + lonDelta).toFixed(4)},${(centerLat - latDelta).toFixed(4)}`,
           bounded: '1',
         });
-        const res = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`, {
-          headers: { 'User-Agent': 'WildAtlas/1.0' },
-          signal: AbortSignal.timeout(10_000),
+        const res = await fetch(`/api/geocode?${searchParams.toString()}`, {
+          signal: AbortSignal.timeout(15_000),
         });
-        if (!res.ok) return null;
-        const entries = await res.json();
-        if (!entries.length) return null;
-        const best = entries[0];
-        const coords = { lat: Number(best.lat), lon: Number(best.lon) };
-        if (metersBetween(centerLat, centerLon, coords.lat, coords.lon) > radius) return null;
+        if (!res.ok) {
+          geocodeCache.set(normalized, null);
+          return null;
+        }
+        const { results } = (await res.json()) as {
+          results?: Array<{ lat?: unknown; lon?: unknown }>;
+        };
+        const best = results?.[0];
+        const coords = best ? { lat: Number(best.lat), lon: Number(best.lon) } : null;
+        if (
+          !coords ||
+          !Number.isFinite(coords.lat) ||
+          !Number.isFinite(coords.lon) ||
+          metersBetween(centerLat, centerLon, coords.lat, coords.lon) > radius * 1.3
+        ) {
+          geocodeCache.set(normalized, null);
+          return null;
+        }
+        geocodeCache.set(normalized, coords);
         return coords;
       } catch {
+        geocodeCache.set(normalized, null);
         return null;
       }
+    };
+
+    const pinCoords = (
+      coords: { lat: number; lon: number },
+      id: string,
+      label: string,
+    ): { lat: number; lon: number } => {
+      const coordinateKey = `${coords.lat.toFixed(4)},${coords.lon.toFixed(4)}`;
+      const uses = coordinateUses.get(coordinateKey) ?? 0;
+      coordinateUses.set(coordinateKey, uses + 1);
+      if (uses === 0) return coords;
+      const generic = GENERIC_AREA_LABELS.has(normalizeSocialLabel(label));
+      return offsetPoint(coords.lat, coords.lon, id, generic ? 320 + uses * 160 : 110 + uses * 80);
+    };
+
+    const resolvePin = async (
+      locations: string[],
+      id: string,
+    ): Promise<{ coords: { lat: number; lon: number }; locationName: string }> => {
+      const unique = Array.from(
+        new Set(locations.map((location) => location.trim()).filter(Boolean)),
+      );
+      const ordered = [...unique].sort((a, b) => {
+        const aGeneric = GENERIC_AREA_LABELS.has(normalizeSocialLabel(a)) ? 1 : 0;
+        const bGeneric = GENERIC_AREA_LABELS.has(normalizeSocialLabel(b)) ? 1 : 0;
+        return aGeneric - bGeneric;
+      });
+
+      for (const label of ordered.slice(0, 3)) {
+        const coords = await geocodeLocation(label);
+        if (coords) {
+          return { coords: pinCoords(coords, id, label), locationName: label };
+        }
+      }
+
+      // Never drop a social find entirely: show it inside the searched area
+      // so the Instagram/Facebook post is still reachable from the map.
+      return {
+        coords: offsetPoint(centerLat, centerLon, id, 250 + (hashString(id) % 900)),
+        locationName: ordered[0] ?? 'Nearby social post',
+      };
     };
 
     const processItems = async () => {
@@ -382,64 +532,56 @@ export function MapHomeClient() {
 
       // Process YouTube items
       for (const yt of socialMediaResponse.youtube.slice(0, 8)) {
-        for (const loc of yt.mentionedLocations.slice(0, 2)) {
-          const coords = await geocodeLocation(loc);
-          if (coords && !cancelled) {
-            pins.push({
-              id: `yt-${yt.videoId}-${loc}`,
-              type: 'youtube',
-              title: yt.title,
-              url: yt.url,
-              thumbnailUrl: yt.thumbnailUrl,
-              lat: coords.lat,
-              lon: coords.lon,
-              locationName: loc,
-              channelTitle: yt.channelTitle,
-            });
-            break; // One pin per video
-          }
-        }
+        const pin = await resolvePin(yt.mentionedLocations, `yt-${yt.videoId}`);
+        if (cancelled) return;
+        pins.push({
+          id: `yt-${yt.videoId}-${pin.locationName}`,
+          type: 'youtube',
+          title: yt.title,
+          url: yt.url,
+          thumbnailUrl: yt.thumbnailUrl,
+          lat: pin.coords.lat,
+          lon: pin.coords.lon,
+          locationName: pin.locationName,
+          channelTitle: yt.channelTitle,
+        });
       }
 
       // Process Instagram items
       for (const ig of socialMediaResponse.instagram.slice(0, 8)) {
-        for (const loc of ig.mentionedLocations.slice(0, 2)) {
-          const coords = await geocodeLocation(loc);
-          if (coords && !cancelled) {
-            pins.push({
-              id: `ig-${ig.shortcode}-${loc}`,
-              type: 'instagram',
-              title: ig.title,
-              url: ig.url,
-              thumbnailUrl: ig.thumbnailUrl,
-              lat: coords.lat,
-              lon: coords.lon,
-              locationName: loc,
-            });
-            break;
-          }
-        }
+        const pin = await resolvePin(ig.mentionedLocations, `ig-${ig.shortcode}`);
+        if (cancelled) return;
+        pins.push({
+          id: `ig-${ig.shortcode}-${pin.locationName}`,
+          type: 'instagram',
+          title: ig.title,
+          url: ig.url,
+          thumbnailUrl: ig.thumbnailUrl
+            ? `/api/media/thumbnail?url=${encodeURIComponent(ig.thumbnailUrl)}`
+            : undefined,
+          lat: pin.coords.lat,
+          lon: pin.coords.lon,
+          locationName: pin.locationName,
+        });
       }
 
       // Process Facebook items
       for (const fb of socialMediaResponse.facebook.slice(0, 8)) {
-        for (const loc of fb.mentionedLocations.slice(0, 2)) {
-          const coords = await geocodeLocation(loc);
-          if (coords && !cancelled) {
-            pins.push({
-              id: `fb-${fb.id}-${loc}`,
-              type: 'facebook',
-              title: fb.title,
-              url: fb.url,
-              thumbnailUrl: `/api/places/image?raw=1&name=${encodeURIComponent(loc)}`,
-              lat: coords.lat,
-              lon: coords.lon,
-              locationName: loc,
-              channelTitle: fb.authorHandle ?? undefined,
-            });
-            break;
-          }
-        }
+        const pin = await resolvePin(fb.mentionedLocations, `fb-${fb.id}`);
+        if (cancelled) return;
+        pins.push({
+          id: `fb-${fb.id}-${pin.locationName}`,
+          type: 'facebook',
+          title: fb.title,
+          url: fb.url,
+          thumbnailUrl: fb.thumbnailUrl
+            ? `/api/media/thumbnail?url=${encodeURIComponent(fb.thumbnailUrl)}`
+            : undefined,
+          lat: pin.coords.lat,
+          lon: pin.coords.lon,
+          locationName: pin.locationName,
+          channelTitle: fb.authorHandle ?? undefined,
+        });
       }
 
       // Process stored/DB-backed media spots strictly inside active radius
@@ -453,12 +595,16 @@ export function MapHomeClient() {
         if (tourismMedia.length === 0) continue;
 
         for (const item of tourismMedia.slice(0, 3)) {
+          const platform = item.platform.toLowerCase() as 'youtube' | 'instagram' | 'facebook';
           pins.push({
             id: `stored-${spot.slug}-${item.id}`,
-            type: item.platform.toLowerCase() as 'youtube' | 'instagram' | 'facebook',
+            type: platform,
             title: item.title || item.caption?.slice(0, 100) || spot.name,
             url: item.url,
-            thumbnailUrl: item.thumbnailUrl ?? undefined,
+            thumbnailUrl:
+              item.thumbnailUrl && platform !== 'youtube'
+                ? `/api/media/thumbnail?url=${encodeURIComponent(item.thumbnailUrl)}`
+                : item.thumbnailUrl ?? undefined,
             lat: spot.lat,
             lon: spot.lon,
             locationName: spot.name,
@@ -472,7 +618,7 @@ export function MapHomeClient() {
       }
     };
 
-    processItems();
+    void processItems();
 
     return () => {
       cancelled = true;
@@ -667,6 +813,23 @@ export function MapHomeClient() {
 
   const handlePinClick = useCallback(
     (properties: PlaceGeoJSONProperties) => {
+      // A social media pin opens a media-only preview card for that exact
+      // video/reel/short; no place details or other posts appear in it.
+      if (properties.mediaUrl) {
+        const pin = socialMediaPins.find((p) => p.id === properties.slug);
+        if (pin) {
+          setSelectedPlace(null);
+          setSelectedSocialSpot(null);
+          setSelectedMediaPin((current) => (current?.id === pin.id ? null : pin));
+          setMapCenter([pin.lon, pin.lat]);
+          setMapZoom((zoom) => Math.max(zoom, 11.5));
+          return;
+        }
+        // Last-resort fallback if the pin is no longer in the pin set.
+        window.open(properties.mediaUrl, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      setSelectedMediaPin(null);
       const verifiedMatch = places.find((p) => p.slug === properties.slug);
       if (verifiedMatch) {
         setSelectedSocialSpot(null);
@@ -697,7 +860,7 @@ export function MapHomeClient() {
         distance: null,
       });
     },
-    [places, socialCards, socialPlaces, loadSocialSpotMedia],
+    [places, socialCards, socialPlaces, socialMediaPins, loadSocialSpotMedia],
   );
 
   const handleApplyFilters = (next: {
@@ -1517,6 +1680,7 @@ export function MapHomeClient() {
                         : { label: language === 'ta' ? 'சரிபார்க்கப்பட்டது' : 'VERIFIED', cls: 'border-[#b9d6c8] bg-[#e1ede7] text-[#153e31]' };
 
                   const handleClick = () => {
+                    setSelectedMediaPin(null);
                     // For social places, load their media spot and do deep discovery
                     if (isSocial) {
                       const socialPlace = socialPlaces.find((p) => p.slug === item.slug);
@@ -1703,49 +1867,93 @@ export function MapHomeClient() {
                     </span>
                     <span className="font-mono text-[9.5px] text-[#7d8179]">NO FAKE PINS</span>
                   </div>
-                  {unverifiedSpots.map((spot) => (
-                    <div
-                      key={spot.name}
-                      className="bg-[#fbf8f3] rounded-[12px] p-3 border border-[#e8dfd1] space-y-1.5"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <h3 className="font-display text-[14px] font-semibold text-[#181917] truncate">
-                            {spot.name}
-                          </h3>
-                          <p className="text-[11px] font-mono text-[#6a6e67]">
-                            {spot.category}
-                          </p>
+                  {unverifiedSpots.map((spot) => {
+                    const isCrawlOpen = selectedUnverifiedName === spot.name;
+                    const syntheticSlug = `web-${spot.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)}`;
+                    return (
+                      <div
+                        key={spot.name}
+                        className="bg-[#fbf8f3] rounded-[12px] p-3 border border-[#e8dfd1] space-y-2"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <h3 className="font-display text-[14px] font-semibold text-[#181917] truncate">
+                              {spot.name}
+                            </h3>
+                            <p className="text-[11px] font-mono text-[#6a6e67]">
+                              {spot.category}
+                            </p>
+                          </div>
+                          <span className="inline-flex shrink-0 items-center rounded-full border border-[#e4c3bc] bg-[#f9ece9] px-2 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-[0.04em] text-[#8e2c1b]">
+                            UNVERIFIED
+                          </span>
                         </div>
-                        <span className="inline-flex shrink-0 items-center rounded-full border border-[#e4c3bc] bg-[#f9ece9] px-2 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-[0.04em] text-[#8e2c1b]">
-                          UNVERIFIED
-                        </span>
-                      </div>
-                      <p className="text-[11.5px] leading-[1.35] text-[#525650] line-clamp-2">
-                        {spot.description}
-                      </p>
-                      <p className="font-mono text-[9.5px] text-[#7d8179]">{spot.reason}</p>
-                      {spot.sourceLinks.length > 0 && (
-                        <div className="flex flex-wrap gap-1 pt-0.5">
-                          {spot.sourceLinks.map((sig, idx) => (
-                            <a
-                              key={`${sig.url}-${idx}`}
-                              href={sig.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] border border-[#e2ddd3] bg-white hover:bg-[#f2efe9] font-mono text-[9.5px] text-[#153e31] no-underline max-w-[155px] truncate"
-                              title={sig.title}
-                            >
-                              <span className="font-bold">
-                                {sig.platform === 'INSTAGRAM' ? 'IG REEL' : 'YT VIDEO'}
+                        <p className="text-[11.5px] leading-[1.35] text-[#525650] line-clamp-2">
+                          {spot.description}
+                        </p>
+                        {spot.crawledKeywords && spot.crawledKeywords.length > 0 && (
+                          <div className="flex flex-wrap gap-1">
+                            {spot.crawledKeywords.map((kw) => (
+                              <span
+                                key={kw}
+                                className="px-1.5 py-0.5 rounded-[4px] bg-[#eae6de] font-mono text-[9px] text-[#525650]"
+                              >
+                                #{kw}
                               </span>
-                              <span className="truncate">{sig.title}</span>
-                            </a>
-                          ))}
+                            ))}
+                          </div>
+                        )}
+                        <p className="font-mono text-[9.5px] text-[#7d8179]">{spot.reason}</p>
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
+                          <div className="flex flex-wrap gap-1">
+                            {spot.sourceLinks.map((sig, idx) => (
+                              <a
+                                key={`${sig.url}-${idx}`}
+                                href={sig.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] border border-[#e2ddd3] bg-white hover:bg-[#f2efe9] font-mono text-[9.5px] text-[#153e31] no-underline max-w-[150px] truncate"
+                                title={sig.title}
+                              >
+                                <span className="font-bold">
+                                  {sig.platform === 'INSTAGRAM' ? 'IG REEL' : 'YT VIDEO'}
+                                </span>
+                                <span className="truncate">{sig.title}</span>
+                              </a>
+                            ))}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedUnverifiedName(isCrawlOpen ? null : spot.name)
+                            }
+                            className="px-2 py-1 rounded-[6px] border border-[#153e31]/30 bg-white hover:bg-[#e1ede7] font-mono text-[9px] font-semibold uppercase text-[#153e31] cursor-pointer transition-colors"
+                          >
+                            {isCrawlOpen
+                              ? language === 'ta'
+                                ? 'மறை'
+                                : 'Hide crawl'
+                              : language === 'ta'
+                                ? 'சுற்றுலா தேடல்'
+                                : 'Tourism crawl'}
+                          </button>
                         </div>
-                      )}
-                    </div>
-                  ))}
+                        {isCrawlOpen && (
+                          <PlaceSocialMediaPanel
+                            slug={syntheticSlug}
+                            name={`${spot.name} ${spot.category}`}
+                            language={language}
+                            signals={spot.sourceLinks.map((l) => ({
+                              platform: l.platform,
+                              title: l.title,
+                              url: l.url,
+                            }))}
+                            onClose={() => setSelectedUnverifiedName(null)}
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -1771,7 +1979,7 @@ export function MapHomeClient() {
               initialCenter={mapCenter}
               initialZoom={mapZoom}
               places={places}
-              selectedSlug={selectedPlace?.slug ?? null}
+              selectedSlug={selectedMediaPin?.id ?? selectedPlace?.slug ?? null}
               hull={hull}
               variant={mapMode}
               onPlaceClick={handlePinClick}
@@ -1822,6 +2030,19 @@ export function MapHomeClient() {
               </div>
             </div>
 
+            {/* Media-only preview card: exactly one Instagram/Facebook/YouTube
+                 post for the social pin that was clicked. No other items are
+                 rendered in this card. */}
+            {selectedMediaPin && !selectedPlace && (
+              <div className="absolute bottom-4 left-4 right-4 sm:right-auto z-30">
+                <SocialMediaPreviewCard
+                  pin={selectedMediaPin}
+                  language={language}
+                  onDismiss={() => setSelectedMediaPin(null)}
+                />
+              </div>
+            )}
+
             {/* S5 Floating Preview Card */}
             {selectedPlace && (
               <div className="absolute bottom-4 left-4 right-4 sm:right-auto z-20">
@@ -1836,6 +2057,24 @@ export function MapHomeClient() {
                     setSelectedPlace(null);
                     setSelectedSocialSpot(null);
                   }}
+                />
+              </div>
+            )}
+
+            {/* Floating media panel for social recommendation pins. Shown only
+                 when the selection came from a recommended social place, not a
+                 raw video/reel pin (those use the single-media card above). */}
+            {selectedSocialSpot && !selectedPlace && !selectedMediaPin && (
+              <div className="absolute bottom-4 left-4 right-4 sm:right-auto z-20 w-full max-w-md sm:max-w-lg">
+                <PlaceSocialMediaPanel
+                  slug={selectedSocialSpot.slug}
+                  name={selectedSocialSpot.name}
+                  language={language}
+                  socialSpotMedia={selectedSocialSpot.media}
+                  discoveredSpots={selectedSocialSpot.discoveredSpots}
+                  isLoading={isSocialSpotLoading}
+                  error={socialSpotError}
+                  onClose={() => setSelectedSocialSpot(null)}
                 />
               </div>
             )}

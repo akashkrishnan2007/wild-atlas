@@ -143,6 +143,12 @@ function SearchPageContent() {
   const urlTown = searchParams.get('town');
   const urlWithin = searchParams.get('within');
   const urlFacets = searchParams.get('facets');
+  const urlRadiusRaw = Number(searchParams.get('radiusM'));
+  const searchRadiusM: 5000 | 10000 | 15000 | 25000 = ([5000, 10000, 15000, 25000] as const).includes(
+    urlRadiusRaw as 5000 | 10000 | 15000 | 25000,
+  )
+    ? (urlRadiusRaw as 5000 | 10000 | 15000 | 25000)
+    : 5000;
 
   const [inputQuery, setInputQuery] = useState(urlQuery);
   const [results, setResults] = useState<SearchResponse | null>(null);
@@ -162,12 +168,14 @@ function SearchPageContent() {
     async (opts?: { query?: string; instagramUrl?: string; lat?: number; lon?: number }) => {
       setSocialLoading(true);
       try {
+        const trimmedQ = opts?.query?.trim();
+        const isIgLink = Boolean(trimmedQ && /instagram\.com/i.test(trimmedQ));
         const res = await api.socialRecommend({
-          query: opts?.query?.trim() || undefined,
-          instagramUrl: opts?.instagramUrl?.trim() || undefined,
+          query: isIgLink ? undefined : trimmedQ || undefined,
+          instagramUrl: opts?.instagramUrl?.trim() || (isIgLink ? trimmedQ : undefined),
           lat: opts?.lat,
           lon: opts?.lon,
-          radiusM: opts?.lat !== undefined ? 25000 : undefined,
+          radiusM: searchRadiusM,
           facets: activeFacets.length > 0 ? activeFacets : undefined,
         });
         setSocialData(res);
@@ -177,7 +185,7 @@ function SearchPageContent() {
         setSocialLoading(false);
       }
     },
-    [activeFacets],
+    [activeFacets, searchRadiusM],
   );
 
   const handleUseNearestSocial = () => {
@@ -242,6 +250,7 @@ function SearchPageContent() {
         town: activeBaseTown || undefined,
         withinMinutes: activeWithinMinutes,
         facets: activeFacets.length > 0 ? activeFacets : undefined,
+        radiusM: searchRadiusM,
         lang: language,
       });
       setResults(res);
@@ -288,7 +297,7 @@ function SearchPageContent() {
     } finally {
       setIsLoading(false);
     }
-  }, [urlQuery, activeBaseTown, activeWithinMinutes, activeFacets, language]);
+  }, [urlQuery, activeBaseTown, activeWithinMinutes, activeFacets, searchRadiusM, language]);
 
   useEffect(() => {
     executeSearch();
@@ -318,17 +327,20 @@ function SearchPageContent() {
     town?: string | null;
     within?: number;
     facets?: Facet[];
+    radiusM?: 5000 | 10000 | 15000 | 25000;
   }) => {
     const params = new URLSearchParams();
     const qVal = next.q !== undefined ? next.q : urlQuery;
     const tVal = next.town !== undefined ? next.town : activeBaseTown;
     const wVal = next.within !== undefined ? next.within : activeWithinMinutes;
     const fVal = next.facets !== undefined ? next.facets : activeFacets;
+    const rVal = next.radiusM !== undefined ? next.radiusM : searchRadiusM;
 
     if (qVal.trim()) params.set('q', qVal.trim());
     if (tVal) params.set('town', tVal);
     if (wVal && wVal !== 60) params.set('within', String(wVal));
     if (fVal.length > 0) params.set('facets', fVal.join(','));
+    if (rVal && rVal !== 5000) params.set('radiusM', String(rVal));
     const qs = params.toString();
     router.push(qs ? `/search?${qs}` : '/search');
   };
@@ -511,12 +523,21 @@ function SearchPageContent() {
   const effectiveTownSlug = activeBaseTown || results?.intent.townHint || null;
 
   const mapCenter = useMemo<[number, number]>(() => {
+    if (results?.searchCenter) {
+      return [results.searchCenter.lon, results.searchCenter.lat];
+    }
+    const firstSocial = socialData?.places?.[0];
+    if (firstSocial && firstSocial.lon && firstSocial.lat) {
+      return [firstSocial.lon, firstSocial.lat];
+    }
     const first = sortedPlaces[0];
     if (first && first.accessPoint.lon && first.accessPoint.lat) {
       return [first.accessPoint.lon, first.accessPoint.lat];
     }
     return [76.9558, 10.66];
-  }, [sortedPlaces]);
+  }, [results, socialData, sortedPlaces]);
+
+  const mapZoomForSearch = searchRadiusM <= 5000 ? 12.2 : searchRadiusM <= 10000 ? 11.4 : searchRadiusM <= 15000 ? 10.9 : 10.3;
 
   const handlePinClick = (props: PlaceGeoJSONProperties) => {
     setSelectedSlug(props.slug);
@@ -931,10 +952,36 @@ function SearchPageContent() {
               </button>
             </form>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center bg-white rounded-[8px] p-0.5 border border-[#e6e1d8]">
+                {([5000, 10000, 15000, 25000] as const).map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => navigateWithParams({ radiusM: r })}
+                    className={`px-2 py-1 rounded-[6px] font-mono text-[10px] font-semibold uppercase cursor-pointer transition-colors ${
+                      searchRadiusM === r
+                        ? 'bg-[#153e31] text-[#faf8f4]'
+                        : 'text-[#525650] hover:text-[#181917]'
+                    }`}
+                  >
+                    {r / 1000} km
+                  </button>
+                ))}
+              </div>
+              <Link
+                href={`/map?focusLat=${mapCenter[1].toFixed(5)}&focusLon=${mapCenter[0].toFixed(5)}&focusName=${encodeURIComponent(results?.searchCenter?.name || urlQuery)}&radiusM=${searchRadiusM}`}
+                className="px-2.5 py-1.5 rounded-[8px] bg-[#153e31] hover:bg-[#0e2c22] text-[#faf8f4] font-mono text-[10px] font-semibold uppercase no-underline transition-colors"
+              >
+                Open on Live Map ↗
+              </Link>
               <span className="size-[8px] rounded-full bg-[#153e31]" />
               <span className="font-mono text-[10.5px] font-semibold tracking-[0.06em] uppercase text-[#525650]">
-                INDEX GEODATA: {effectiveTownSlug ? `${effectiveTownSlug.toUpperCase()} QUADRANT` : 'COIMBATORE 60KM QUADRANT'}
+                {results?.searchCenter
+                  ? `${results.searchCenter.name.toUpperCase()} · ${searchRadiusM / 1000}KM`
+                  : effectiveTownSlug
+                    ? `${effectiveTownSlug.toUpperCase()} QUADRANT`
+                    : 'COIMBATORE 60KM QUADRANT'}
               </span>
             </div>
           </div>
@@ -1497,8 +1544,15 @@ function SearchPageContent() {
             <div className="h-[380px] relative">
               <MapCanvas
                 initialCenter={mapCenter}
-                initialZoom={10}
+                initialZoom={results?.searchCenter ? mapZoomForSearch : 10}
                 places={sortedPlaces}
+                socialPlaces={socialData?.places ?? []}
+                userLocation={
+                  results?.searchCenter
+                    ? { lat: results.searchCenter.lat, lon: results.searchCenter.lon }
+                    : null
+                }
+                nearbyRadiusM={results?.searchCenter ? results.searchCenter.radiusM : null}
                 selectedSlug={selectedSlug}
                 onPlaceClick={handlePinClick}
               />
@@ -1516,7 +1570,11 @@ function SearchPageContent() {
               </div>
               <div className="text-right">
                 <p className="text-[#181917] font-semibold">
-                  {effectiveTownSlug ? effectiveTownSlug.toUpperCase() : 'COIMBATORE 60KM'}
+                  {results?.searchCenter
+                    ? `${results.searchCenter.name.toUpperCase()} (${results.searchCenter.radiusM / 1000}KM)`
+                    : effectiveTownSlug
+                      ? effectiveTownSlug.toUpperCase()
+                      : 'COIMBATORE 60KM'}
                 </p>
                 <p>ACCESS POINTS ONLY</p>
               </div>

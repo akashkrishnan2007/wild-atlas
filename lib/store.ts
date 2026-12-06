@@ -112,6 +112,13 @@ export type TelegramLinkStatus = {
   botUsername: string;
 };
 
+export type TelegramArrivalResponse = {
+  sent: boolean;
+  reason?: string;
+  placesCount?: number;
+  topSlug?: string;
+};
+
 export type CorrectionStatus = 'OPEN' | 'TRIAGED' | 'ACCEPTED' | 'REJECTED';
 
 export type LocationSessionDto = {

@@ -959,6 +959,28 @@ function withFilteredMediaSummary(
   };
 }
 
+/**
+ * Keeps a mix of platforms in a spot's media list. Without this a busy
+ * YouTube/Facebook spot fills the cap and Instagram finds never surface,
+ * even though they are linked to the spot.
+ */
+function balancedSpotMedia(
+  items: MediaAssetDTO[],
+  perPlatform = 4,
+  max = 12,
+): MediaAssetDTO[] {
+  const counts = new Map<string, number>();
+  const selected: MediaAssetDTO[] = [];
+  for (const item of items) {
+    const used = counts.get(item.platform) ?? 0;
+    if (used >= perPlatform) continue;
+    counts.set(item.platform, used + 1);
+    selected.push(item);
+    if (selected.length >= max) break;
+  }
+  return selected;
+}
+
 async function loadNearbySpots(
   center: LatLon,
   radiusM: number,
@@ -1065,7 +1087,7 @@ async function loadNearbySpots(
               accessStatus: row.placeAccessStatus ?? 'OPEN',
             }
           : null,
-        media: media.slice(0, 12),
+        media: balancedSpotMedia(media),
       };
     })
     .filter((spot): spot is MediaSpotDTO => Boolean(spot))

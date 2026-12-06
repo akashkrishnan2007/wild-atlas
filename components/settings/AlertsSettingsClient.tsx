@@ -261,7 +261,74 @@ export function AlertsSettingsClient() {
             </button>
           </div>
 
-          {/* 1b. Foreground & Telegram Live Location */}
+          {/* 1b. Arrival & Search Notification Toggles */}
+          <div className="pb-6 border-b border-[#e6e1d8] space-y-4">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h2 className="text-[16px] font-semibold text-[#181917]">
+                  Place Arrival Alerts
+                </h2>
+                <p className="font-tamil text-[13px] text-[#525650] mt-0.5">
+                  இடம் வந்து இருப்பு அறிவிப்புகள்
+                </p>
+                <p className="text-[12px] text-[#525650] mt-1">
+                  {language === 'en'
+                    ? 'Notify when you arrive near a verified place (within 500m).'
+                    : 'சரிபார்க்கப்பட்ட இடத்திற்கு அருகில் வந்து இருப்பதில் அறிவிக்கவும் (500m உள்).'}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={prefs?.notifyOnArrival ?? true}
+                disabled={!linked || !prefs?.notificationsEnabled || isLoading}
+                onClick={() => applyPatch({ notifyOnArrival: !(prefs?.notifyOnArrival ?? true) })}
+                className={`w-[48px] h-[26px] rounded-full relative transition-colors duration-200 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                  prefs?.notifyOnArrival ?? true ? 'bg-[#153e31]' : 'bg-[#cfc9bd]'
+                }`}
+              >
+                <span
+                  className={`size-[20px] rounded-full bg-[#faf8f4] shadow absolute top-[3px] transition-all duration-200 ${
+                    prefs?.notifyOnArrival ?? true ? 'left-[25px]' : 'left-[3px]'
+                  }`}
+                />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h2 className="text-[16px] font-semibold text-[#181917]">
+                  Search Result Alerts
+                </h2>
+                <p className="font-tamil text-[13px] text-[#525650] mt-0.5">
+                  தேடல் முடிவு அறிவிப்புகள்
+                </p>
+                <p className="text-[12px] text-[#525650] mt-1">
+                  {language === 'en'
+                    ? 'Send a digest when you search for places (max 1 per 30 min).'
+                    : 'இடங்களை தேடும்போது ஒரு சுருக்கம் அனுப்பவும் (30 நிமிடங்களுக்கு அதிகபட்சம் 1).'}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={prefs?.notifyOnSearch ?? true}
+                disabled={!linked || !prefs?.notificationsEnabled || isLoading}
+                onClick={() => applyPatch({ notifyOnSearch: !(prefs?.notifyOnSearch ?? true) })}
+                className={`w-[48px] h-[26px] rounded-full relative transition-colors duration-200 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                  prefs?.notifyOnSearch ?? true ? 'bg-[#153e31]' : 'bg-[#cfc9bd]'
+                }`}
+              >
+                <span
+                  className={`size-[20px] rounded-full bg-[#faf8f4] shadow absolute top-[3px] transition-all duration-200 ${
+                    prefs?.notifyOnSearch ?? true ? 'left-[25px]' : 'left-[3px]'
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+
+          {/* 1c. Foreground & Telegram Live Location */}
           <div className="pb-6 border-b border-[#e6e1d8] flex items-start justify-between gap-4">
             <div className="space-y-1">
               <h2 className="text-[16px] font-semibold text-[#181917]">

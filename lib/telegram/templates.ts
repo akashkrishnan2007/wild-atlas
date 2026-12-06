@@ -6,11 +6,13 @@ import {
   type TelegramKeyboard,
   type TelegramReplyKeyboard,
 } from './api';
+import type { WebTourismVideoSignal } from '@/lib/places/web-tourism-discovery';
 
 export type DigestPlace = PlaceCard & {
   distanceBand?: string | null;
   distanceM?: number | null;
   historyNote?: string | null;
+  socialVideos?: WebTourismVideoSignal[];
 };
 
 const siteUrl = (): string => env.SITE_URL.replace(/\/$/, '');
@@ -53,6 +55,46 @@ export const clampCaption = (text: string, budget = 900): string => {
   return `${(lastNewline > 400 ? cut.slice(0, lastNewline) : cut).trimEnd()}…`;
 };
 
+const pinnedLocationUrl = (place: DigestPlace): string =>
+  `https://www.google.com/maps/dir/?api=1&destination=${place.accessPoint.lat},${place.accessPoint.lon}`;
+
+const getSocialVideoButtons = (
+  place: DigestPlace,
+  lang: Language,
+): Array<{ text: string; url: string }> => {
+  if (!place.socialVideos || place.socialVideos.length === 0) return [];
+
+  const buttons: Array<{ text: string; url: string }> = [];
+  const seenPlatforms = new Set<string>();
+
+  for (const video of place.socialVideos) {
+    if (seenPlatforms.has(video.platform)) continue;
+    seenPlatforms.add(video.platform);
+
+    let text = '';
+    const url = video.url;
+
+    switch (video.platform) {
+      case 'YOUTUBE':
+        text = lang === 'en' ? '▶️ YouTube' : '▶️ YouTube';
+        break;
+      case 'INSTAGRAM':
+        text = lang === 'en' ? '📷 Instagram' : '📷 Instagram';
+        break;
+      case 'FACEBOOK':
+        text = lang === 'en' ? '📘 Facebook' : '📘 Facebook';
+        break;
+      default:
+        continue;
+    }
+
+    buttons.push({ text, url });
+    if (buttons.length >= 3) break;
+  }
+
+  return buttons;
+};
+
 export const renderDigest = (
   places: DigestPlace[],
   lang: Language,
@@ -73,32 +115,50 @@ export const renderDigest = (
     return `${index + 1}. <b>${name}</b>\n${summary}${historyLine}\n<i>${meta}</i>`;
   });
 
+  // Add pinned location info for top place
+  const top = places[0];
+  const pinnedInfo =
+    lang === 'en'
+      ? `\n📍 <a href="${pinnedLocationUrl(top)}">Pinned location</a>`
+      : `\n📍 <a href="${pinnedLocationUrl(top)}">தொகுப்பு இருப்பிடம்</a>`;
+
   const footer =
     lang === 'en'
       ? `\n<a href="${siteUrl()}/method">How we verify</a> · reply /stop to pause`
       : `\n<a href="${siteUrl()}/method">நாங்கள் எப்படி சரிபார்ப்பது</a> · நிறுத்த /stop`;
 
-  const text = clampCaption([header, ...lines].join('\n\n') + footer);
-  const top = places[0];
+  const text = clampCaption([header, ...lines].join('\n\n') + pinnedInfo + footer);
 
   const publicSite = /^https:\/\//i.test(siteUrl());
-  const topRow = publicSite
+
+  // Build keyboard with 3 rows:
+  // Row 1: Explore + Directions + Pinned Location
+  // Row 2: Social video buttons (if available for top place)
+  // Row 3: Feedback buttons
+
+  const row1 = publicSite
     ? [
         { text: lang === 'en' ? 'Explore' : 'பார்க்க', url: `${siteUrl()}/place/${top.slug}` },
         { text: lang === 'en' ? 'Directions' : 'வழி', url: directionsUrl(top) },
+        { text: lang === 'en' ? '📍 Pinned' : '📍 இருப்பிடம்', url: pinnedLocationUrl(top) },
       ]
-    : [{ text: lang === 'en' ? 'Directions' : 'வழி', url: directionsUrl(top) }];
+    : [
+        { text: lang === 'en' ? 'Directions' : 'வழி', url: directionsUrl(top) },
+        { text: lang === 'en' ? '📍 Pinned' : '📍 இருப்பிடம்', url: pinnedLocationUrl(top) },
+      ];
+
+  const socialVideoButtons = getSocialVideoButtons(top, lang);
+  const row2 = socialVideoButtons.length > 0 ? socialVideoButtons : [];
+
+  const row3 = [
+    { text: '👍', callback_data: `fb:useful:${top.slug}` },
+    { text: '👎', callback_data: `fb:notnow:${top.slug}` },
+    { text: '⛔', callback_data: `fb:closed:${top.slug}` },
+    { text: '✏️', callback_data: `fb:wrong:${top.slug}` },
+  ];
 
   const keyboard: TelegramKeyboard = {
-    inline_keyboard: [
-      topRow,
-      [
-        { text: '👍', callback_data: `fb:useful:${top.slug}` },
-        { text: '👎', callback_data: `fb:notnow:${top.slug}` },
-        { text: '⛔', callback_data: `fb:closed:${top.slug}` },
-        { text: '✏️', callback_data: `fb:wrong:${top.slug}` },
-      ],
-    ],
+    inline_keyboard: [row1, ...(row2.length > 0 ? [row2] : []), row3],
   };
 
   if (publicSite) {

@@ -77,12 +77,16 @@ export function SearchOverlay({ isOpen, onClose, initialQuery = '' }: SearchOver
 
   if (!isOpen) return null;
 
-  const submitQuery = (qText: string) => {
+  const submitQuery = (qText: string, onMap = false) => {
     const trimmed = qText.trim();
     if (!trimmed) return;
     pushRecentSearch(trimmed);
     onClose();
-    router.push(`/search?q=${encodeURIComponent(trimmed)}`);
+    if (onMap && !/^https?:\/\//i.test(trimmed)) {
+      router.push(`/map?q=${encodeURIComponent(trimmed)}&radiusM=5000`);
+      return;
+    }
+    router.push(`/search?q=${encodeURIComponent(trimmed)}&radiusM=5000`);
   };
 
   const handleSelectSuggestion = (item: Suggestion) => {
@@ -147,18 +151,29 @@ export function SearchOverlay({ isOpen, onClose, initialQuery = '' }: SearchOver
             </div>
 
             {query && (
-              <button
-                type="button"
-                onClick={() => {
-                  setQuery('');
-                  setSuggestions([]);
-                  inputRef.current?.focus();
-                }}
-                aria-label="Clear search input"
-                className="size-[42px] rounded-[10px] flex items-center justify-center hover:bg-[#f2efe9] cursor-pointer shrink-0 mt-0.5 transition-colors"
-              >
-                <img src="/assets/figma/v2/s2-imgContainer1.svg" alt="" width={13} height={13} />
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0 mt-0.5">
+                {!/^https?:\/\//i.test(query.trim()) && (
+                  <button
+                    type="button"
+                    onClick={() => submitQuery(query, true)}
+                    className="h-[38px] px-3 rounded-[9px] bg-[#153e31] hover:bg-[#0e2c22] text-[#faf8f4] font-mono text-[10.5px] font-semibold uppercase tracking-[0.04em] cursor-pointer transition-colors"
+                  >
+                    {language === 'ta' ? 'வரைபடத்தில் பார்' : 'Go on Map ↗'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery('');
+                    setSuggestions([]);
+                    inputRef.current?.focus();
+                  }}
+                  aria-label="Clear search input"
+                  className="size-[42px] rounded-[10px] flex items-center justify-center hover:bg-[#f2efe9] cursor-pointer transition-colors"
+                >
+                  <img src="/assets/figma/v2/s2-imgContainer1.svg" alt="" width={13} height={13} />
+                </button>
+              </div>
             )}
           </form>
 

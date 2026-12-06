@@ -8,6 +8,7 @@ import { FACETS, type Facet } from '@/lib/taxonomy';
 import { getSocialRecommendations } from '@/lib/social/recommend';
 
 export const runtime = 'nodejs';
+export const maxDuration = 60;
 
 const postSchema = z.object({
   query: z.string().max(200).optional(),

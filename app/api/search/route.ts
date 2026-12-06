@@ -3,13 +3,26 @@ import { getLang, ipHash } from '@/lib/api/request';
 import { parseFacets, parseWithin } from '@/lib/api/query';
 import { enforceRateLimit, RATE_RULES } from '@/lib/api/rate';
 import { CACHE_CONTROL, jsonResponse } from '@/lib/api/respond';
-import { inRegion } from '@/lib/geo';
-import { searchPlacesByText, toNearbyPlaceCard } from '@/lib/places/google-places';
+import { resolveFastPlaceImageUrl } from '@/lib/media/online-images';
+import { crawlGoogleTourismRadius, toNearbyPlaceCard } from '@/lib/places/google-places';
+import {
+  discoverTourismSpotsNearby,
+  extractTourismPlaceCandidatesFromTitle,
+  mergeNearbyDiscovery,
+  resolveDestinationCenter,
+} from '@/lib/places/web-tourism-discovery';
 import { parseIntent } from '@/lib/search/intent';
 import { isTourismQuery } from '@/lib/search/tourism';
+import { analyzeInstagramUrl } from '@/lib/social/instagram';
+import { extractYouTubeVideoId } from '@/lib/social/youtube';
+import { fetchYouTubeVideoContext } from '@/lib/social/youtube-public';
 import { getSearchCatalog, nearestPlaceCards, searchPlaceCards } from '@/db/queries/search';
 import { getTownBySlug, getTownPoint } from '@/db/queries/towns';
-import type { Localized, SearchResponse, ZeroResult } from '@/lib/types';
+import type { Localized, SearchResponse, UnverifiedDiscoverySpot, ZeroResult } from '@/lib/types';
+import { ensureDevice, deviceCookie, withSetCookie } from '@/lib/api/request';
+import { getActiveChatIdForDevice } from '@/db/queries/location';
+import { getPreferences } from '@/db/queries/preferences';
+import { evaluateAndSendTelegramDigest } from '@/lib/telegram/notify';
 
 export const runtime = 'nodejs';
 
@@ -52,10 +65,41 @@ export async function GET(request: Request): Promise<Response> {
     const explicitTownSlug = url.searchParams.get('town');
     const facetsParam = parseFacets(url.searchParams.get('facets'));
     const within = parseWithin(url.searchParams.get('within'), 60);
-    const catalog = await getSearchCatalog();
-    const intent = parseIntent(rawQuery, catalog);
+    const radiusRaw = Number(url.searchParams.get('radiusM'));
+    const radiusM: 5000 | 10000 | 15000 | 25000 = ([5000, 10000, 15000, 25000] as const).includes(
+      radiusRaw as 5000 | 10000 | 15000 | 25000,
+    )
+      ? (radiusRaw as 5000 | 10000 | 15000 | 25000)
+      : 5000;
 
-    if (!isTourismQuery(rawQuery).allowed) {
+    // Support direct social/video links pasted into search
+    let effectiveRawQuery = rawQuery.trim();
+    if (/instagram\.com/i.test(effectiveRawQuery)) {
+      const analyzed = await analyzeInstagramUrl(effectiveRawQuery).catch(() => null);
+      if (analyzed?.mentionedLocations?.length) {
+        effectiveRawQuery = analyzed.mentionedLocations.slice(0, 2).join(' ');
+      }
+    } else if (/youtube\.com|youtu\.be/i.test(effectiveRawQuery)) {
+      const vid = extractYouTubeVideoId(effectiveRawQuery);
+      if (vid) {
+        const ctx = await fetchYouTubeVideoContext(vid).catch(() => null);
+        const extracted = ctx
+          ? extractTourismPlaceCandidatesFromTitle(
+              `${ctx.title} ${ctx.description} ${ctx.keywords.join(' ')}`,
+            )
+          : [];
+        if (extracted.length > 0) {
+          effectiveRawQuery = extracted.slice(0, 2).join(' ');
+        } else if (ctx?.title) {
+          effectiveRawQuery = ctx.title.replace(/[|#[\]()]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+        }
+      }
+    }
+
+    const catalog = await getSearchCatalog();
+    const intent = parseIntent(effectiveRawQuery, catalog);
+
+    if (!isTourismQuery(effectiveRawQuery).allowed) {
       const body: SearchResponse = {
         intent,
         count: 0,
@@ -77,24 +121,6 @@ export async function GET(request: Request): Promise<Response> {
       if (!town) throw notFound('Town not found.');
       explicitTown = { id: town.id, slug: town.slug };
       townPoint = await getTownPoint(town.slug);
-      if (townPoint && !inRegion(townPoint.lat, townPoint.lon)) {
-        const zeroResult: ZeroResult = {
-          reason: 'OUT_OF_REGION',
-          message: OUT_OF_REGION,
-          nearest: [],
-        };
-        const body: SearchResponse = {
-          intent,
-          count: 0,
-          places: [],
-          zeroResult,
-          lang,
-        };
-        return jsonResponse(body, {
-          cache: CACHE_CONTROL.publicRead,
-          headers: rateHeaders,
-        });
-      }
     }
 
     let town = explicitTown;
@@ -118,22 +144,93 @@ export async function GET(request: Request): Promise<Response> {
       limit: 50,
     });
 
-    if (places.length === 0) {
-      const center = townPoint
-        ? { lat: townPoint.lat, lng: townPoint.lon }
-        : { lat: 11.0168, lng: 76.9558 };
-      const gpMatches = await searchPlacesByText(
-        `${rawQuery.trim()} Coimbatore Tamil Nadu`,
-        center,
-        45_000,
-      ).catch(() => []);
-      if (gpMatches.length > 0) {
-        places = gpMatches
-          .map((gp) =>
-            toNearbyPlaceCard(gp, { lat: center.lat, lon: center.lng }),
-          )
-          .filter((card) => inRegion(card.accessPoint.lat, card.accessPoint.lon))
-          .slice(0, 20);
+    let searchCenter: SearchResponse['searchCenter'] = townPoint
+      ? {
+          name: explicitTownSlug || intent.townHint || effectiveRawQuery,
+          lat: townPoint.lat,
+          lon: townPoint.lon,
+          radiusM,
+        }
+      : null;
+    let unverifiedSpots: UnverifiedDiscoverySpot[] = [];
+
+    // Whenever DB matches are empty/sparse OR searching another place outside default Coimbatore:
+    // 1) Resolve destination coordinates, 2) Crawl Google Places in radius FIRST, 3) Crawl tourism keywords.
+    const shouldResolveExternal =
+      places.length < 3 || (!town && !intent.placeHint && effectiveRawQuery.length >= 3);
+
+    if (shouldResolveExternal) {
+      const resolvedDest =
+        (townPoint
+          ? { name: town?.slug ?? effectiveRawQuery, lat: townPoint.lat, lon: townPoint.lon }
+          : await resolveDestinationCenter(intent.freeText || effectiveRawQuery).catch(() => null)) ??
+        null;
+
+      if (resolvedDest) {
+        searchCenter = {
+          name: resolvedDest.name,
+          lat: resolvedDest.lat,
+          lon: resolvedDest.lon,
+          radiusM,
+        };
+
+        // Stage 1: Crawl all places in this radius in Google FIRST
+        const keywordHint = (intent.keywords && intent.keywords.length > 0
+          ? intent.keywords.join(' ')
+          : effectiveRawQuery
+        ).trim();
+        const gpMatches = await crawlGoogleTourismRadius(
+          resolvedDest.lat,
+          resolvedDest.lon,
+          radiusM,
+          keywordHint,
+        ).catch(() => []);
+
+        // Stage 2: Move on to fetching tourism-defined places by provided keywords inside the same radius
+        const webDiscovery = await discoverTourismSpotsNearby({
+          lat: resolvedDest.lat,
+          lon: resolvedDest.lon,
+          radiusM,
+          facets: facets.length > 0 ? facets : undefined,
+          areaHint: resolvedDest.name,
+          keywords: [effectiveRawQuery, ...(intent.keywords ?? [])],
+        }).catch(() => ({ spots: [], unverifiedSpots: [], areaLabel: resolvedDest.name, socialVideos: [] }));
+
+        const gpCards = gpMatches.map((gp) =>
+          toNearbyPlaceCard(gp, { lat: resolvedDest.lat, lon: resolvedDest.lon }),
+        );
+        places = mergeNearbyDiscovery({
+          center: { lat: resolvedDest.lat, lon: resolvedDest.lon },
+          radiusM,
+          facets: facets.length > 0 ? facets : undefined,
+          dbPlaces: places,
+          gpCards,
+          webSpots: webDiscovery.spots,
+          limit: 40,
+        });
+        unverifiedSpots = webDiscovery.unverifiedSpots;
+
+        // Fast-resolve thumbnails for any external cards missing one
+        const missingThumbs = places.filter((p) => !p.thumbnailUrl).slice(0, 8);
+        if (missingThumbs.length > 0) {
+          await Promise.race([
+            Promise.allSettled(
+              missingThumbs.map(async (p) => {
+                const thumbUrl = await resolveFastPlaceImageUrl({
+                  slug: p.slug,
+                  name: p.name.en,
+                  lat: p.accessPoint.lat,
+                  lon: p.accessPoint.lon,
+                  facets: p.facets,
+                }).catch(() => null);
+                if (thumbUrl) p.thumbnailUrl = thumbUrl;
+              }),
+            ),
+            new Promise<void>((resolve) => {
+              setTimeout(resolve, 1_800);
+            }),
+          ]);
+        }
       }
     }
 
@@ -157,13 +254,38 @@ export async function GET(request: Request): Promise<Response> {
       intent,
       count: places.length,
       places,
+      unverifiedSpots,
+      searchCenter,
       zeroResult,
       lang,
     };
 
-    return jsonResponse(body, {
+    // Search-to-Telegram notification (debounced, best-effort)
+    if (places.length > 0 && searchCenter) {
+      const device = ensureDevice(request as Request);
+      const chatId = await getActiveChatIdForDevice(device.id);
+      if (chatId) {
+        const prefs = await getPreferences(device.id);
+        if (prefs.notificationsEnabled && prefs.notifyOnSearch) {
+          // Fire and forget - don't block the search response
+          evaluateAndSendTelegramDigest({
+            deviceId: device.id,
+            chatId,
+            lat: searchCenter.lat,
+            lon: searchCenter.lon,
+            source: 'PWA',
+            explicitNearby: true,
+            trigger: 'SEARCH',
+          }).catch(() => {});
+        }
+      }
+    }
+
+    const device = ensureDevice(request as Request);
+    const response = jsonResponse(body, {
       cache: CACHE_CONTROL.publicRead,
       headers: rateHeaders,
     });
+    return device.isNew ? withSetCookie(response, deviceCookie(device.id)) : response;
   });
 }

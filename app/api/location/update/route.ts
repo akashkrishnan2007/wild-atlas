@@ -7,7 +7,7 @@ import { runApi } from '@/lib/api/errors';
 import { enforceRateLimit, RATE_RULES } from '@/lib/api/rate';
 import { deviceCookie, ensureDevice, parseJsonBody, withSetCookie } from '@/lib/api/request';
 import { CACHE_CONTROL, jsonResponse } from '@/lib/api/respond';
-import { convexHull, inRegion } from '@/lib/geo';
+import { convexHull, haversineMeters, inRegion } from '@/lib/geo';
 import { searchPlacesNearby, toNearbyPlaceCard } from '@/lib/places/google-places';
 import {
   discoverTourismSpotsNearby,
@@ -15,6 +15,8 @@ import {
 } from '@/lib/places/web-tourism-discovery';
 import { FACETS } from '@/lib/taxonomy';
 import { evaluateAndSendTelegramDigest } from '@/lib/telegram/notify';
+import { getRecentlyNotifiedPlaceIds } from '@/db/queries/telegram';
+import { routeDistanceMeters } from '@/lib/telegram/route';
 
 export const runtime = 'nodejs';
 
@@ -92,7 +94,54 @@ export async function POST(request: Request): Promise<Response> {
       places.map((p) => ({ lon: p.accessPoint.lon, lat: p.accessPoint.lat })),
     );
 
-    const telegram = chatId
+    // Arrival detection: check if user is very close to a place (< 500m road / 200m crow-flies)
+    // and hasn't been notified about it in 7 days
+    let arrivalResult: { sent: boolean; placeId?: string } = { sent: false };
+    if (chatId && places.length > 0) {
+      const recentlyNotified = await getRecentlyNotifiedPlaceIds(device.id, 7);
+      const arrivalThresholdM = 500; // road distance threshold for "arrival"
+
+      for (const place of places) {
+        if (recentlyNotified.has(place.slug)) continue;
+
+        // Quick crow-flies check first
+        const crowDist = haversineMeters(
+          { lat: body.lat, lon: body.lon },
+          place.accessPoint,
+        );
+        if (crowDist > arrivalThresholdM * 2) continue; // Too far even by crow-flies
+
+        // Check road distance for catalog places (UUID)
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(place.slug);
+        let roadDist = crowDist;
+        if (isUuid) {
+          const routed = await routeDistanceMeters({
+            originLat: body.lat,
+            originLon: body.lon,
+            placeId: place.slug,
+            destinationLat: place.accessPoint.lat,
+            destinationLon: place.accessPoint.lon,
+          }).catch(() => null);
+          if (routed) roadDist = routed;
+        }
+
+        if (roadDist <= arrivalThresholdM) {
+          // Trigger arrival notification for this specific place
+          arrivalResult = await evaluateAndSendTelegramDigest({
+            deviceId: device.id,
+            chatId,
+            lat: body.lat,
+            lon: body.lon,
+            source: 'PWA',
+            explicitNearby: true, // Treat as explicit to bypass some budget checks
+            trigger: 'ARRIVAL',
+          });
+          break; // Only one arrival per update
+        }
+      }
+    }
+
+    const telegram = chatId && !arrivalResult.sent
       ? await evaluateAndSendTelegramDigest({
           deviceId: device.id,
           chatId,
@@ -100,8 +149,11 @@ export async function POST(request: Request): Promise<Response> {
           lon: body.lon,
           source: 'PWA',
           explicitNearby: false,
+          trigger: 'DIGEST',
         })
-      : { sent: false as const, reason: 'NOT_LINKED' as const };
+      : arrivalResult.sent
+        ? { sent: true as const, placesCount: 1, topSlug: arrivalResult.placeId ?? '', distanceBand: '0-5' as const }
+        : { sent: false as const, reason: 'NOT_LINKED' as const };
 
     const response = jsonResponse(
       {

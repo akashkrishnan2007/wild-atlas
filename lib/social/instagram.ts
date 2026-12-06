@@ -2,6 +2,11 @@ import { env } from '@/lib/env';
 import { fetchOpenGraphMetadata } from '@/lib/media/online-images';
 import { isTourismSocialContent } from './tourism';
 import { firecrawlScrape, firecrawlSearch } from './firecrawl';
+import {
+  scInstagramPostInfo,
+  scInstagramReelsSearch,
+  hasScrapeCreators,
+} from './scrapecreators';
 
 export interface InstagramSignalItem {
   id: string;
@@ -12,7 +17,7 @@ export interface InstagramSignalItem {
   hashtags: string[];
   mentionedLocations: string[];
   thumbnailUrl?: string;
-  source: 'graph_api' | 'firecrawl' | 'public_rss' | 'url_analysis';
+  source: 'graph_api' | 'scrapecreators' | 'firecrawl' | 'public_rss' | 'url_analysis';
   publishedAt?: string;
 }
 
@@ -285,6 +290,37 @@ async function searchInstagramViaGraphApi(
   }
 }
 
+/**
+ * ScrapeCreators public JSON search. Works without OAuth and returns real
+ * reels with captions, engagement counts and (when public) location tags.
+ */
+async function searchInstagramViaScrapeCreators(
+  query: string,
+  limit: number,
+  knownLabels: string[] = [],
+): Promise<InstagramSignalItem[]> {
+  const search = await scInstagramReelsSearch(query, { limit, includeTranscript: false });
+  if (!search.ok) return [];
+
+  return (search.data?.items ?? []).slice(0, limit).map((reel) => {
+    const caption = reel.caption ?? '';
+    const shortcode = reel.shortcode || extractShortcode(reel.url ?? '') || reel.id;
+    const locationName = reel.location?.name ?? '';
+    return {
+      id: reel.id || shortcode,
+      shortcode,
+      url: reel.url || `https://www.instagram.com/reel/${shortcode}/`,
+      title: caption.split('\n')[0]?.slice(0, 120) || `Instagram ${query}`,
+      caption,
+      hashtags: extractHashtags(caption),
+      mentionedLocations: extractMentionedLocations(`${caption} ${locationName}`, knownLabels),
+      thumbnailUrl: reel.thumbnail_url ?? reel.media_url,
+      source: 'scrapecreators' as const,
+      publishedAt: reel.taken_at ? new Date(reel.taken_at * 1000).toISOString() : undefined,
+    };
+  });
+}
+
 const decodeXmlEntities = (value: string): string =>
   value
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
@@ -367,7 +403,7 @@ export async function discoverInstagramMedia(options: {
   limit?: number;
 } = {}): Promise<{
   items: InstagramSignalItem[];
-  mode: 'graph_api' | 'firecrawl' | 'public_rss' | 'none';
+  mode: 'graph_api' | 'scrapecreators' | 'firecrawl' | 'public_rss' | 'none';
 }> {
   const limit = Math.min(Math.max(options.limit ?? 6, 1), 15);
   const supplied = (options.queries?.length ? options.queries : [options.query])
@@ -375,7 +411,7 @@ export async function discoverInstagramMedia(options: {
     .filter((query): query is string => Boolean(query));
   const searchQueries = (
     supplied.length > 0 ? supplied : ['Coimbatore waterfalls hidden gems']
-  ).slice(0, 3);
+  ).slice(0, 2);
 
   if (env.INSTAGRAM_ACCESS_TOKEN && env.INSTAGRAM_BUSINESS_ACCOUNT_ID) {
     const byShortcode = new Map<string, InstagramSignalItem>();
@@ -398,6 +434,23 @@ export async function discoverInstagramMedia(options: {
     }
   }
 
+  // Public JSON search through ScrapeCreators: no OAuth required, returns
+  // real reels with captions, engagement and location tags.
+  if (hasScrapeCreators()) {
+    const byShortcode = new Map<string, InstagramSignalItem>();
+    for (const query of searchQueries) {
+      const items = await searchInstagramViaScrapeCreators(query, limit, options.knownLabels);
+      for (const item of items) {
+        if (!isTourismSocialContent(`${item.title} ${item.caption}`)) continue;
+        if (!byShortcode.has(item.shortcode)) byShortcode.set(item.shortcode, item);
+      }
+      if (byShortcode.size >= limit) break;
+    }
+    if (byShortcode.size > 0) {
+      return { items: [...byShortcode.values()].slice(0, limit), mode: 'scrapecreators' };
+    }
+  }
+
   // Keyless fallback: search public Instagram Reels via permitted web RSS feed
   const fcKey = env.FIRECRAWL_API_KEY;
   if (!fcKey) {
@@ -415,7 +468,7 @@ export async function discoverInstagramMedia(options: {
   }
 
   const byShortcode = new Map<string, InstagramSignalItem>();
-  for (const queryText of searchQueries.slice(0, 3)) {
+  for (const queryText of searchQueries.slice(0, 2)) {
     const search = await firecrawlSearch({
       query: `site:instagram.com (${queryText})`,
       limit,
@@ -424,7 +477,10 @@ export async function discoverInstagramMedia(options: {
     if (!search.ok) continue;
 
     for (const entry of search.web) {
-      if (!/instagram\.com/i.test(entry.url)) continue;
+      // Only real post/reel/TV pages have a public cover and a stable
+      // shortcode. Discovery indexes occasionally return `/popular/...`,
+      // profile pages and hashtag landing pages, which are not openable posts.
+      if (!/instagram\.com\/(?:p|reel|tv)\//i.test(entry.url)) continue;
       const url = entry.url;
       const title = entry.title ?? 'Instagram travel highlight';
       const caption = entry.description ?? title;
@@ -455,6 +511,7 @@ export async function discoverInstagramMedia(options: {
 
 /**
  * Analyzes a pasted Instagram post/reel URL to extract caption hints & mentioned Coimbatore locations.
+ * Prefers ScrapeCreators for accurate JSON data, falls back to Firecrawl, then OG.
  */
 export async function analyzeInstagramUrl(postUrl: string): Promise<InstagramSignalItem | null> {
   if (!/instagram\.com/i.test(postUrl)) return null;
@@ -466,7 +523,21 @@ export async function analyzeInstagramUrl(postUrl: string): Promise<InstagramSig
     ? `https://www.instagram.com/p/${shortcode}/media/?size=l`
     : undefined;
 
-  if (env.FIRECRAWL_API_KEY) {
+  // 1. Try ScrapeCreators first (most accurate JSON)
+  if (hasScrapeCreators()) {
+    const postInfo = await scInstagramPostInfo(cleanUrl, {
+      includeTranscript: env.SCRAPECREATORS_TRANSCRIPTS_ENABLED,
+    });
+    if (postInfo.ok && postInfo.data) {
+      const reel = postInfo.data;
+      title = reel.caption?.split('\n')[0]?.slice(0, 120) || title;
+      caption = reel.caption ?? '';
+      thumbnailUrl = reel.thumbnail_url ?? reel.media_url ?? thumbnailUrl;
+    }
+  }
+
+  // 2. Fallback to Firecrawl
+  if (!caption && env.FIRECRAWL_API_KEY) {
     const scraped = await firecrawlScrape({ url: cleanUrl, timeoutMs: 20_000 });
     if (scraped.ok) {
       const metadata = scraped.metadata ?? {};
@@ -482,6 +553,7 @@ export async function analyzeInstagramUrl(postUrl: string): Promise<InstagramSig
     }
   }
 
+  // 3. Fallback to OpenGraph
   if (!caption) {
     const og = await fetchOpenGraphMetadata(cleanUrl);
     if (og) {
@@ -491,6 +563,7 @@ export async function analyzeInstagramUrl(postUrl: string): Promise<InstagramSig
     }
   }
 
+  // 4. Last resort: Firecrawl search
   if (!caption && env.FIRECRAWL_API_KEY) {
     const search = await firecrawlSearch({
       query: `site:instagram.com "${shortcode}"`,

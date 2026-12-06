@@ -11,7 +11,7 @@ import { api, ApiError } from '@/lib/api-client';
 import { isPlaceSaved, toggleSavedPlace } from '@/lib/saved';
 import { getCachedDossier } from '@/lib/offline-pack';
 import { LAST_MILE_META, SERVICE_META } from '@/lib/taxonomy';
-import { useAppStore, type Dossier } from '@/lib/store';
+import { useAppStore, type Dossier, type PreferenceDto } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +20,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 export default function PlaceDossierPage() {
   const params = useParams();
   const slug = String(params.slug ?? '');
-  const { language } = useAppStore();
+  const { language, liveUserLocation } = useAppStore();
 
   const [place, setPlace] = useState<Dossier | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -31,9 +31,13 @@ export default function PlaceDossierPage() {
   const [saved, setSaved] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [isCorrectionOpen, setIsCorrectionOpen] = useState(false);
+  const [prefs, setPrefs] = useState<PreferenceDto | null>(null);
+  const [isCheckingIn, setIsCheckingIn] = useState(false);
 
   useEffect(() => {
     setSaved(isPlaceSaved(slug));
+    // Load preferences to check Telegram link status
+    api.getPreferences().then(setPrefs).catch(() => {});
   }, [slug]);
 
   useEffect(() => {
@@ -280,6 +284,35 @@ export default function PlaceDossierPage() {
     }
   };
 
+  const handleCheckIn = async () => {
+    if (!place || !liveUserLocation || isCheckingIn) return;
+    if (!prefs?.telegram.linked) {
+      showToast(language === 'ta' ? 'டெலிகிராம் இணைக்கப்படவில்லை.' : 'Telegram not linked.');
+      return;
+    }
+
+    setIsCheckingIn(true);
+    try {
+      const res = await api.telegramArrival({
+        deviceId: prefs.telegram.linkedAt ? 'current' : '', // deviceId will be determined by cookie
+        placeId: place.slug,
+        lat: liveUserLocation.lat,
+        lon: liveUserLocation.lon,
+        source: 'PWA',
+        trigger: 'MANUAL_CHECKIN',
+      });
+      if (res.sent) {
+        showToast(language === 'ta' ? 'வருகை அனுப்பப்பட்டது!' : 'Arrival shared to Telegram!');
+      } else {
+        showToast(language === 'ta' ? 'அனுப்ப முடியவில்லை: ' + res.reason : 'Failed: ' + res.reason);
+      }
+    } catch (err) {
+      showToast(language === 'ta' ? 'பிழை ஏற்பட்டது.' : 'Error occurred.');
+    } finally {
+      setIsCheckingIn(false);
+    }
+  };
+
   return (
     <AppShell showOfflineBanner={Boolean(offlineSyncedAt)}>
       <script
@@ -411,6 +444,25 @@ export default function PlaceDossierPage() {
             >
               {language === 'ta' ? 'பகிர்' : 'Share'}
             </button>
+
+            {prefs?.telegram.linked && liveUserLocation && (
+              <button
+                type="button"
+                onClick={handleCheckIn}
+                disabled={isCheckingIn}
+                className={`h-[44px] px-4.5 rounded-[10px] border text-[12.5px] font-semibold cursor-pointer transition-all duration-200 atlas-ease ${
+                  isCheckingIn
+                    ? 'bg-[#eae6de] border-[#e6e1d8] text-[#525650] cursor-wait'
+                    : 'bg-[#153e31] border-[#153e31] text-[#faf8f4] hover:bg-[#0e2c22] atlas-shadow-sm'
+                }`}
+              >
+                {isCheckingIn
+                  ? (language === 'ta' ? 'அனுப்புகிறது…' : 'Sending…')
+                  : language === 'ta'
+                    ? 'வருகை பகிர்'
+                    : 'Share Arrival'}
+              </button>
+            )}
 
             <button
               type="button"

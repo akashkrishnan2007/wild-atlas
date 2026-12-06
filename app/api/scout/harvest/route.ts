@@ -41,7 +41,7 @@ export async function POST(request: Request) {
 export async function GET() {
   return Response.json({
     message: 'POST to trigger harvest. Requires Authorization: Bearer CRON_SECRET',
-    sources: ['FIRECRAWL', 'YOUTUBE', 'REDDIT', 'NEWS_RSS', 'OSM_NOTES', 'WIKIMEDIA'],
+    sources: ['FIRECRAWL', 'YOUTUBE', 'REDDIT', 'NEWS_RSS', 'OSM_NOTES', 'WIKIMEDIA', 'FACEBOOK_GROUP'],
     note: 'Firecrawl is primary source. Official APIs run if configured.'
   });
 }

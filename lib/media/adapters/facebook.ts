@@ -1,5 +1,11 @@
+import { env } from '@/lib/env';
 import { firecrawlSearch, hasFirecrawl } from '@/lib/social/firecrawl';
 import { getFacebookAuth } from '@/lib/social/credentials';
+import {
+  scFacebookProfileOrPosts,
+  scFacebookPostInfo,
+  hasScrapeCreators,
+} from '@/lib/social/scrapecreators';
 import {
   chooseLocationLabel,
   extractAuthorHandle,
@@ -179,6 +185,132 @@ async function discoverFacebookGraph(context: AdapterContext): Promise<AdapterRe
   };
 }
 
+async function discoverFacebookScrapeCreators(context: AdapterContext): Promise<AdapterResult> {
+  if (!hasScrapeCreators()) {
+    return { items: [], mode: 'scrapecreators', configured: false, errors: [] };
+  }
+
+  const errors: string[] = [];
+  const terms = context.terms.slice(0, 4);
+  const queries = terms.map((term) => term.replace(/["()]/g, ' ').replace(/\s+/g, ' ').trim());
+
+  const byUrl = new Map<string, DiscoveredMedia>();
+
+  for (const query of queries) {
+    const search = await scFacebookProfileOrPosts(query, {
+      limit: Math.min(12, context.limit),
+      includeTranscript: false,
+    });
+    if (!search.ok) {
+      errors.push(search.error ?? 'ScrapeCreators Facebook search failed.');
+      continue;
+    }
+
+    for (const post of search.data?.posts ?? []) {
+      if (!post.url || byUrl.has(post.url)) continue;
+      if (/\/(login|help|policies|privacy|business|ads|watch)\b/i.test(post.url)) continue;
+      if (
+        !/\/(?:posts|videos?|reel|reels|photos?|permalink\.php|story\.php|share)\b|[?&](?:fbid|story_fbid)=/i.test(
+          post.url,
+        )
+      ) {
+        continue;
+      }
+
+      const text = post.text ?? '';
+      const attachment = post.attachments?.[0];
+      const isVideo =
+        attachment?.type === 'video' ||
+        /\/videos?\//i.test(post.url) ||
+        /\/reel\//i.test(post.url);
+      const platformId =
+        post.id ??
+        post.url.match(/\/(?:posts|videos|reel)\/([A-Za-z0-9._-]+)/)?.[1] ??
+        post.url;
+
+      const thumbnail =
+        attachment?.media?.image?.src ??
+        (attachment?.type === 'photo' ? attachment.url : null) ??
+        null;
+
+      byUrl.set(post.url, {
+        platform: 'FACEBOOK',
+        platformId,
+        mediaType: isVideo ? 'VIDEO' : 'PHOTO',
+        url: post.url,
+        thumbnailUrl: thumbnail,
+        caption: text ?? null,
+        authorHandle: post.author?.name ?? null,
+        authorUrl: post.author?.url ?? null,
+        locationLabel: chooseLocationLabel(text, null, context.knownLabels),
+        locationPlatformId: null,
+        locationSource: 'CAPTION_MENTION',
+        lat: null,
+        lon: null,
+        geoPrecision: 'UNKNOWN',
+        engagement: {
+          likes: post.reactions_count ?? 0,
+          comments: post.comments_count ?? 0,
+          shares: post.shares_count ?? 0,
+          views: post.video_views ?? 0,
+        },
+        postedAt: post.created_time ? new Date(post.created_time) : null,
+        raw: {
+          source: 'scrapecreators_search',
+          query,
+          author: post.author ?? null,
+          attachments: post.attachments ?? [],
+          transcript: post.transcript ?? null,
+        },
+        discoveryQuery: query,
+        discoveryRadiusM: context.radiusM,
+      });
+    }
+  }
+
+  // Enrich top results with full post info (better engagement, transcripts if enabled)
+  const enrichTargets = [...byUrl.values()].slice(0, Math.max(0, context.maxScrapes));
+  for (const item of enrichTargets) {
+    const full = await scFacebookPostInfo(item.url, { includeTranscript: env.SCRAPECREATORS_TRANSCRIPTS_ENABLED });
+    if (!full.ok) {
+      errors.push(full.error ?? `ScrapeCreators post info failed for ${item.url}`);
+      continue;
+    }
+
+    const post = full.data;
+    if (!post) continue;
+
+    item.caption = post.text ?? item.caption;
+    item.thumbnailUrl =
+      post.attachments?.[0]?.media?.image?.src ??
+      (post.attachments?.[0]?.type === 'photo' ? post.attachments?.[0]?.url : null) ??
+      item.thumbnailUrl;
+    item.authorHandle = post.author?.name ?? item.authorHandle;
+    item.authorUrl = post.author?.url ?? item.authorUrl;
+    item.engagement = {
+      likes: post.reactions_count ?? item.engagement.likes,
+      comments: post.comments_count ?? item.engagement.comments,
+      shares: post.shares_count ?? item.engagement.shares,
+      views: post.video_views ?? item.engagement.views,
+    };
+    item.postedAt = post.created_time ? new Date(post.created_time) : item.postedAt;
+    item.raw = {
+      ...item.raw,
+      source: 'scrapecreators_search+post',
+      author: post.author ?? null,
+      attachments: post.attachments ?? [],
+      transcript: post.transcript ?? item.raw?.transcript ?? null,
+    };
+  }
+
+  return {
+    items: [...byUrl.values()].slice(0, context.limit),
+    mode: 'scrapecreators',
+    configured: true,
+    errors,
+  };
+}
+
 async function discoverFacebookFirecrawl(context: AdapterContext): Promise<AdapterResult> {
   if (!hasFirecrawl()) {
     return { items: [], mode: 'firecrawl', configured: false, errors: [] };
@@ -207,6 +339,14 @@ async function discoverFacebookFirecrawl(context: AdapterContext): Promise<Adapt
     for (const result of search.web) {
       if (!/facebook\.com/i.test(result.url)) continue;
       if (/\/(login|help|policies|privacy|business|ads|watch)\b/i.test(result.url)) continue;
+      // Profiles and hashtag pages are not posts; require an openable post URL.
+      if (
+        !/\/(?:posts|videos?|reel|reels|photos?|permalink\.php|story\.php|share)\b|[?&](?:fbid|story_fbid)=/i.test(
+          result.url,
+        )
+      ) {
+        continue;
+      }
       if (byUrl.has(result.url)) continue;
 
       const text = `${result.title ?? ''}\n${result.description ?? ''}`.trim();
@@ -266,14 +406,23 @@ async function discoverFacebookFirecrawl(context: AdapterContext): Promise<Adapt
 
 /**
  * Facebook's official Place Search can find public Pages and their posts when a
- * user token is connected. Firecrawl is the immediate public fallback.
+ * user token is connected. ScrapeCreators is the public fallback; Firecrawl is last.
  */
 export async function discoverFacebook(context: AdapterContext): Promise<AdapterResult> {
   const graph = await discoverFacebookGraph(context);
   if (graph.items.length > 0) return graph;
+
+  const scrapeCreators = await discoverFacebookScrapeCreators(context);
+  if (scrapeCreators.items.length > 0 || scrapeCreators.configured) {
+    return {
+      ...scrapeCreators,
+      errors: [...graph.errors, ...scrapeCreators.errors],
+    };
+  }
+
   const firecrawl = await discoverFacebookFirecrawl(context);
   return {
     ...firecrawl,
-    errors: [...graph.errors, ...firecrawl.errors],
+    errors: [...graph.errors, ...scrapeCreators.errors, ...firecrawl.errors],
   };
 }

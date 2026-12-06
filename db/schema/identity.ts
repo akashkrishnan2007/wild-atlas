@@ -29,6 +29,8 @@ export const preference = pgTable('preference', {
   pausedUntil: timestamp('paused_until', { withTimezone: true }),
   lastDigestAt: timestamp('last_digest_at', { withTimezone: true }),
   lastDigestGeohash5: text('last_digest_geohash5'),
+  notifyOnArrival: boolean('notify_on_arrival').notNull().default(true),
+  notifyOnSearch: boolean('notify_on_search').notNull().default(true),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   check('preference_radius_ck', sql`${t.radiusM} IN (5000,10000,15000,25000)`),

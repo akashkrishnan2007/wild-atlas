@@ -1,7 +1,14 @@
+import { env } from '@/lib/env';
 import { firecrawlSearch, hasFirecrawl } from '@/lib/social/firecrawl';
 import { getYouTubeApiKey } from '@/lib/social/credentials';
 import { isTourismSocialContent } from '@/lib/social/tourism';
 import { searchYouTubePublic } from '@/lib/social/youtube-public';
+import {
+  scYouTubeSearch,
+  scYouTubeVideoInfo,
+  hasScrapeCreators,
+  type YouTubeVideo,
+} from '@/lib/social/scrapecreators';
 import {
   chooseLocationLabel,
   extractYouTubeVideoId,
@@ -190,6 +197,114 @@ interface OEmbedPayload {
   thumbnail_url?: string;
 }
 
+async function discoverYouTubeScrapeCreators(context: AdapterContext): Promise<AdapterResult> {
+  if (!hasScrapeCreators()) {
+    return { items: [], mode: 'scrapecreators', configured: false, errors: [] };
+  }
+
+  const errors: string[] = [];
+  const terms = context.terms.slice(0, 4);
+  const queries = terms.map((term) => term.replace(/["()]/g, ' ').replace(/\s+/g, ' ').trim());
+
+  const found = new Map<string, { url: string; title?: string; description?: string }>();
+
+  for (const query of queries) {
+    const search = await scYouTubeSearch(query, {
+      limit: Math.min(12, context.limit),
+      includeTranscript: false,
+    });
+    if (!search.ok) {
+      errors.push(search.error ?? 'ScrapeCreators YouTube search failed.');
+      continue;
+    }
+
+    for (const video of search.data?.videos ?? []) {
+      const id = video.id;
+      if (!id || found.has(id)) continue;
+      found.set(id, { url: video.url, title: video.title, description: video.description });
+    }
+  }
+
+  const items: DiscoveredMedia[] = [];
+  for (const [id, result] of [...found.entries()].slice(0, Math.min(context.limit, 8))) {
+    // Get full video info for better engagement, thumbnails, transcripts
+    const full = await scYouTubeVideoInfo(result.url, {
+      includeTranscript: env.SCRAPECREATORS_TRANSCRIPTS_ENABLED,
+    });
+
+    let video: YouTubeVideo | undefined;
+    if (full.ok && full.data) {
+      video = full.data;
+    } else {
+      // Fallback to search result
+      video = {
+        id,
+        url: result.url,
+        title: result.title,
+        description: result.description,
+        published_at: undefined,
+        view_count: undefined,
+        like_count: undefined,
+        comment_count: undefined,
+        channel: undefined,
+        thumbnails: undefined,
+        transcript: undefined,
+      };
+    }
+
+    const title = video.title ?? `YouTube video ${id}`;
+    const description = video.description ?? '';
+    const text = `${title}\n${description}`;
+    const label = chooseLocationLabel(text, null, context.knownLabels);
+    const stats = video.view_count || video.like_count || video.comment_count ? undefined : parseSocialStats(text);
+
+    const thumb = video.thumbnails?.maxres?.url ??
+      video.thumbnails?.high?.url ??
+      video.thumbnails?.medium?.url ??
+      video.thumbnails?.default?.url ??
+      null;
+
+    items.push({
+      platform: 'YOUTUBE',
+      platformId: id,
+      mediaType: 'VIDEO',
+      url: video.url ?? `https://www.youtube.com/watch?v=${id}`,
+      thumbnailUrl: thumb,
+      caption: description || title,
+      authorHandle: video.channel?.title ?? null,
+      authorUrl: video.channel?.url ?? null,
+      locationLabel: label,
+      locationPlatformId: null,
+      locationSource: 'CAPTION_MENTION',
+      lat: null,
+      lon: null,
+      geoPrecision: 'UNKNOWN',
+      engagement: {
+        views: video.view_count ?? stats?.views ?? 0,
+        likes: video.like_count ?? stats?.likes ?? 0,
+        comments: video.comment_count ?? stats?.comments ?? 0,
+      },
+      postedAt: video.published_at ? new Date(video.published_at) : parseSocialDate(text),
+      raw: {
+        source: 'scrapecreators_search+video',
+        title,
+        description,
+        channel: video.channel ?? null,
+        transcript: video.transcript ?? null,
+      },
+      discoveryQuery: terms[0],
+      discoveryRadiusM: context.radiusM,
+    });
+  }
+
+  return {
+    items: items.slice(0, context.limit),
+    mode: 'scrapecreators',
+    configured: true,
+    errors,
+  };
+}
+
 async function discoverYouTubeFirecrawl(context: AdapterContext): Promise<AdapterResult> {
   if (!hasFirecrawl()) {
     return { items: [], mode: 'firecrawl_oembed', configured: false, errors: [] };
@@ -339,15 +454,25 @@ async function discoverYouTubePublic(context: AdapterContext): Promise<AdapterRe
   };
 }
 
-/** Official YouTube Data API first; keyless public search and Firecrawl fallback. */
+/** Official YouTube Data API first; ScrapeCreators second; public search and Firecrawl fallback. */
 export async function discoverYouTube(context: AdapterContext): Promise<AdapterResult> {
   const official = await discoverYouTubeOfficial(context);
   if (official.items.length > 0) return official;
+
+  const scrapeCreators = await discoverYouTubeScrapeCreators(context);
+  if (scrapeCreators.items.length > 0 || scrapeCreators.configured) {
+    return {
+      ...scrapeCreators,
+      errors: [...official.errors, ...scrapeCreators.errors],
+    };
+  }
+
   const publicResult = await discoverYouTubePublic(context);
   if (publicResult.items.length > 0) return publicResult;
+
   const firecrawl = await discoverYouTubeFirecrawl(context);
   return {
     ...firecrawl,
-    errors: [...official.errors, ...firecrawl.errors],
+    errors: [...official.errors, ...scrapeCreators.errors, ...firecrawl.errors],
   };
 }

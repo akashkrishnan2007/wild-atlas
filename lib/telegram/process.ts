@@ -321,6 +321,7 @@ const handleLocation = async (
   }
 
   const explicitNearby = !isEdited;
+  const trigger = isLive ? 'DIGEST' : 'SEARCH';
   const result = await evaluateAndSendTelegramDigest({
     deviceId: connection.deviceId,
     chatId,
@@ -328,6 +329,7 @@ const handleLocation = async (
     lon,
     source: isLive ? 'TELEGRAM_LIVE' : 'TELEGRAM',
     explicitNearby,
+    trigger,
   });
 
   if (result.sent || isEdited) return;

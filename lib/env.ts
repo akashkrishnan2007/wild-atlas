@@ -35,6 +35,16 @@ const envSchema = z.object({
   YOUTUBE_API_KEY: z.string().default(''),
   FIRECRAWL_API_KEY: z.string().default(''),
   FIRECRAWL_API_BASE: z.string().default('https://api.firecrawl.dev/v2'),
+
+  // ScrapeCreators (social & video JSON layer)
+  SCRAPECREATORS_API_KEY: z.string().default(''),
+  SCRAPECREATORS_API_BASE: z.string().default('https://api.scrapecreators.com'),
+  SCRAPECREATORS_TRANSCRIPTS_ENABLED: z
+    .string()
+    .default('true')
+    .transform((value) => value.toLowerCase() !== 'false'),
+  SCRAPECREATORS_MAX_CALLS_PER_RUN: z.coerce.number().int().min(1).max(100).default(15),
+
   META_APP_ID: z.string().default('2133308093945557'),
   META_CONFIG_ID: z.string().default('2229863315080135'),
   META_REDIRECT_URI: z.string().default('https://urimaiguide-ten.vercel.app/api/integrations/instagram/callback'),

@@ -228,6 +228,8 @@ export type SearchResponse = {
   intent: SearchIntent;
   count: number;
   places: PlaceCard[];
+  unverifiedSpots?: UnverifiedDiscoverySpot[];
+  searchCenter?: { name: string; lat: number; lon: number; radiusM: number } | null;
   zeroResult: ZeroResult | null;
   lang: Language;
 };
@@ -253,6 +255,7 @@ export type UnverifiedDiscoverySpot = {
   verificationStatus: 'UNVERIFIED';
   reason: string;
   sourceLinks: PlaceSourceVideoLink[];
+  crawledKeywords?: string[];
 };
 
 export type NearbyResponse = {
@@ -336,6 +339,8 @@ export type PreferenceDto = {
   telegram: { linked: boolean; linkedAt: string | null };
   budget: { sentToday: number; dailyLimit: number; nextEligibleAt: string | null };
   updatedAt: string;
+  notifyOnArrival: boolean;
+  notifyOnSearch: boolean;
 };
 
 export type GeoJSONFeature<T = Record<string, unknown>> = {
@@ -366,6 +371,10 @@ export type PlaceGeoJSONProperties = {
   accessPoint?: [number, number];
   lastVerifiedAt?: string;
   thumbnailUrl?: string | null;
+  /** Present on social media pins; the public post/video URL. */
+  mediaUrl?: string | null;
+  mediaType?: string | null;
+  locationName?: string | null;
 };
 
 export type ApiErrorBody = {

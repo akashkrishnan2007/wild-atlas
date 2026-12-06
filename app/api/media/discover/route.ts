@@ -37,7 +37,7 @@ export async function GET(request: Request): Promise<Response> {
       platforms,
       force,
       limit: 30,
-      maxScrapes: 20,
+      maxScrapes: 2,
     });
 
     const response = jsonResponse(data, {

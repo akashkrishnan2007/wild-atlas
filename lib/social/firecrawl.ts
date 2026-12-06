@@ -52,6 +52,11 @@ type V2SearchPayload = {
   error?: string;
 };
 
+const SEARCH_CACHE_TTL_MS = 10 * 60_000;
+const SEARCH_FAILURE_TTL_MS = 60_000;
+const searchCache = new Map<string, { expiresAt: number; value: FirecrawlSearchResult }>();
+const inFlightSearches = new Map<string, Promise<FirecrawlSearchResult>>();
+
 const asRecord = (value: unknown): Record<string, unknown> | undefined =>
   value && typeof value === 'object' ? (value as Record<string, unknown>) : undefined;
 
@@ -69,6 +74,47 @@ export async function firecrawlSearch(options: {
   const key = env.FIRECRAWL_API_KEY;
   const empty: FirecrawlSearchResult = { ok: false, web: [], images: [], news: [] };
   if (!key) return { ...empty, error: 'FIRECRAWL_API_KEY is not configured.' };
+
+  const cacheKey = JSON.stringify({
+    query: options.query,
+    limit: options.limit ?? 8,
+    sources: [...(options.sources ?? ['web'])].sort(),
+    location: options.location === null ? null : options.location ?? 'India',
+  });
+
+  const cached = searchCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
+
+  const pending = inFlightSearches.get(cacheKey);
+  if (pending) return pending;
+
+  const request = runFirecrawlSearch(options, key)
+    .then((result) => {
+      searchCache.set(cacheKey, {
+        value: result,
+        expiresAt: Date.now() + (result.ok ? SEARCH_CACHE_TTL_MS : SEARCH_FAILURE_TTL_MS),
+      });
+      return result;
+    })
+    .finally(() => {
+      inFlightSearches.delete(cacheKey);
+    });
+
+  inFlightSearches.set(cacheKey, request);
+  return request;
+}
+
+async function runFirecrawlSearch(
+  options: {
+    query: string;
+    limit?: number;
+    sources?: Array<'web' | 'images' | 'news'>;
+    location?: string | null;
+    timeoutMs?: number;
+  },
+  key: string,
+): Promise<FirecrawlSearchResult> {
+  const empty: FirecrawlSearchResult = { ok: false, web: [], images: [], news: [] };
 
   try {
     const response = await fetch(`${firecrawlBase()}/search`, {

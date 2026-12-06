@@ -1,12 +1,17 @@
+import { env } from '@/lib/env';
 import { firecrawlScrape, firecrawlSearch, hasFirecrawl } from '@/lib/social/firecrawl';
 import { getInstagramAuth } from '@/lib/social/credentials';
+import {
+  scInstagramReelsSearch,
+  scInstagramPostInfo,
+  hasScrapeCreators,
+} from '@/lib/social/scrapecreators';
 import {
   chooseLocationLabel,
   extractAuthorHandle,
   extractInstagramShortcode,
   inferAccessHint,
   inferOwnership,
-  normalizeName,
   parseSocialStats,
 } from '../normalize';
 import type { AdapterContext, AdapterResult, DiscoveredMedia } from '../types';
@@ -174,6 +179,131 @@ const quotedTerms = (terms: string[]): string =>
     .map((term) => `"${term}"`)
     .join(' OR ');
 
+async function discoverInstagramScrapeCreators(context: AdapterContext): Promise<AdapterResult> {
+  if (!hasScrapeCreators()) {
+    return { items: [], mode: 'scrapecreators', configured: false, errors: [] };
+  }
+
+  const errors: string[] = [];
+  const terms = context.terms.slice(0, 4);
+  const queries = terms.map((term) => term.replace(/["()]/g, ' ').replace(/\s+/g, ' ').trim());
+
+  const byShortcode = new Map<string, DiscoveredMedia>();
+
+  for (const query of queries) {
+    const search = await scInstagramReelsSearch(query, {
+      limit: Math.min(12, context.limit),
+      includeTranscript: false,
+    });
+    if (!search.ok) {
+      errors.push(search.error ?? 'ScrapeCreators Instagram search failed.');
+      continue;
+    }
+
+    for (const reel of search.data?.items ?? []) {
+      const shortcode = reel.shortcode || extractInstagramShortcode(reel.url) || reel.id;
+      if (!shortcode || byShortcode.has(shortcode)) continue;
+
+      const caption = reel.caption ?? '';
+      const user = reel.user;
+      const location = reel.location;
+      const isReel = reel.media_type === 2; // 2 = Reel/VIDEO in Instagram Graph
+
+      const lat = typeof location?.lat === 'number' ? location.lat : null;
+      const lon = typeof location?.lng === 'number' ? location.lng : null;
+      const distance = lat !== null && lon !== null
+        ? Math.abs(lat - context.center.lat) + Math.abs(lon - context.center.lon)
+        : Infinity;
+
+      if (distance > (context.radiusM / 111_000) * 2.5) continue;
+
+      const engagement = {
+        likes: reel.like_count ?? 0,
+        comments: reel.comment_count ?? 0,
+        views: reel.view_count ?? reel.play_count ?? 0,
+        plays: reel.play_count ?? 0,
+      };
+
+      byShortcode.set(shortcode, {
+        platform: 'INSTAGRAM',
+        platformId: shortcode,
+        mediaType: isReel ? 'REEL' : 'PHOTO',
+        url: reel.url ?? `https://www.instagram.com/reel/${shortcode}/`,
+        thumbnailUrl: reel.thumbnail_url ?? reel.media_url ?? null,
+        caption,
+        authorHandle: user?.username ?? null,
+        authorUrl: user?.username ? `https://www.instagram.com/${user.username}/` : null,
+        locationLabel: location?.name ?? chooseLocationLabel(caption, null, context.knownLabels),
+        locationPlatformId: location?.pk ?? null,
+        locationSource: location ? 'PLATFORM_TAG' : 'CAPTION_MENTION',
+        lat,
+        lon,
+        geoPrecision: lat !== null && lon !== null ? 'EXACT' : 'APPROX',
+        engagement,
+        postedAt: reel.taken_at ? new Date(reel.taken_at * 1000) : null,
+        raw: {
+          source: 'scrapecreators_search',
+          query,
+          user: user ?? null,
+          location: location ?? null,
+          hashtags: reel.hashtags ?? [],
+          mentioned_users: reel.mentioned_users ?? [],
+          transcript: reel.transcript ?? null,
+        },
+        discoveryQuery: query,
+        discoveryRadiusM: context.radiusM,
+      });
+    }
+  }
+
+  // Enrich top results with full post info (captions, better engagement, transcripts if enabled)
+  const enrichTargets = [...byShortcode.values()].slice(0, Math.max(0, context.maxScrapes));
+  for (const item of enrichTargets) {
+    const full = await scInstagramPostInfo(item.url, { includeTranscript: env.SCRAPECREATORS_TRANSCRIPTS_ENABLED });
+    if (!full.ok) {
+      errors.push(full.error ?? `ScrapeCreators post info failed for ${item.url}`);
+      continue;
+    }
+
+    const reel = full.data;
+    if (!reel) continue;
+
+    item.caption = reel.caption ?? item.caption;
+    item.thumbnailUrl = reel.thumbnail_url ?? reel.media_url ?? item.thumbnailUrl;
+    item.authorHandle = reel.user?.username ?? item.authorHandle;
+    item.authorUrl = reel.user?.username ? `https://www.instagram.com/${reel.user.username}/` : item.authorUrl;
+    item.engagement = {
+      likes: reel.like_count ?? item.engagement.likes,
+      comments: reel.comment_count ?? item.engagement.comments,
+      views: reel.view_count ?? reel.play_count ?? item.engagement.views,
+      plays: reel.play_count ?? item.engagement.plays,
+    };
+    item.postedAt = reel.taken_at ? new Date(reel.taken_at * 1000) : item.postedAt;
+    item.raw = {
+      ...item.raw,
+      source: 'scrapecreators_search+post',
+      user: reel.user ?? null,
+      location: reel.location ?? null,
+      hashtags: reel.hashtags ?? [],
+      mentioned_users: reel.mentioned_users ?? [],
+      transcript: reel.transcript ?? item.raw?.transcript ?? null,
+    };
+  }
+
+  return {
+    items: [...byShortcode.values()]
+      .sort((a, b) => {
+        const scoreA = (a.engagement.likes ?? 0) + (a.engagement.views ?? 0) / 50;
+        const scoreB = (b.engagement.likes ?? 0) + (b.engagement.views ?? 0) / 50;
+        return scoreB - scoreA;
+      })
+      .slice(0, context.limit),
+    mode: 'scrapecreators',
+    configured: true,
+    errors,
+  };
+}
+
 async function discoverInstagramFirecrawl(context: AdapterContext): Promise<AdapterResult> {
   if (!hasFirecrawl()) {
     return { items: [], mode: 'firecrawl', configured: false, errors: [] };
@@ -181,10 +311,9 @@ async function discoverInstagramFirecrawl(context: AdapterContext): Promise<Adap
 
   const errors: string[] = [];
   const terms = context.terms.slice(0, 4);
-  const queries = [
-    `site:instagram.com/reel (${quotedTerms(terms)})`,
-    `site:instagram.com/p (${quotedTerms(terms)})`,
-  ];
+  // One query covers both reels and photo posts; two separate queries burned
+  // through Firecrawl's per-minute limit on a single map load.
+  const queries = [`site:instagram.com (${quotedTerms(terms)})`];
 
   const byShortcode = new Map<string, DiscoveredMedia>();
 
@@ -301,15 +430,23 @@ async function discoverInstagramFirecrawl(context: AdapterContext): Promise<Adap
 
 /**
  * Prefers the official Instagram Graph API when a Business account is
- * connected. Falls back to live Firecrawl search/scrape before app review.
+ * connected. Falls back to ScrapeCreators, then Firecrawl search/scrape.
  */
 export async function discoverInstagram(context: AdapterContext): Promise<AdapterResult> {
   const graph = await discoverInstagramGraph(context);
   if (graph.items.length > 0 || graph.configured) return graph;
 
+  const scrapeCreators = await discoverInstagramScrapeCreators(context);
+  if (scrapeCreators.items.length > 0 || scrapeCreators.configured) {
+    return {
+      ...scrapeCreators,
+      errors: [...graph.errors, ...scrapeCreators.errors],
+    };
+  }
+
   const firecrawl = await discoverInstagramFirecrawl(context);
   return {
     ...firecrawl,
-    errors: [...graph.errors, ...firecrawl.errors],
+    errors: [...graph.errors, ...scrapeCreators.errors, ...firecrawl.errors],
   };
 }

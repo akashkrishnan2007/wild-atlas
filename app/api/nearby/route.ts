@@ -5,7 +5,7 @@ import { enforceRateLimit, RATE_RULES } from '@/lib/api/rate';
 import { CACHE_CONTROL, jsonResponse } from '@/lib/api/respond';
 import { convexHull, inRegion } from '@/lib/geo';
 import { resolveFastPlaceImageUrl } from '@/lib/media/online-images';
-import { searchPlacesNearby, toNearbyPlaceCard } from '@/lib/places/google-places';
+import { crawlGoogleTourismRadius, toNearbyPlaceCard } from '@/lib/places/google-places';
 import {
   discoverTourismSpotsNearby,
   mergeNearbyDiscovery,
@@ -35,7 +35,8 @@ export async function POST(request: Request): Promise<Response> {
     const meta = { radiusM: parsed.radiusM, generatedAt: new Date().toISOString() };
 
     const regionInside = inRegion(parsed.lat, parsed.lon);
-    const [dbPlaces, gpNearby, webDiscovery] = await Promise.all([
+    // Stage 1: Crawl Google Places (plus local DB) inside radius FIRST
+    const [dbPlaces, gpNearby] = await Promise.all([
       regionInside
         ? getNearbyPlaceCards({
             lat: parsed.lat,
@@ -45,21 +46,16 @@ export async function POST(request: Request): Promise<Response> {
             limit: 50,
           })
         : Promise.resolve([]),
-      searchPlacesNearby(
-        parsed.lat,
-        parsed.lon,
-        parsed.radiusM,
-        undefined,
-        undefined,
-        'DISTANCE',
-      ).catch(() => []),
-      discoverTourismSpotsNearby({
-        lat: parsed.lat,
-        lon: parsed.lon,
-        radiusM: parsed.radiusM,
-        facets: parsed.facets,
-      }).catch(() => ({ spots: [], unverifiedSpots: [], areaLabel: null, socialVideos: [] })),
+      crawlGoogleTourismRadius(parsed.lat, parsed.lon, parsed.radiusM).catch(() => []),
     ]);
+
+    // Stage 2: Move on to tourism-defined web & social video crawling inside the same radius
+    const webDiscovery = await discoverTourismSpotsNearby({
+      lat: parsed.lat,
+      lon: parsed.lon,
+      radiusM: parsed.radiusM,
+      facets: parsed.facets,
+    }).catch(() => ({ spots: [], unverifiedSpots: [], areaLabel: null, socialVideos: [] }));
 
     const gpCards = gpNearby.map((gp) =>
       toNearbyPlaceCard(gp, { lat: parsed.lat, lon: parsed.lon }),

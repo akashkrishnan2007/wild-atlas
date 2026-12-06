@@ -4,6 +4,13 @@ import { place } from '@/db/schema/place';
 import { signal, signalSource } from '@/db/schema/signals';
 import type { SignalSource } from '@/db/schema/signals';
 import { firecrawlSearch, hasFirecrawl } from '@/lib/social/firecrawl';
+import {
+  scRedditSearch,
+  scInstagramReelsSearch,
+  scFacebookProfileOrPosts,
+  hasScrapeCreators,
+} from '@/lib/social/scrapecreators';
+import { parseSocialStats } from '@/lib/media/normalize';
 
 export interface HarvestResult {
   source: SignalSource;
@@ -105,6 +112,13 @@ const insertSignalIfNew = async (input: {
   title?: string | null;
   rawText: string;
   publishedAt?: Date | null;
+  engagement?: {
+    views?: number;
+    likes?: number;
+    comments?: number;
+    shares?: number;
+    subscribers?: number;
+  };
   geoHint?: {
     lat?: number;
     lon?: number;
@@ -133,7 +147,7 @@ const insertSignalIfNew = async (input: {
     rawText: text,
     language: detectLanguage(text),
     publishedAt: input.publishedAt ?? new Date(),
-    engagement: {},
+    engagement: input.engagement ?? {},
     geoHint: input.geoHint ?? extractGeoHints(text),
     status: 'RAW',
   });
@@ -178,6 +192,9 @@ function getEnabledSources(): SignalSource[] {
   if (process.env.TAMIL_BLOG_SOURCES) sources.push('TAMIL_BLOG');
   sources.push('OSM_NOTES');
 
+  // Facebook Group discovery via Firecrawl v2 (site:facebook.com searches)
+  sources.push('FACEBOOK_GROUP');
+
   return sources;
 }
 
@@ -191,19 +208,30 @@ export async function harvestFirecrawlSources(): Promise<HarvestResult> {
     errors: [],
   };
 
-  if (!hasFirecrawl()) {
-    results.errors.push('No Firecrawl API key configured.');
-    return results;
+  // ScrapeCreators handles social (Reddit, Instagram, Facebook) - rich JSON with engagement
+  if (hasScrapeCreators()) {
+    for (const harvest of [
+      harvestRedditViaScrapeCreators,
+      harvestInstagramViaScrapeCreators,
+      harvestFacebookViaScrapeCreators,
+    ]) {
+      try {
+        const partial = await harvest();
+        results.signalsFound += partial.signalsFound;
+        results.signalsNew += partial.signalsNew;
+        results.errors.push(...partial.errors);
+      } catch (error) {
+        results.errors.push(
+          `ScrapeCreators harvest error: ${error instanceof Error ? error.message : 'Unknown'}`,
+        );
+      }
+    }
   }
 
-  for (const harvest of [
-    harvestRedditViaFirecrawl,
-    harvestInstagramViaFirecrawl,
-    harvestFacebookViaFirecrawl,
-    harvestGoogleViaFirecrawl,
-  ]) {
+  // Firecrawl handles web search (official sites, news, blogs)
+  if (hasFirecrawl()) {
     try {
-      const partial = await harvest();
+      const partial = await harvestGoogleViaFirecrawl();
       results.signalsFound += partial.signalsFound;
       results.signalsNew += partial.signalsNew;
       results.errors.push(...partial.errors);
@@ -214,8 +242,152 @@ export async function harvestFirecrawlSources(): Promise<HarvestResult> {
     }
   }
 
+  if (!hasScrapeCreators() && !hasFirecrawl()) {
+    results.errors.push('No ScrapeCreators or Firecrawl API key configured.');
+  }
+
   return results;
 }
+
+// ===== SCRAPECREATORS-BACKED SOCIAL HARVESTERS =====
+
+export async function harvestRedditViaScrapeCreators(): Promise<FirecrawlHarvest> {
+  const result = EMPTY_HARVEST();
+  const queries = await dynamicQueries(['site:reddit.com']);
+  const terms = queries.slice(0, 2);
+
+  for (const query of terms) {
+    const search = await scRedditSearch(query, { limit: 10, includeComments: false });
+    if (!search.ok) {
+      result.errors.push(`ScrapeCreators Reddit "${query}": ${search.error ?? 'search failed'}`);
+      continue;
+    }
+
+    for (const post of search.data?.posts ?? []) {
+      const sourceId = redditIdFromUrl(post.url);
+      if (!sourceId) continue;
+
+      const text = `${post.title ?? ''} ${post.selftext ?? ''}`;
+      if (!isCoimbatoreRegionContent(text)) continue;
+
+      const engagement = {
+        views: 0,
+        likes: post.score ?? 0,
+        comments: post.num_comments ?? 0,
+        shares: 0,
+      };
+
+      const inserted = await insertSignalIfNew({
+        source: 'REDDIT',
+        sourceId,
+        url: post.url,
+        title: post.title,
+        rawText: text,
+        engagement,
+      });
+      result.signalsFound += inserted.found ? 1 : 0;
+      result.signalsNew += inserted.inserted ? 1 : 0;
+    }
+  }
+
+  return result;
+}
+
+export async function harvestInstagramViaScrapeCreators(): Promise<FirecrawlHarvest> {
+  const result = EMPTY_HARVEST();
+  const queries = await dynamicQueries(['site:instagram.com/reel']);
+  const terms = queries.slice(0, 2);
+
+  for (const query of terms) {
+    const search = await scInstagramReelsSearch(query, { limit: 10, includeTranscript: false });
+    if (!search.ok) {
+      result.errors.push(`ScrapeCreators Instagram "${query}": ${search.error ?? 'search failed'}`);
+      continue;
+    }
+
+    for (const reel of search.data?.items ?? []) {
+      const sourceId = reel.shortcode || reel.id;
+      if (!sourceId) continue;
+
+      const caption = reel.caption ?? '';
+      const text = caption;
+      if (!isCoimbatoreRegionContent(text)) continue;
+
+      const engagement = {
+        views: reel.view_count ?? reel.play_count ?? 0,
+        likes: reel.like_count ?? 0,
+        comments: reel.comment_count ?? 0,
+        shares: 0,
+      };
+
+      const inserted = await insertSignalIfNew({
+        source: 'INSTAGRAM_HASHTAG',
+        sourceId,
+        url: reel.url ?? `https://www.instagram.com/reel/${sourceId}/`,
+        title: caption.split('\n')[0]?.slice(0, 120) || `Instagram #${query}`,
+        rawText: text,
+        engagement,
+        geoHint: reel.location
+          ? {
+              lat: reel.location.lat,
+              lon: reel.location.lng,
+              precision: 'EXACT' as const,
+              nameVariants: reel.location.name ? [reel.location.name] : undefined,
+            }
+          : undefined,
+      });
+      result.signalsFound += inserted.found ? 1 : 0;
+      result.signalsNew += inserted.inserted ? 1 : 0;
+    }
+  }
+
+  return result;
+}
+
+export async function harvestFacebookViaScrapeCreators(): Promise<FirecrawlHarvest> {
+  const result = EMPTY_HARVEST();
+  const queries = await dynamicQueries(['site:facebook.com']);
+  const terms = queries.slice(0, 2);
+
+  for (const query of terms) {
+    const search = await scFacebookProfileOrPosts(query, { limit: 10, includeTranscript: false });
+    if (!search.ok) {
+      result.errors.push(`ScrapeCreators Facebook "${query}": ${search.error ?? 'search failed'}`);
+      continue;
+    }
+
+    for (const post of search.data?.posts ?? []) {
+      if (!post.url) continue;
+      const sourceId = facebookIdFromUrl(post.url);
+      if (!sourceId) continue;
+
+      const text = post.text ?? '';
+      if (!isCoimbatoreRegionContent(text)) continue;
+
+      const engagement = {
+        views: post.video_views ?? 0,
+        likes: post.reactions_count ?? 0,
+        comments: post.comments_count ?? 0,
+        shares: post.shares_count ?? 0,
+      };
+
+      const inserted = await insertSignalIfNew({
+        source: 'FACEBOOK_GROUP',
+        sourceId,
+        url: post.url,
+        title: text.slice(0, 120) || 'Facebook post',
+        rawText: text,
+        engagement,
+      });
+      result.signalsFound += inserted.found ? 1 : 0;
+      result.signalsNew += inserted.inserted ? 1 : 0;
+    }
+  }
+
+  return result;
+}
+
+// ===== FIRECRAWL-BACKED HARVESTERS (Web Search Only) =====
 
 export async function harvestRedditViaFirecrawl(): Promise<FirecrawlHarvest> {
   const result = EMPTY_HARVEST();
@@ -236,12 +408,21 @@ export async function harvestRedditViaFirecrawl(): Promise<FirecrawlHarvest> {
       const text = `${entry.title ?? ''} ${entry.description ?? ''}`;
       if (!isCoimbatoreRegionContent(text)) continue;
 
+      const stats = parseSocialStats(text);
+      const engagement = {
+        views: 0,
+        likes: stats.likes ?? 0,
+        comments: stats.comments ?? 0,
+        shares: 0,
+      };
+
       const inserted = await insertSignalIfNew({
         source: 'REDDIT',
         sourceId,
         url: entry.url,
         title: entry.title,
         rawText: text,
+        engagement,
       });
       result.signalsFound += inserted.found ? 1 : 0;
       result.signalsNew += inserted.inserted ? 1 : 0;
@@ -270,12 +451,21 @@ export async function harvestInstagramViaFirecrawl(): Promise<FirecrawlHarvest> 
       const text = `${entry.title ?? ''} ${entry.description ?? ''}`;
       if (!isCoimbatoreRegionContent(text)) continue;
 
+      const stats = parseSocialStats(text);
+      const engagement = {
+        views: stats.views ?? 0,
+        likes: stats.likes ?? 0,
+        comments: stats.comments ?? 0,
+        shares: 0,
+      };
+
       const inserted = await insertSignalIfNew({
         source: 'INSTAGRAM_HASHTAG',
         sourceId,
         url: entry.url,
         title: entry.title,
         rawText: text,
+        engagement,
       });
       result.signalsFound += inserted.found ? 1 : 0;
       result.signalsNew += inserted.inserted ? 1 : 0;
@@ -305,12 +495,21 @@ export async function harvestFacebookViaFirecrawl(): Promise<FirecrawlHarvest> {
       const text = `${entry.title ?? ''} ${entry.description ?? ''}`;
       if (!isCoimbatoreRegionContent(text)) continue;
 
+      const stats = parseSocialStats(text);
+      const engagement = {
+        views: 0,
+        likes: stats.likes ?? 0,
+        comments: stats.comments ?? 0,
+        shares: stats.shares ?? 0,
+      };
+
       const inserted = await insertSignalIfNew({
         source: 'FACEBOOK_GROUP',
         sourceId,
         url: entry.url,
         title: entry.title,
         rawText: text,
+        engagement,
       });
       result.signalsFound += inserted.found ? 1 : 0;
       result.signalsNew += inserted.inserted ? 1 : 0;

@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { db } from '@/db/client';
+import { toRows } from '@/db/queries/util';
 import { getNearbyPlaceCards } from '@/db/queries/places';
 import { searchPlaceCards } from '@/db/queries/search';
 import { haversineMeters } from '@/lib/geo';
@@ -11,13 +12,15 @@ import { reverseGeocode } from '@/lib/media/geocode';
 import { isTourismQuery } from '@/lib/search/tourism';
 import {
   discoverTourismSpotsNearby,
+  extractTourismPlaceCandidatesFromTitle,
   pickTourismAreaLabel,
+  resolveDestinationCenter,
 } from '@/lib/places/web-tourism-discovery';
 import {
+  crawlGoogleTourismRadius,
+  geocodePlaceWithGoogleFirst,
   getTrendingPlacesInRegion,
   googlePlaceToPlaceCard,
-  searchPlacesByText,
-  searchPlacesNearby,
   type GooglePlace,
 } from '@/lib/places/google-places';
 import type { Facet } from '@/lib/taxonomy';
@@ -31,7 +34,8 @@ import {
   type InstagramSignalItem,
 } from './instagram';
 import { getLocationWikipediaHistory, type WikipediaHistory } from './wikipedia';
-import { discoverYouTubeVideos, type YouTubeRecommendationItem } from './youtube';
+import { discoverYouTubeVideos, extractYouTubeVideoId, type YouTubeRecommendationItem } from './youtube';
+import { fetchYouTubeVideoContext } from './youtube-public';
 
 export interface SocialRecommendedPlace {
   id: string;
@@ -79,8 +83,8 @@ export interface SocialRecommendationsResponse {
   providers: {
     googlePlaces: 'active' | 'unconfigured';
     youtube: 'youtube_api' | 'firecrawl_oembed' | 'none';
-    instagram: 'graph_api' | 'firecrawl' | 'public_rss' | 'none';
-    facebook: 'firecrawl' | 'none';
+    instagram: 'graph_api' | 'scrapecreators' | 'firecrawl' | 'public_rss' | 'none';
+    facebook: 'scrapecreators' | 'firecrawl' | 'none';
     stored?: {
       spots: number;
       media: number;
@@ -174,38 +178,124 @@ const matchesLocationName = (placeName: string, locationTerms: string[]): boolea
 };
 
 /**
+ * Resolves a free-text query such as "Coimbatore temples" against the reviewed
+ * town catalog before hitting external geocoders. This keeps text-only social
+ * searches centred on the intended town instead of a generic keyword.
+ */
+async function resolveTownFromQuery(
+  query: string,
+): Promise<{ name: string; lat: number; lon: number } | null> {
+  const normalized = query.toLowerCase();
+  try {
+    const result = await db.execute(sql`
+      SELECT
+        t.name_en,
+        ST_Y(t.location::geometry) AS lat,
+        ST_X(t.location::geometry) AS lon
+      FROM town t
+      WHERE length(t.name_en) >= 4
+        AND position(lower(t.name_en) in ${normalized}) > 0
+      ORDER BY length(t.name_en) DESC
+      LIMIT 1
+    `);
+    const row = toRows<{ name_en: unknown; lat: unknown; lon: unknown }>(result)[0];
+    if (!row) return null;
+    const lat = Number(row.lat);
+    const lon = Number(row.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    return { name: String(row.name_en ?? 'Coimbatore'), lat, lon };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Generates multi-source travel recommendations across verified dossiers, Google Places (New),
  * YouTube videos/reels, and Instagram public/Graph API posts.
  */
 export async function getSocialRecommendations(
   input: SocialRecommendInput = {},
 ): Promise<SocialRecommendationsResponse> {
-  const analyzedInstagramUrl = input.instagramUrl?.trim()
-    ? await analyzeInstagramUrl(input.instagramUrl.trim())
-    : null;
+  const urlInput = input.instagramUrl?.trim() || (input.query?.trim() && /^https?:\/\//i.test(input.query.trim()) ? input.query.trim() : undefined);
+  const analyzedInstagramUrl =
+    urlInput && /instagram\.com/i.test(urlInput)
+      ? await analyzeInstagramUrl(urlInput)
+      : null;
 
-  const center =
-    typeof input.lat === 'number' && typeof input.lon === 'number'
-      ? { lat: input.lat, lng: input.lon }
-      : { lat: 11.0168, lng: 76.9558 };
+  let extractedTerms = analyzedInstagramUrl?.mentionedLocations ?? [];
+  if (urlInput && /youtube\.com|youtu\.be/i.test(urlInput)) {
+    const vid = extractYouTubeVideoId(urlInput);
+    if (vid) {
+      const ctx = await fetchYouTubeVideoContext(vid).catch(() => null);
+      if (ctx) {
+        const ytTerms = extractTourismPlaceCandidatesFromTitle(
+          `${ctx.title} ${ctx.description} ${ctx.keywords.join(' ')} ${ctx.transcriptExcerpt}`,
+        );
+        if (ytTerms.length > 0) {
+          extractedTerms = ytTerms;
+        } else if (ctx.title) {
+          extractedTerms = [ctx.title.replace(/[|#[\]()]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)];
+        }
+      }
+    }
+  }
 
-  const hasViewport = typeof input.lat === 'number' && typeof input.lon === 'number';
+  let hasViewport = typeof input.lat === 'number' && typeof input.lon === 'number';
+  let center = hasViewport
+    ? { lat: input.lat!, lng: input.lon! }
+    : { lat: 11.0168, lng: 76.9558 };
+
+  const cleanTextQuery =
+    input.query?.trim() && !/^https?:\/\//i.test(input.query.trim())
+      ? input.query.trim()
+      : undefined;
+  const pointLookupTerm =
+    extractedTerms.find((t) => t.toLowerCase() !== 'coimbatore') ||
+    extractedTerms[0] ||
+    cleanTextQuery;
+
+  let resolvedFromLinkOrText: { name: string; lat: number; lon: number } | null = null;
+  if (!hasViewport && cleanTextQuery) {
+    const townCenter = await resolveTownFromQuery(cleanTextQuery).catch(() => null);
+    if (townCenter) {
+      center = { lat: townCenter.lat, lng: townCenter.lon };
+      resolvedFromLinkOrText = townCenter;
+      hasViewport = true;
+    }
+  }
+  if (!hasViewport && pointLookupTerm) {
+    // Always resolve point from Google first, then Photon/Wikipedia
+    const gpCenter = await geocodePlaceWithGoogleFirst(pointLookupTerm).catch(() => null);
+    resolvedFromLinkOrText = gpCenter
+      ? { name: gpCenter.name, lat: gpCenter.lat, lon: gpCenter.lon }
+      : await resolveDestinationCenter(pointLookupTerm).catch(() => null);
+    if (resolvedFromLinkOrText) {
+      center = { lat: resolvedFromLinkOrText.lat, lng: resolvedFromLinkOrText.lon };
+      hasViewport = true;
+    }
+  }
+
   const revArea = hasViewport
     ? await reverseGeocode({ lat: center.lat, lon: center.lng }).catch(() => null)
     : null;
-  const areaHint = pickTourismAreaLabel(revArea) || 'Coimbatore';
+  const areaHint =
+    resolvedFromLinkOrText?.name ||
+    pickTourismAreaLabel(revArea) ||
+    (extractedTerms[0] && extractedTerms[0].toLowerCase() !== 'coimbatore'
+      ? extractedTerms[0]
+      : null) ||
+    'Coimbatore';
 
-  const extractedTerms = analyzedInstagramUrl?.mentionedLocations ?? [];
   const effectiveQuery =
-    input.query?.trim() ||
+    cleanTextQuery ||
     (extractedTerms.length > 0
       ? extractedTerms.slice(0, 3).join(' ')
       : `${areaHint} waterfalls hills temples tourism`);
 
-  if (input.query?.trim() && !isTourismQuery(input.query.trim()).allowed) {
+  if (cleanTextQuery && !isTourismQuery(cleanTextQuery).allowed) {
     const metaCfg = getMetaOAuthConfig();
     return {
-      query: input.query.trim(),
+      query: cleanTextQuery,
       analyzedInstagramUrl: null,
       places: [],
       youtube: [],
@@ -229,7 +319,8 @@ export async function getSocialRecommendations(
   }
 
   const radiusM = input.radiusM ?? 5000;
-  const [catalogNearby, catalogSearch, googleResults, webDiscovery] = await Promise.all([
+  // Stage 1: Crawl DB + Google Places inside radius FIRST
+  const [catalogNearby, catalogSearch, googleResults] = await Promise.all([
     hasViewport
       ? getNearbyPlaceCards({
           lat: center.lat,
@@ -240,38 +331,27 @@ export async function getSocialRecommendations(
         }).catch(() => [])
       : Promise.resolve([]),
     searchPlaceCards({
-      q: input.query?.trim() || '',
+      q: cleanTextQuery || '',
       facets: input.facets ?? [],
       limit: 12,
     }).catch(() => []),
-    (async (): Promise<GooglePlace[]> => {
-      if (input.query?.trim() || extractedTerms.length > 0) {
-        return searchPlacesByText(
-          `${effectiveQuery} near ${areaHint}`,
-          center,
-          radiusM,
-        );
-      }
-      if (hasViewport) {
-        return searchPlacesNearby(
-          center.lat,
-          center.lng,
-          radiusM,
-          undefined,
-          undefined,
-          'DISTANCE',
-        );
-      }
-      return getTrendingPlacesInRegion();
-    })(),
-    discoverTourismSpotsNearby({
-      lat: center.lat,
-      lon: center.lng,
-      radiusM,
-      facets: input.facets,
-      areaHint,
-    }).catch(() => ({ spots: [], areaLabel: areaHint, socialVideos: [] })),
+    hasViewport
+      ? crawlGoogleTourismRadius(center.lat, center.lng, radiusM, cleanTextQuery || extractedTerms.slice(0, 2).join(' ')).catch(() => [])
+      : getTrendingPlacesInRegion(),
   ]);
+
+  // Stage 2: Move on to fetching tourism-defined places by provided keywords strictly inside radius
+  const webDiscovery = await discoverTourismSpotsNearby({
+    lat: center.lat,
+    lon: center.lng,
+    radiusM,
+    facets: input.facets,
+    areaHint,
+    keywords: [
+      ...(cleanTextQuery ? [cleanTextQuery] : []),
+      ...extractedTerms.slice(0, 3),
+    ],
+  }).catch(() => ({ spots: [], unverifiedSpots: [], areaLabel: areaHint, socialVideos: [] }));
 
   const tourismAnchors: TourismSearchAnchor[] = [
     ...catalogNearby.slice(0, 8).map((card) => ({
@@ -333,7 +413,7 @@ export async function getSocialRecommendations(
         platforms: ['instagram', 'facebook', 'youtube'],
         force: false,
         limit: 30,
-        maxScrapes: 8,
+        maxScrapes: 2,
       }).catch(() => null)
     : Promise.resolve(null);
 

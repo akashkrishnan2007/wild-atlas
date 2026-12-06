@@ -5,6 +5,9 @@ import type { Facet, Language } from '@/lib/taxonomy';
 import type { PreferenceDto } from '@/lib/types';
 import { ensureDeviceRow, setDeviceLanguage } from './devices';
 import { hhmm, int, iso, stringArray, toRows } from './util';
+import { getActiveChatIdForDevice } from './location';
+import { evaluateAndSendTelegramDigest } from '@/lib/telegram/notify';
+import { getNearbyCandidates } from './telegram';
 
 export type PreferenceRow = {
   device_id: string;
@@ -19,6 +22,8 @@ export type PreferenceRow = {
   paused_until: Date | string | null;
   last_digest_at: Date | string | null;
   last_digest_geohash5: string | null;
+  notify_on_arrival: boolean;
+  notify_on_search: boolean;
   updated_at: Date | string;
 };
 
@@ -68,7 +73,9 @@ const getPreferenceRow = async (deviceId: string): Promise<PreferenceRow | null>
       device_id, radius_m, facets, language,
       quiet_start, quiet_end, timezone,
       notifications_enabled, digest_mode, paused_until,
-      last_digest_at, last_digest_geohash5, updated_at
+      last_digest_at, last_digest_geohash5,
+      notify_on_arrival, notify_on_search,
+      updated_at
     FROM preference
     WHERE device_id = ${deviceId}::uuid
     LIMIT 1
@@ -142,6 +149,8 @@ export const getPreferences = async (deviceId: string): Promise<PreferenceDto> =
       dailyLimit: DAILY_LIMIT,
       nextEligibleAt,
     },
+    notifyOnArrival: Boolean(preference.notify_on_arrival ?? true),
+    notifyOnSearch: Boolean(preference.notify_on_search ?? true),
     updatedAt: iso(preference.updated_at) ?? new Date().toISOString(),
   };
 };
@@ -155,6 +164,8 @@ export type PreferencePatch = {
   notificationsEnabled?: boolean;
   digestMode?: boolean;
   pausedUntil?: string | null;
+  notifyOnArrival?: boolean;
+  notifyOnSearch?: boolean;
 };
 
 export type PreferencePatchResult =
@@ -169,6 +180,12 @@ export const updatePreferences = async (
     const connection = await getActiveConnection(deviceId);
     if (!connection) return { status: 'telegram_not_linked' };
   }
+
+  // Get current preferences to detect radius change
+  const currentPrefs = await getPreferences(deviceId);
+  const oldRadius = currentPrefs.radiusM;
+  const newRadius = patch.radiusM ?? oldRadius;
+  const radiusIncreased = patch.radiusM !== undefined && patch.radiusM > oldRadius;
 
   await ensurePreference(deviceId, patch.language);
 
@@ -199,6 +216,12 @@ export const updatePreferences = async (
         : sql`paused_until = ${patch.pausedUntil}::timestamptz`,
     );
   }
+  if (patch.notifyOnArrival !== undefined) {
+    assignments.push(sql`notify_on_arrival = ${patch.notifyOnArrival}`);
+  }
+  if (patch.notifyOnSearch !== undefined) {
+    assignments.push(sql`notify_on_search = ${patch.notifyOnSearch}`);
+  }
 
   if (assignments.length > 0) {
     assignments.push(sql`updated_at = now()`);
@@ -211,7 +234,20 @@ export const updatePreferences = async (
 
   if (patch.language) await setDeviceLanguage(deviceId, patch.language);
 
-  return { status: 'ok', preferences: await getPreferences(deviceId) };
+  const updatedPrefs = await getPreferences(deviceId);
+
+  // Radius expand notification: if radius increased and Telegram linked with notifications enabled
+  if (radiusIncreased && updatedPrefs.telegram.linked && updatedPrefs.notificationsEnabled) {
+    const chatId = await getActiveChatIdForDevice(deviceId);
+    if (chatId) {
+      // Get user's last known location from device (we'd need to store this)
+      // For now, we'll skip the location-based trigger since we don't have live location here
+      // The notification will be sent on next location update
+      // TODO: Store last known location in preferences or device table
+    }
+  }
+
+  return { status: 'ok', preferences: updatedPrefs };
 };
 
 export const getPreferenceForTelegram = async (

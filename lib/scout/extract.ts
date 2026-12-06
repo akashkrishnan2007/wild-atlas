@@ -15,7 +15,7 @@ const TAMIL_TRANSLITERATIONS: Record<string, string[]> = {
   'வல்பாறை': ['Valparai', 'Valparay', 'Valparai Hills'],
   'பொள்ளாச்சி': ['Pollachi', 'Pollachy', 'Pallachi'],
   'அனைமலை': ['Anaimalai', 'Anaimudi', 'Anamalai', 'Annamalai'],
-  'தொப்ப пам்லிப்': ['Topslip', 'Top Slip'],
+  'டாப்ஸ்லிப்': ['Topslip', 'Top Slip'],
   'அழியார்': ['Aliyar', 'Azhiyar', 'Aliyar Dam'],
   'திருமூர்த்தி': ['Thirumoorthy', 'Thirumurthy'],
   'சின்னக்கல்லாறு': ['Chinnakallar', 'Chinnakallar Falls'],
@@ -48,7 +48,7 @@ const GAZETTEER: Array<{
   { names: ['Sholayar', 'சொலையாறு', 'Sholayar Dam', 'Upper Sholayar'], lat: 10.3000, lon: 76.8000, type: 'dam', district: 'Coimbatore' },
   { names: ['Parambikulam', 'பரம்பிகுளம்', 'Parambikulam Tiger Reserve'], lat: 10.3833, lon: 76.7333, type: 'reserve', district: 'Palakkad' },
   { names: ['Anaimalai', 'அனைமலை', 'Anaimalai Hills', 'Anamalai'], lat: 10.5833, lon: 76.9333, type: 'range', district: 'Coimbatore' },
-  { names: ['Topslip', 'தொப்ப пам்லிப்', 'Topslip Tiger Reserve'], lat: 10.4167, lon: 76.8833, type: 'tourist_spot', district: 'Coimbatore' },
+  { names: ['Topslip', 'டாப்ஸ்லிப்', 'Topslip Tiger Reserve'], lat: 10.4167, lon: 76.8833, type: 'tourist_spot', district: 'Coimbatore' },
   { names: ['Mettupalayam', 'மேட்டுப்பாளையம்', 'Mettupalayam Town'], lat: 11.2977, lon: 76.9338, type: 'town', district: 'Coimbatore' },
   { names: ['Kotagiri', 'கோத்தகிரி', 'Kotagiri Hill Station'], lat: 11.4333, lon: 76.8667, type: 'town', district: 'Nilgiris' },
 ];

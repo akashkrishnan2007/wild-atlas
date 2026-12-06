@@ -50,6 +50,18 @@ const nominatimHeaders = {
   'user-agent': env.NOMINATIM_USER_AGENT,
 };
 
+/**
+ * Nominatim (and the public mirrors) can temporarily block an IP with a
+ * non-standard status such as 629. Keep the fallback fast for the rest of the
+ * session instead of retrying the same blocked host for every social label.
+ */
+const NOMINATIM_BACKOFF_MS = 10 * 60_000;
+let nominatimBlockedUntil = 0;
+const isNominatimBlocked = (): boolean => Date.now() < nominatimBlockedUntil;
+const blockNominatim = (): void => {
+  nominatimBlockedUntil = Date.now() + NOMINATIM_BACKOFF_MS;
+};
+
 const toNumber = (value: unknown): number | null => {
   if (value === null || value === undefined || value === '') return null;
   const parsed = Number(value);
@@ -119,6 +131,62 @@ async function lookupCatalog(label: string, near: LatLon, radiusM: number): Prom
       displayName: row.name_en,
       provider: 'catalog',
       confidence: Math.min(0.95, Math.max(0.4, score)),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Falls back to the reviewed town catalog. Social captions often mention a
+ * base town ("Pollachi", "Mettupalayam") rather than a reviewed place.
+ */
+async function lookupTown(label: string, near: LatLon, radiusM: number): Promise<GeocodeResult | null> {
+  const normalized = normalizePlaceKey(label) || normalizeName(label);
+  if (!normalized) return null;
+  const maxDistance = Math.max(radiusM * 2.5, 30_000);
+
+  try {
+    const result = await db.execute(sql`
+      SELECT
+        t.name_en, t.name_ta, t.slug,
+        ST_Y(t.location::geometry) AS lat,
+        ST_X(t.location::geometry) AS lon,
+        GREATEST(
+          similarity(lower(t.name_en), ${normalized}),
+          similarity(lower(t.name_ta), ${normalized})
+        ) AS score,
+        ST_Distance(
+          t.location,
+          ST_SetSRID(ST_MakePoint(${near.lon}, ${near.lat}), 4326)::geography
+        ) AS distance_m
+      FROM town t
+      WHERE ST_DWithin(
+        t.location,
+        ST_SetSRID(ST_MakePoint(${near.lon}, ${near.lat}), 4326)::geography,
+        ${maxDistance}
+      )
+      AND (
+        lower(t.name_en) = ${normalized}
+        OR lower(t.name_en) LIKE ${`%${normalized}%`}
+        OR similarity(lower(t.name_en), ${normalized}) > 0.4
+      )
+      ORDER BY score DESC, distance_m ASC
+      LIMIT 1
+    `);
+
+    const rows = toRows<CatalogRow>(result);
+    const row = rows[0];
+    if (!row) return null;
+    const lat = toNumber(row.lat);
+    const lon = toNumber(row.lon);
+    if (lat === null || lon === null) return null;
+    return {
+      lat,
+      lon,
+      displayName: row.name_en,
+      provider: 'catalog',
+      confidence: Math.min(0.9, Math.max(0.5, toNumber(row.score) ?? 0.5)),
     };
   } catch {
     return null;
@@ -216,20 +284,35 @@ export async function geocodePlaceLabel(
     return catalog;
   }
 
-  const search = async (params: URLSearchParams): Promise<NominatimEntry[]> =>
-    scheduleNominatim(async (): Promise<NominatimEntry[]> => {
+  const town = await lookupTown(cleanLabel, near, radiusM);
+  if (town) {
+    memory.set(cacheKey, town);
+    await writeCache(cacheKey, cleanLabel, town, { source: 'town' });
+    return town;
+  }
+
+  const search = async (params: URLSearchParams): Promise<NominatimEntry[]> => {
+    if (isNominatimBlocked()) return [];
+    return scheduleNominatim(async (): Promise<NominatimEntry[]> => {
       try {
         const response = await fetch(`${env.NOMINATIM_URL}/search?${params.toString()}`, {
           headers: nominatimHeaders,
           signal: AbortSignal.timeout(15_000),
           cache: 'no-store',
         });
-        if (!response.ok) return [];
+        if (!response.ok) {
+          if (response.status === 403 || response.status === 429 || response.status >= 500) {
+            blockNominatim();
+          }
+          return [];
+        }
         return (await response.json()) as NominatimEntry[];
       } catch {
+        blockNominatim();
         return [];
       }
     });
+  };
 
   const params = new URLSearchParams({
     q: `${cleanLabel}, India`,
@@ -302,6 +385,11 @@ export async function reverseGeocode(center: LatLon): Promise<ReverseGeocodeResu
     addressdetails: '1',
   });
 
+  if (isNominatimBlocked()) {
+    reverseMemory.set(key, null);
+    return null;
+  }
+
   const entry = await scheduleNominatim(async (): Promise<NominatimEntry | null> => {
     try {
       const response = await fetch(`${env.NOMINATIM_URL}/reverse?${params.toString()}`, {
@@ -309,9 +397,15 @@ export async function reverseGeocode(center: LatLon): Promise<ReverseGeocodeResu
         signal: AbortSignal.timeout(15_000),
         cache: 'no-store',
       });
-      if (!response.ok) return null;
+      if (!response.ok) {
+        if (response.status === 403 || response.status === 429 || response.status >= 500) {
+          blockNominatim();
+        }
+        return null;
+      }
       return (await response.json()) as NominatimEntry & { address?: Record<string, unknown> };
     } catch {
+      blockNominatim();
       return null;
     }
   });

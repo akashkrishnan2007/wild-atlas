@@ -155,13 +155,17 @@ const getNodeDbPair = (): DbPair => {
       }
     }
     
+    const effectiveSsl = isLocalUrl(connectionString) ? false : 'require';
+    
     const conn = postgres(connectionString, {
       prepare: false,
       max: 5,
       idle_timeout: 20,
       connect_timeout: 10,
-      ssl: isLocalUrl(connectionString) ? false : 'require',
-      socket: databaseSocket,
+      ssl: effectiveSsl,
+      // For local connections, use direct socket instead of the custom databaseSocket
+      // which can fail with DNS resolution issues on localhost
+      ...(isLocalUrl(connectionString) ? { socket: undefined } : { socket: databaseSocket }),
     });
     globalForDb.conn = conn;
     globalForDb.drizzleDb = drizzle(conn, { schema });

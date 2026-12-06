@@ -313,6 +313,9 @@ export function MapCanvas({
               accessPoint: coords,
               lastVerifiedAt: raw.lastVerifiedAt ? String(raw.lastVerifiedAt) : undefined,
               thumbnailUrl: raw.thumbnailUrl ? String(raw.thumbnailUrl) : null,
+              mediaUrl: raw.mediaUrl ? String(raw.mediaUrl) : null,
+              mediaType: raw.mediaType ? String(raw.mediaType) : null,
+              locationName: raw.locationName ? String(raw.locationName) : null,
             });
           }
         });
