@@ -8,6 +8,9 @@
 .open-next
 node_modules
 
+# Standalone Playwright test project (not part of the Next.js app)
+playwright-test
+
 # Local scratch scripts
 list-tables.js
 query
