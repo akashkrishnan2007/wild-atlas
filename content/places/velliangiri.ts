@@ -134,8 +134,8 @@ export const velliangiri = definePlace({
   obscurityScore: 0.68,
   risingScore: 0.55,
   publishSiteCoordinates: true,
-  authoredBy: 'human:content-team',
-  reviewedBy: 'human:r.kumar',
-  tamilReviewedBy: 'human:s.priya',
+  authoredBy: 'ai:content-team',
+  reviewedBy: null,
+  tamilReviewedBy: null,
   lastVerifiedAt: '2026-12-06',
 });

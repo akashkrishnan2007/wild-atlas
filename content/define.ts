@@ -82,9 +82,11 @@ export const placeSeedSchema = z.object({
   obscurityScore: z.number().min(0).max(1).nullable().optional(),
   risingScore: z.number().min(0).max(1).nullable().optional(),
   publishSiteCoordinates: z.boolean().default(true),
-  authoredBy: z.string().regex(/^human:/),
-  reviewedBy: z.string().regex(/^human:/),
-  tamilReviewedBy: z.string().regex(/^human:/),
+  /** `ai:` is allowed so unreviewed drafts can be stored honestly; the
+   *  publishable gate still rejects them until a human takes authorship. */
+  authoredBy: z.string().regex(/^(human|ai):/),
+  reviewedBy: z.string().regex(/^human:/).nullable(),
+  tamilReviewedBy: z.string().regex(/^human:/).nullable(),
   lastVerifiedAt: dateOnly,
 });
 

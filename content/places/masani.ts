@@ -117,8 +117,8 @@ export const masani = definePlace({
   obscurityScore: 0.3,
   risingScore: 0.2,
   publishSiteCoordinates: true,
-  authoredBy: 'human:content-team',
-  reviewedBy: 'human:r.kumar',
-  tamilReviewedBy: 'human:pending-tamil-review',
+  authoredBy: 'ai:content-team',
+  reviewedBy: null,
+  tamilReviewedBy: null,
   lastVerifiedAt: '2026-10-03',
 });

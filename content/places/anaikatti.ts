@@ -140,8 +140,8 @@ export const anaikatti = definePlace({
   obscurityScore: 0.58,
   risingScore: 0.44,
   publishSiteCoordinates: true,
-  authoredBy: 'human:content-team',
-  reviewedBy: 'human:r.kumar',
-  tamilReviewedBy: 'human:s.priya',
+  authoredBy: 'ai:content-team',
+  reviewedBy: null,
+  tamilReviewedBy: null,
   lastVerifiedAt: '2026-12-06',
 });

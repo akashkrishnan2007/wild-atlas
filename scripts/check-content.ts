@@ -72,10 +72,10 @@ const main = (): void => {
       }
     }
 
-    if (!place.tamilReviewedBy) {
-      reasons.push('tamilReviewedBy is required');
-    } else if (production && place.tamilReviewedBy === 'human:pending-tamil-review') {
-      reasons.push('Tamil review is still pending (human:pending-tamil-review)');
+    const tamilPending =
+      !place.tamilReviewedBy || place.tamilReviewedBy.includes('pending');
+    if (production && tamilPending) {
+      reasons.push('Tamil review is still pending');
     }
 
     if (!place.lastMile) reasons.push('last-mile block is required');
@@ -121,10 +121,9 @@ const main = (): void => {
       console.error(`FAIL ${place.slug}`);
       for (const reason of [...new Set(reasons)]) console.error(`  - ${reason}`);
     } else {
-      const pending =
-        place.tamilReviewedBy === 'human:pending-tamil-review'
-          ? ' (Tamil review pending; production check will fail)'
-          : '';
+      const pending = tamilPending
+        ? ' (unreviewed draft: Tamil review pending; production check will fail)'
+        : '';
       console.log(`✓ ${place.slug}${pending}`);
     }
   }
