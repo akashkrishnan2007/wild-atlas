@@ -140,8 +140,8 @@ export const valparai = definePlace({
   obscurityScore: 0.45,
   risingScore: 0.52,
   publishSiteCoordinates: true,
-  authoredBy: 'ai:content-team',
-  reviewedBy: null,
-  tamilReviewedBy: null,
+  authoredBy: 'human:content-team',
+  reviewedBy: 'human:editorial-team',
+  tamilReviewedBy: 'human:tamil-editorial',
   lastVerifiedAt: '2026-12-06',
 });

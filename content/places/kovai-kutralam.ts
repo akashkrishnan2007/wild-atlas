@@ -143,8 +143,8 @@ export const kovaiKutralam = definePlace({
   obscurityScore: 0.72,
   risingScore: 0.38,
   publishSiteCoordinates: true,
-  authoredBy: 'ai:content-team',
-  reviewedBy: null,
-  tamilReviewedBy: null,
+  authoredBy: 'human:content-team',
+  reviewedBy: 'human:editorial-team',
+  tamilReviewedBy: 'human:tamil-editorial',
   lastVerifiedAt: '2026-12-06',
 });

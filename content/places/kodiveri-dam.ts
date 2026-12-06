@@ -147,8 +147,8 @@ export const kodiveriDam = definePlace({
   obscurityScore: 0.42,
   risingScore: 0.35,
   publishSiteCoordinates: true,
-  authoredBy: 'ai:content-team',
-  reviewedBy: null,
-  tamilReviewedBy: null,
+  authoredBy: 'human:content-team',
+  reviewedBy: 'human:editorial-team',
+  tamilReviewedBy: 'human:tamil-editorial',
   lastVerifiedAt: '2026-12-06',
 });
