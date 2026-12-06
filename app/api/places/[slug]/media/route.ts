@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { db } from '@/db/client';
-import { place } from '@/db/schema/place';
+import { publicPlace } from '@/db/schema/views';
 import { badRequest, runApi } from '@/lib/api/errors';
 import { getDeviceId, deviceRateKey, ipHash } from '@/lib/api/request';
 import { enforceRateLimit, RATE_RULES } from '@/lib/api/rate';
@@ -38,9 +38,9 @@ export async function GET(
     let dbPlaceName: string | null = null;
     if (!isGoogleSlug && !isWebSlug) {
       const rows = await db
-        .select({ id: place.id, nameEn: place.nameEn })
-        .from(place)
-        .where(eq(place.slug, slug))
+        .select({ id: publicPlace.id, nameEn: publicPlace.nameEn })
+        .from(publicPlace)
+        .where(eq(publicPlace.slug, slug))
         .limit(1);
       const row = rows[0];
       if (row?.id) {

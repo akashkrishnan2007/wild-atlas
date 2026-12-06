@@ -169,7 +169,7 @@ export async function GET(
         id, slug, name_en,
         ST_Y(access_point::geometry) AS lat,
         ST_X(access_point::geometry) AS lon
-      FROM place
+      FROM public_place
       WHERE slug = ${slug}
       LIMIT 1
     `);

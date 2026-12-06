@@ -1,5 +1,5 @@
 import { db } from '@/db/client';
-import { place } from '@/db/schema/place';
+import { publicPlace } from '@/db/schema/views';
 import { sql } from 'drizzle-orm';
 import type { PlaceGeoJSONProperties } from '@/lib/types';
 
@@ -10,15 +10,15 @@ export async function GET() {
     // Try with PostGIS function first
     const rows = await db
       .select({
-        slug: place.slug,
-        nameEn: place.nameEn,
-        nameTa: place.nameTa,
+        slug: publicPlace.slug,
+        nameEn: publicPlace.nameEn,
+        nameTa: publicPlace.nameTa,
         // Use ST_AsGeoJSON if PostGIS is available, fallback to extracting coords manually
-        accessPoint: sql<string>`ST_AsGeoJSON(${place.accessPoint})`.as('access_point'),
-        facets: place.facets,
-        accessStatus: place.accessStatus,
+        accessPoint: sql<string>`ST_AsGeoJSON(${publicPlace.accessPoint})`.as('access_point'),
+        facets: publicPlace.facets,
+        accessStatus: publicPlace.accessStatus,
       })
-      .from(place);
+      .from(publicPlace);
 
     const features = rows.map((r): GeoJSONFeature<PlaceGeoJSONProperties> => {
       let geometry: { type: 'Point'; coordinates: [number, number] };
@@ -40,8 +40,8 @@ export async function GET() {
           slug: r.slug,
           nameEn: r.nameEn,
           nameTa: r.nameTa,
-          facets: r.facets,
-          accessStatus: r.accessStatus,
+          facets: r.facets as PlaceGeoJSONProperties['facets'],
+          accessStatus: r.accessStatus as PlaceGeoJSONProperties['accessStatus'],
         },
       };
     });
