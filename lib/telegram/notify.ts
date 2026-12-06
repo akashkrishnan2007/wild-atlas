@@ -13,6 +13,10 @@ import { hasActiveTrip } from '@/db/queries/trips';
 import { decodeGeohash, distanceBand, encodeGeohash, haversineMeters, inRegion } from '@/lib/geo';
 import { logEvent } from '@/lib/logger';
 import { searchPlacesNearby, toNearbyPlaceCard } from '@/lib/places/google-places';
+import {
+  discoverSocialVideoSignals,
+  type SocialVideoSignalSet,
+} from '@/lib/social/recommend';
 import type { Facet, Language } from '@/lib/taxonomy';
 import type { PlaceCard } from '@/lib/types';
 import { sendMessage } from './api';
@@ -213,6 +217,7 @@ export const evaluateAndSendTelegramDigest = async (
   // per-place video links, so the bot digest matches the map.
   let webSpots: WebTourismSpot[] = [];
   let socialVideos: WebTourismVideoSignal[] = [];
+  let areaLabel: string | null = null;
   try {
     const webDiscovery = await discoverTourismSpotsNearby({
       lat: input.lat,
@@ -222,6 +227,7 @@ export const evaluateAndSendTelegramDigest = async (
     });
     webSpots = webDiscovery.spots;
     socialVideos = webDiscovery.socialVideos;
+    areaLabel = webDiscovery.areaLabel;
   } catch {
     // Social discovery is optional.
   }
@@ -380,13 +386,136 @@ export const evaluateAndSendTelegramDigest = async (
     return { sent: false, reason, language: lang };
   }
 
+  type SocialSignal = {
+    platform: 'YOUTUBE' | 'INSTAGRAM' | 'FACEBOOK';
+    title: string;
+    url: string;
+    thumbnailUrl?: string | null;
+    channelTitle?: string | null;
+    caption?: string;
+    mentionedLocations?: string[];
+  };
+
+  // The web-tourism crawl is YouTube-heavy. Pull Instagram and Facebook from
+  // the same social pipeline the map uses, then merge all three platforms.
+  const socialSignals = await discoverSocialVideoSignals({
+    anchors: [
+      ...winners.map((winner) => ({
+        name: winner.name.en,
+        nameTa: winner.name.ta,
+        facets: winner.facets,
+      })),
+      ...webSpots.slice(0, 8).map((spot) => ({
+        name: spot.name,
+        nameTa: null,
+        facets: spot.facets,
+      })),
+    ],
+    areaName: areaLabel,
+    limit: 6,
+  }).catch(
+    (): SocialVideoSignalSet => ({ youtube: [], instagram: [], facebook: [] }),
+  );
+
+  const rawSocialSignals: SocialSignal[] = [
+    ...socialSignals.youtube.map((video) => ({
+      platform: 'YOUTUBE' as const,
+      title: video.title,
+      url: video.url,
+      thumbnailUrl: video.thumbnailUrl,
+      channelTitle: video.channelTitle,
+      mentionedLocations: video.mentionedLocations,
+    })),
+    ...socialSignals.instagram.map((video) => ({
+      platform: 'INSTAGRAM' as const,
+      title: video.title,
+      url: video.url,
+      thumbnailUrl: video.thumbnailUrl,
+      caption: video.caption,
+      mentionedLocations: video.mentionedLocations,
+    })),
+    ...socialSignals.facebook.map((video) => ({
+      platform: 'FACEBOOK' as const,
+      title: video.title,
+      url: video.url,
+      thumbnailUrl: video.thumbnailUrl,
+      channelTitle: video.authorHandle,
+      caption: video.caption,
+      mentionedLocations: video.mentionedLocations,
+    })),
+  ];
+
+  const toVideoSignal = (signal: SocialSignal): WebTourismVideoSignal => ({
+    platform: signal.platform,
+    title: signal.title,
+    url: signal.url,
+    thumbnailUrl: signal.thumbnailUrl ?? null,
+    channelTitle: signal.channelTitle ?? null,
+  });
+
+  const GENERIC_NAME_WORDS = new Set([
+    'falls',
+    'water',
+    'temple',
+    'hills',
+    'view',
+    'point',
+    'lake',
+    'park',
+    'forest',
+    'river',
+  ]);
+
+  const signalMatchesPlace = (place: PlaceCard, signal: SocialSignal): boolean => {
+    const name = place.name.en.toLowerCase().trim();
+    if (name.length < 4) return false;
+    if (
+      signal.mentionedLocations?.some((location) => {
+        const loc = location.toLowerCase().trim();
+        return loc.length >= 4 && (loc.includes(name) || name.includes(loc));
+      })
+    ) {
+      return true;
+    }
+    const text = `${signal.title} ${signal.caption ?? ''}`.toLowerCase();
+    if (text.includes(name)) return true;
+    const distinctive = name
+      .split(/\s+/)
+      .find((word) => word.length >= 5 && !GENERIC_NAME_WORDS.has(word));
+    return Boolean(distinctive && text.includes(distinctive));
+  };
+
+  const socialSignalsForPlace = (place: PlaceCard): WebTourismVideoSignal[] => {
+    const matched: WebTourismVideoSignal[] = [];
+    const seenPlatforms = new Set<string>();
+    for (const signal of rawSocialSignals) {
+      if (seenPlatforms.has(signal.platform)) continue;
+      if (!signalMatchesPlace(place, signal)) continue;
+      seenPlatforms.add(signal.platform);
+      matched.push(toVideoSignal(signal));
+      if (matched.length >= 3) break;
+    }
+    return matched;
+  };
+
+  const allSocialVideos: WebTourismVideoSignal[] = [];
+  const seenSocialUrls = new Set<string>();
+  for (const video of [...rawSocialSignals.map(toVideoSignal), ...socialVideos]) {
+    if (!video.url || seenSocialUrls.has(video.url)) continue;
+    seenSocialUrls.add(video.url);
+    allSocialVideos.push(video);
+  }
+
   const digestPlaces: DigestPlace[] = winners.map((winner) => ({
     ...winner,
     distanceBand: distanceBand(winner.distanceM),
     distanceM: winner.distanceM,
-    socialVideos: socialVideosForPlace(winner, webSpots),
+    socialVideos: [
+      ...socialVideosForPlace(winner, webSpots),
+      ...socialSignalsForPlace(winner),
+    ],
   }));
-  const { text, keyboard } = renderDigest(digestPlaces, lang, socialVideos);
+  const { text, keyboard } = renderDigest(digestPlaces, lang, allSocialVideos);
   const sent = await sendMessage({ chatId: input.chatId, text, replyMarkup: keyboard });
 
   if (!sent.ok) {

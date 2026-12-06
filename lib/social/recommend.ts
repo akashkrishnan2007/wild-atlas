@@ -809,3 +809,53 @@ export async function getSocialRecommendations(
     },
   };
 }
+
+export interface SocialVideoSignalSet {
+  youtube: YouTubeRecommendationItem[];
+  instagram: InstagramSignalItem[];
+  facebook: FacebookRecommendationItem[];
+}
+
+/**
+ * Lightweight social-only discovery for Telegram digests: builds tourism
+ * queries from the selected places and returns YouTube, Instagram and Facebook
+ * posts without running the full Google/Web place crawl.
+ */
+export async function discoverSocialVideoSignals(
+  input: {
+    anchors?: TourismSearchAnchor[] | null;
+    areaName?: string | null;
+    userQuery?: string | null;
+    limit?: number;
+  } = {},
+): Promise<SocialVideoSignalSet> {
+  const anchors = input.anchors ?? [];
+  const queries = buildTourismSearchQueries({
+    anchors,
+    areaName: input.areaName ?? null,
+    userQuery: input.userQuery ?? null,
+    limit: input.limit ?? 6,
+  });
+  const knownLabels = anchors.map((anchor) => anchor.name).filter(Boolean);
+
+  const [youtube, instagram, facebook] = await Promise.all([
+    discoverYouTubeVideos({ queries, knownLabels, limit: 6 }).catch(() => ({
+      items: [] as YouTubeRecommendationItem[],
+      mode: 'none' as const,
+    })),
+    discoverInstagramMedia({ queries, knownLabels, limit: 6 }).catch(() => ({
+      items: [] as InstagramSignalItem[],
+      mode: 'none' as const,
+    })),
+    discoverFacebookPosts({ queries, knownLabels, limit: 6 }).catch(() => ({
+      items: [] as FacebookRecommendationItem[],
+      mode: 'none' as const,
+    })),
+  ]);
+
+  return {
+    youtube: youtube.items,
+    instagram: instagram.items,
+    facebook: facebook.items,
+  };
+}

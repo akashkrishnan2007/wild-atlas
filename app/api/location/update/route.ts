@@ -19,6 +19,7 @@ import { getRecentlyNotifiedPlaceIds } from '@/db/queries/telegram';
 import { routeDistanceMeters } from '@/lib/telegram/route';
 
 export const runtime = 'nodejs';
+export const maxDuration = 300;
 
 const updateSchema = z.object({
   lat: z.number().min(-90).max(90),

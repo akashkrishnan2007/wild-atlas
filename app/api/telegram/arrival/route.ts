@@ -8,6 +8,7 @@ import { getActiveChatIdForDevice } from '@/db/queries/location';
 import { getPreferences } from '@/db/queries/preferences';
 
 export const runtime = 'nodejs';
+export const maxDuration = 300;
 
 const arrivalSchema = z.object({
   deviceId: z.string().uuid(),
