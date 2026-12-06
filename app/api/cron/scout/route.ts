@@ -5,7 +5,7 @@ import { checkNovelty } from '@/lib/scout/novelty';
 import { scoreCandidates } from '@/lib/scout/score';
 
 export const runtime = 'nodejs';
-export const maxDuration = 600; // 10 minutes
+export const maxDuration = 300; // 5 minutes (Hobby plan maximum)
 
 export async function GET(request: Request) {
   try {
