@@ -444,8 +444,8 @@ export const renderNearbyPrompt = (lang: Language): {
 } => ({
   text:
     lang === 'en'
-      ? 'Share a one-time location and I will check verified places inside your radius. I keep only a coarse 1 km grid cell for 24 hours so /radius can re-check; exact coordinates are never stored. A bot cannot start live location; use Attach → Location if you want to share it.'
-      : 'ஒரு முறை இருப்பிடத்தைப் பகிருங்கள்; உங்கள் ஆரத்திற்குள் உள்ள சரிபார்க்கப்பட்ட இடங்களைப் பார்ப்பேன். /radius மீண்டும் தேட 1 கி.மீ தோராயமான கட்டத்தை மட்டும் 24 மணி நேரம் வைத்திருப்பேன்; சரியான ஆயத்தொலைவுகள் சேமிக்கப்படாது. போட் நேரடி இருப்பிடத்தைத் தொடங்க முடியாது; பகிர விரும்பினால் Attach → Location பயன்படுத்தவும்.',
+      ? 'Share a one-time location and I will check verified places inside your radius. I keep your last search point for up to 24 hours so /radius can re-check; it is never shown or shared. A bot cannot start live location; use Attach → Location if you want to share it.'
+      : 'ஒரு முறை இருப்பிடத்தைப் பகிருங்கள்; உங்கள் ஆரத்திற்குள் உள்ள சரிபார்க்கப்பட்ட இடங்களைப் பார்ப்பேன். /radius மீண்டும் தேட உங்கள் கடைசி இருப்பிடத்தை 24 மணி நேரம் வரை வைத்திருப்பேன்; அது யாருக்கும் காட்டப்படாது, பகிரப்படாது. போட் நேரடி இருப்பிடத்தைத் தொடங்க முடியாது; பகிர விரும்பினால் Attach → Location பயன்படுத்தவும்.',
   keyboard: {
     keyboard: [[{ text: lang === 'en' ? 'Share one-time location' : 'ஒரு முறை இருப்பிடம் பகிர்', request_location: true }]],
     resize_keyboard: true,

@@ -28,6 +28,15 @@ export async function POST(request: Request): Promise<Response> {
     `);
     const expiredSessions = countRows(expired);
 
+    const expiredSearchCells = await db.execute(sql`
+      UPDATE preference
+      SET last_search_geohash5 = NULL,
+          last_search_at = NULL
+      WHERE last_search_at < now() - interval '24 hours'
+      RETURNING device_id
+    `);
+    const clearedSearchCells = countRows(expiredSearchCells);
+
     const stuck = await db.execute(sql`
       UPDATE telegram_update
       SET attempts = attempts + 1,
@@ -51,7 +60,7 @@ export async function POST(request: Request): Promise<Response> {
     logEvent('info', {
       job: 'telegram-sweeper',
       outcome: 'ok',
-      count: expiredSessions + stuckUpdates + pendingRetries,
+      count: expiredSessions + stuckUpdates + pendingRetries + clearedSearchCells,
       latency_ms: durationMs,
     });
 
@@ -59,9 +68,10 @@ export async function POST(request: Request): Promise<Response> {
       {
         ok: true,
         job: 'telegram-sweeper',
-        scanned: expiredSessions + stuckUpdates + pendingRetries,
+        scanned: expiredSessions + stuckUpdates + pendingRetries + clearedSearchCells,
         expiredSessions,
         stuckUpdates,
+        clearedSearchCells,
         durationMs,
       },
       { cache: CACHE_CONTROL.noStore },

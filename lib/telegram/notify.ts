@@ -218,9 +218,10 @@ export const evaluateAndSendTelegramDigest = async (
     return { sent: false, reason: 'OUTSIDE_REGION', language: lang };
   }
 
-  // Keep only a coarse cell so a later /radius can retry the same area without
-  // storing exact coordinates.
-  await recordSearchCell(input.deviceId, encodeGeohash(input.lat, input.lon, 6));
+  // Keep the exact search point (geohash cell ≈ a few metres) so a later
+  // /radius retry runs the same area. It is only used for retries and is
+  // cleared from use after 24 hours.
+  await recordSearchCell(input.deviceId, encodeGeohash(input.lat, input.lon, 9));
 
   const facets = (preference.facets ?? []) as Facet[];
   const effectiveRadiusM = input.radiusM ?? preference.radius_m;

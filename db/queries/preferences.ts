@@ -282,8 +282,8 @@ export const recordDigest = async (
 };
 
 /**
- * Stores only a coarse ~5 km cell of the last search so /radius can re-run it
- * without keeping exact coordinates.
+ * Stores the last search point as a high-precision geohash cell so /radius can
+ * re-run it. Only used for retries; the timestamp expires it after 24 hours.
  */
 export const recordSearchCell = async (
   deviceId: string,

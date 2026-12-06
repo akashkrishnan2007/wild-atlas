@@ -46,7 +46,7 @@ const languageOf = (preference: { language: Language } | null): Language =>
 
 const LAST_SEARCH_TTL_MS = 24 * 60 * 60 * 1000;
 
-/** Uses only the coarse ~5 km cell saved for the last search. */
+/** Uses the saved last search point; ignored after 24 hours. */
 const lastSearchCenter = (
   preference: PreferenceRow | null,
 ): { lat: number; lon: number } | null => {
