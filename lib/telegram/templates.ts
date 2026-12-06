@@ -18,6 +18,7 @@ export type DigestContext = {
   lat: number;
   lon: number;
   radiusM?: number | null;
+  searchQuery?: string | null;
 };
 
 const siteUrl = (): string => env.SITE_URL.replace(/\/$/, '');
@@ -100,6 +101,30 @@ const SOCIAL_LINK_LABELS = {
   FACEBOOK: '📘 Facebook',
 } as const;
 
+const SOCIAL_PLATFORMS = ['YOUTUBE', 'INSTAGRAM', 'FACEBOOK'] as const;
+
+/** Fallback when a platform has no loaded video for this radius. */
+const platformSearchUrl = (
+  platform: (typeof SOCIAL_PLATFORMS)[number],
+  query: string,
+): string | null => {
+  const trimmed = query.trim();
+  if (!trimmed) return null;
+  const encoded = encodeURIComponent(`${trimmed} tourism`);
+  switch (platform) {
+    case 'YOUTUBE':
+      return `https://www.youtube.com/results?search_query=${encoded}`;
+    case 'INSTAGRAM': {
+      const tag = trimmed.split(/\s+/)[0]?.replace(/[^\p{L}\p{N}]/gu, '');
+      return tag ? `https://www.instagram.com/explore/tags/${encodeURIComponent(tag)}/` : null;
+    }
+    case 'FACEBOOK':
+      return `https://www.facebook.com/search/top?q=${encoded}`;
+    default:
+      return null;
+  }
+};
+
 /** One clickable video link per platform, rendered inside the digest body. */
 const socialLinksLine = (place: DigestPlace): string => {
   const links: string[] = [];
@@ -173,6 +198,23 @@ export const renderDigest = (
       : '';
 
   const top = places[0];
+  const searchTarget = context?.searchQuery?.trim() || placeName(top, 'en');
+  const searchLinks: string[] = [];
+  for (const platform of SOCIAL_PLATFORMS) {
+    if (shownPlatforms.has(platform)) continue;
+    const url = platformSearchUrl(platform, searchTarget);
+    if (!url) continue;
+    shownPlatforms.add(platform);
+    const label = SOCIAL_LINK_LABELS[platform];
+    searchLinks.push(`<a href="${escapeHtml(url)}">${label}</a>`);
+  }
+  const searchLine =
+    searchLinks.length > 0
+      ? lang === 'en'
+        ? `🔎 Search: ${searchLinks.join(' · ')}`
+        : `🔎 தேடு: ${searchLinks.join(' · ')}`
+      : '';
+
   const footer =
     lang === 'en'
       ? `<a href="${siteUrl()}/method">How we verify</a> · /stop`
@@ -180,6 +222,7 @@ export const renderDigest = (
 
   const blocks = [header, ...lines];
   if (roundupLine) blocks.push(roundupLine);
+  if (searchLine) blocks.push(searchLine);
   if (mapLine) blocks.push(mapLine);
   blocks.push(footer);
   const text = clampCaption(blocks.join('\n\n'));

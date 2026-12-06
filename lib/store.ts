@@ -146,6 +146,7 @@ export type LocationUpdateResponse = {
     placesCount?: number;
     topSlug?: string;
     distanceBand?: string;
+    platforms?: { youtube: number; instagram: number; facebook: number };
   };
 };
 

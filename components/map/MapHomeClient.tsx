@@ -941,13 +941,19 @@ export function MapHomeClient() {
       nearbyRadiusRef.current = radius;
 
       const origin = userPositionRef.current;
-      if (!origin) return;
 
       // Changing the radius is an explicit search: notify the linked chat with
       // the spots inside the new radius, including their social video links.
-      api
-        .telegramDigest({ lat: origin.lat, lon: origin.lon, radiusM: radius })
-        .catch(() => {});
+      // Without a live fix, use the selected base town center instead.
+      if (origin) {
+        api
+          .telegramDigest({ lat: origin.lat, lon: origin.lon, radiusM: radius })
+          .catch(() => {});
+      } else if (activeBaseTown) {
+        api.telegramDigest({ town: activeBaseTown, radiusM: radius }).catch(() => {});
+      }
+
+      if (!origin) return;
 
       setIsNearbyLoading(true);
       setErrorMsg(null);
@@ -984,7 +990,7 @@ export function MapHomeClient() {
         setIsNearbyLoading(false);
       }
     },
-    [activeFacets, language],
+    [activeBaseTown, activeFacets, language],
   );
 
   const clearNearby = useCallback(() => {
@@ -1020,10 +1026,20 @@ export function MapHomeClient() {
 
       if (res.telegram.sent) {
         digestSentRef.current = true;
+        const platforms = res.telegram.platforms;
+        const platformLabel = platforms
+          ? [
+              platforms.youtube > 0 ? 'YouTube' : null,
+              platforms.instagram > 0 ? 'Instagram' : null,
+              platforms.facebook > 0 ? 'Facebook' : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          : '';
         setLiveTelegramNote(
           language === 'ta'
-            ? '@travelseekbot வழியாக அருகிலுள்ள இட அறிவிப்பு அனுப்பப்பட்டது'
-            : 'Arrival digest sent to @travelseekbot',
+            ? `@travelseekbot அறிவிப்பு அனுப்பப்பட்டது${platformLabel ? ` · ${platformLabel}` : ''}`
+            : `Digest sent to @travelseekbot${platformLabel ? ` · ${platformLabel}` : ''}`,
         );
       } else if (res.telegramLinked) {
         // Later tracking updates are intentionally throttled; don't replace a

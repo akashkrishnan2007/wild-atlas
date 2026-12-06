@@ -126,7 +126,13 @@ export type NotifyDigestInput = {
 };
 
 export type NotifyDigestResult =
-  | { sent: true; placesCount: number; topSlug: string; distanceBand: string }
+  | {
+      sent: true;
+      placesCount: number;
+      topSlug: string;
+      distanceBand: string;
+      platforms: { youtube: number; instagram: number; facebook: number };
+    }
   | {
       sent: false;
       reason:
@@ -506,6 +512,12 @@ export const evaluateAndSendTelegramDigest = async (
     allSocialVideos.push(video);
   }
 
+  const platformCounts = {
+    youtube: allSocialVideos.filter((video) => video.platform === 'YOUTUBE').length,
+    instagram: allSocialVideos.filter((video) => video.platform === 'INSTAGRAM').length,
+    facebook: allSocialVideos.filter((video) => video.platform === 'FACEBOOK').length,
+  };
+
   const digestPlaces: DigestPlace[] = winners.map((winner) => ({
     ...winner,
     distanceBand: distanceBand(winner.distanceM),
@@ -519,6 +531,7 @@ export const evaluateAndSendTelegramDigest = async (
     lat: input.lat,
     lon: input.lon,
     radiusM: effectiveRadiusM,
+    searchQuery: areaLabel ?? winners[0]?.name.en ?? null,
   });
   const sent = await sendMessage({ chatId: input.chatId, text, replyMarkup: keyboard });
 
@@ -554,11 +567,21 @@ export const evaluateAndSendTelegramDigest = async (
     status: 'SENT',
   });
   await recordDigest(input.deviceId, encodeGeohash(input.lat, input.lon, 5));
+  logEvent('info', {
+    outcome: 'telegram_digest_sent',
+    kind: input.source,
+    trigger: input.trigger,
+    places: winners.length,
+    youtube: platformCounts.youtube,
+    instagram: platformCounts.instagram,
+    facebook: platformCounts.facebook,
+  });
 
   return {
     sent: true,
     placesCount: winners.length,
     topSlug: winners[0].slug,
     distanceBand: digestPlaces[0].distanceBand ?? distanceBand(winners[0].distanceM),
+    platforms: platformCounts,
   };
 };
