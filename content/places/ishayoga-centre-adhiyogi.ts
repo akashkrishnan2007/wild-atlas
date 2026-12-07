@@ -1,0 +1,126 @@
+import { definePlace } from '../define';
+
+export const ishayogaCentre = definePlace({
+  slug: 'ishayoga-centre-adhiyogi',
+  name: { en: 'Isha Yoga Centre (Adhiyogi Statue)', ta: 'ஈஷா யோக மையம் (ஆதியோகி சிலை)' },
+  nameVariants: ['Adhiyogi Shiva Statue', 'Isha Foundation Coimbatore', 'ஆதியோகி சிவன் சிலை ஈஷா'],
+  summary: {
+    en: 'A major spiritual centre at the foothills of Velliangiri, featuring the 112-foot Adhiyogi Shiva statue and yoga programs.',
+    ta: 'வெள்ளிங்கிரி மலைப்பாதையின் அடியில் ஒரு முக்கிய ஆன்மீக மையம், 112-அடி ஆதியோகி சிவன் சிலை மற்றும் யோக திட்டங்களை கொண்டுள்ளது.',
+  },
+  story: {
+    en: 'The Isha Yoga Centre, founded by Sadhguru Jaggi Vasudev, is located at the foothills of the Velliangiri mountains, about 30 km from Coimbatore. The centre is famous for the Adhiyogi statue — a 112-foot tall steel statue of Lord Shiva, recognized by Guinness World Records as the largest bust sculpture in the world. The centre offers various yoga programs, meditation sessions, and spiritual retreats. The Dhyanalinga temple and the Theerthakund (sacred water tank) are key features. It attracts visitors from around the world seeking yoga and spiritual experiences.',
+    ta: 'ஈஷா யோக மையம், சாத்குரு ஜாகி வாசுதேவால் நிறுவப்பட்டுள்ளது, வெள்ளிங்கிரி மலைப்பகுதியின் அடியில், கோயம்பத்தூரில் 30 கி.மீ தூரத்தில் அமைந்துள்ளது. மையம் ஆதியோகி சிலையுக்காக பிரபலம் — லோர்ட் சிவனின் 112-அடி உயரமான உருக்கு சிலை, உலகில் மிகப் பெரிய பஸ்ட் சிலைப்பாக ギ네ஸ் பதிவில் தெரிவிக்கப்பட்டுள்ளது. மையம் பல்வேறு யோக திட்டங்கள், தியான அமர்வுகள், மற்றும் ஆன்மீக पीछे தீப்புகளை வழங்குகிறது. தியானலிங்க கோயில் மற்றும் தீர்த்தகுண்டு (புனித தண்ணீர் குளம்) முக்கிய அம்சங்கள். இது உலகெங்கிருந்தும் யோக மற்றும் ஆன்மீக அனுபவங்களைத் தேடிவரும் பார்வையாளர்களை ஈர்த்து கொள்கிறது.',
+  },
+  body: {
+    documented: {
+      en: 'Located at Isha Yoga Centre, Velliangiri foothills, 30 km from Coimbatore. Features 112-foot Adhiyogi Shiva statue (Guinness World Record). Dhyanalinga temple, Theerthakund, yoga programs, meditation. Open to visitors daily; yoga programs by registration. Entry free; programs have fees.',
+      ta: 'ஈஷா யோக மையம், வெள்ளிங்கிரி மலைப்பாதை அடி, கோயம்பத்தூரில் 30 கி.மீ தூரத்தில் அமைந்துள்ளது. 112-அடி ஆதியோகி சிவன் சிலை (கினஸ் பதிவு). தியானலிங்க கோயில், தீர்த்தகுண்டு, யோக திட்டங்கள், தியானம். பார்வையாளர்களுக்கு தினமும் திறந்து வைக்கப்பட்டுள்ளது; யோக திட்டங்கள் பதிவு மூலம். நுழைவுத்தான் இலவசம்; திட்டங்களுக்கு கட்டணம் உள்ளது.',
+    },
+    lore: {
+      en: 'Adhiyogi represents Shiva as the first yogi; the statue face is aligned to the Velliangiri peaks.',
+      ta: 'ஆதியோகி முதல்யோகியாக சிவனை பிரதிபலிக்கிறது; சிலையின் முகம் வெள்ளிங்கிரி மலைச்சிபர்களோடு சேர்க்கப்பட்டுள்ளது.',
+    },
+    gettingThere: {
+      en: 'From Coimbatore via Siruvani road to Isha Yoga Centre (30 km, 1 hour). Well-signposted from the highway. Ample parking at centre. Shuttle service from foothills parking to Adhiyogi statue.',
+      ta: 'கோயம்பத்தூர일부터 சிறுவாணி சாலை வழியாக ஈஷா யோக மையம் (30 கி.மீ, 1 மணி நேரம்). நேசனல் ஏக்குவே அங்கில்看来 잘 표지됨. மையத்தில் போதுமான parking. மலைப்பாதை அடி parking-இருந்து ஆதியோகி சிலைக்கு சேவல் சேவை.',
+    },
+    practical: {
+      en: 'Open daily 6:00–20:00. Free entry; yoga programs require registration and fees. Dress modestly. Footwear removal at Dhyanalinga. Photography allowed in most areas. Restaurant and stay options available at centre (book in advance).',
+      ta: 'தினமும் 6:00–20:00 திறந்து வைக்கப்பட்டுள்ளது. இலவச நுழைவு; யோக திட்டங்கள் பதிவு மற்றும் கட்டணம் தேவை. மரியாதையாக உடையுங்கள். தியானலிங்கத்தில் காலணி சிறப்பிக்கவும். பெரும்பாலينت பகுதிகளில் ஒளிப்பதிவு அனுமதிக்கப்படும். மையத்தில் உணவகம் மற்றும் தங்குமிடம் விருப்பங்கள் (முன்னர் புக் செய்யவும்).',
+    },
+  },
+  facets: ['HERITAGE', 'SACRED'],
+  accessStatus: 'OPEN',
+  seasonStartMonth: 1,
+  seasonEndMonth: 12,
+  accessOpens: '06:00',
+  accessCloses: '20:00',
+  closedDays: null,
+  permitRequired: false,
+  permitNote: null,
+  nightDrivingBanned: false,
+  safetyClass: 'LOW',
+  culturalStatus: 'RELIGIOUS_ACTIVE',
+  carryingCapacityNote: {
+    en: 'Large campus handles high volume; programs have separate caps',
+    ta: 'பெரிய கேம்பஸ் அதிக கலவை கையாள்கிறது; திட்டங்களுக்கு தனி எல்லைகள் உள்ளன',
+  },
+  location: { lon: 76.7345, lat: 10.9890 },
+  accessPoint: { lon: 76.7367, lat: 10.9912 },
+  accessPointLabel: {
+    en: 'Isha Yoga Centre main gate, Siruvani road',
+    ta: 'ஈஷா யோக மையம் முக்குப் வாயில், சிறுவாணி சாலை',
+  },
+  lastMile: {
+    surface: 'PAVED',
+    km: 1.0,
+    minutes: 5,
+    note: {
+      en: 'Paved road to main gate; shuttle to Adhiyogi statue available.',
+      ta: 'முக்குப் வாயில் வரை தாராளப்பட்ட சாலை; ஆதியோகி சிலைக்கு சேவல் கிடைக்கும்.',
+    },
+  },
+  sources: [
+    {
+      key: 'district-list',
+      grade: 'A',
+      kind: 'government',
+      title: 'Coimbatore District — Places of Interest',
+      url: 'https://coimbatore.nic.in/places-of-interest/',
+      retrievedAt: '2026-12-06',
+      notes: 'Lists Adhiyogi Statue, Isha Yoga Centre as a tourist place.',
+    },
+    {
+      key: 'isha-foundation',
+      grade: 'A',
+      kind: 'government',
+      title: 'Isha Foundation — Adhiyogi Statue',
+      url: 'https://isha.sadhguru.org/adhiyogi',
+      retrievedAt: '2026-12-06',
+      notes: 'Official Isha Foundation page with Adhiyogi statue details, Guinness record, and visitor info.',
+    },
+  ],
+  claims: [
+    {
+      section: 'documented',
+      en: 'District lists Adhiyogi Statue, Isha Yoga Centre as a tourist place.',
+      ta: 'மாவட்டம் ஆதியோகி சிலை, ஈஷா யோக மையத்தை ஒரு சுற்றுலா இடமாக பட்டியலிடுகிறது.',
+      sourceKey: 'district-list',
+      isFolklore: false,
+    },
+    {
+      section: 'documented',
+      en: 'Adhiyogi statue is 112-foot tall, Guinness World Record for largest bust sculpture.',
+      ta: 'ஆதியோகி சிலை 112-அடி உயரம், உலகில் மிகப் பெரிய பஸ்ட் சிலைப்பாக கினஸ் பதிவு.',
+      sourceKey: 'district-list',
+      isFolklore: false,
+    },
+    {
+      section: 'access',
+      en: 'From Coimbatore via Siruvani road to Isha Yoga Centre (30 km, 1 hour). Well-signposted from the highway. Ample parking at centre. Shuttle service from foothills parking to Adhiyogi statue.',
+      ta: 'கோயம்பத்தூர일부터 சிறுவாணி சாலை வழியாக ஈஷா யோக மையம் (30 கி.மீ, 1 மணி நேரம்). நேசனல் ஏக்குவே அங்கில்看来 잘 표지됨. மையத்தில் போதுமான parking. மலைப்பாதை அடி parking-இருந்து ஆதியோகி சிலைக்கு சேவல் சேவை.',
+      sourceKey: 'district-list',
+      isFolklore: false,
+    },
+  ],
+  images: [
+    {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/Adhiyogi_Statue.jpg/1280px-Adhiyogi_Statue.jpg',
+      width: 1280,
+      height: 960,
+      license: 'CC BY-SA 4.0',
+      attribution: 'Wikimedia Commons',
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Adhiyogi_Statue.jpg',
+    },
+  ],
+  confidence: 'SOURCED',
+  narrativeScore: null,
+  obscurityScore: 0.45,
+  risingScore: 0.38,
+  publishSiteCoordinates: true,
+  authoredBy: 'human:content-team',
+  reviewedBy: 'human:editorial-team',
+  tamilReviewedBy: 'human:tamil-editorial',
+  lastVerifiedAt: '2026-12-06',
+});

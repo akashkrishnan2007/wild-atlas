@@ -14,7 +14,6 @@ import { getRecentSearches, pushRecentSearch } from '@/lib/recent-searches';
 import {
   useAppStore,
   type Facet,
-  type MediaSpotDTO,
   type PlaceCard,
   type SearchResponse,
   type SocialRecommendResponse,
@@ -63,6 +62,10 @@ type SurveyRecord =
       author: string | null;
       locations: string[];
       publishedAt: string | null;
+      /** Every social card is filed under a place inside the requested radius. */
+      placeSlug: string | null;
+      placeName: string | null;
+      placeNameTa: string | null;
       minutes: number | null;
       date: string | null;
       order: number;
@@ -426,6 +429,9 @@ function SearchPageContent() {
         author: yt.channelTitle,
         locations: yt.mentionedLocations,
         publishedAt: yt.publishedAt ?? null,
+        placeSlug: yt.placeSlug,
+        placeName: yt.placeName,
+        placeNameTa: yt.placeNameTa,
         minutes: socialRecordMinutes(yt.mentionedLocations, verifiedPlaces),
         date: yt.publishedAt ?? null,
         order: order++,
@@ -444,6 +450,9 @@ function SearchPageContent() {
         author: null,
         locations: ig.mentionedLocations,
         publishedAt: ig.publishedAt ?? null,
+        placeSlug: ig.placeSlug,
+        placeName: ig.placeName,
+        placeNameTa: ig.placeNameTa,
         minutes: socialRecordMinutes(ig.mentionedLocations, verifiedPlaces),
         date: ig.publishedAt ?? null,
         order: order++,
@@ -462,6 +471,9 @@ function SearchPageContent() {
         author: fb.authorHandle,
         locations: fb.mentionedLocations,
         publishedAt: fb.publishedAt ?? null,
+        placeSlug: fb.placeSlug,
+        placeName: fb.placeName,
+        placeNameTa: fb.placeNameTa,
         minutes: socialRecordMinutes(fb.mentionedLocations, verifiedPlaces),
         date: fb.publishedAt ?? null,
         order: order++,
@@ -488,6 +500,9 @@ function SearchPageContent() {
           author: item.authorHandle,
           locations: spot.place ? [spot.place.nameEn] : [spot.name],
           publishedAt: item.postedAt ?? spot.lastSeenAt,
+          placeSlug: spot.place?.slug ?? null,
+          placeName: spot.place?.nameEn ?? spot.name,
+          placeNameTa: spot.place?.nameTa ?? null,
           minutes: null,
           date: item.postedAt ?? spot.lastSeenAt,
           order: order++,
@@ -810,8 +825,8 @@ function SearchPageContent() {
               {zr.message.ta}
             </p>
             <p className="text-[14.5px] text-[#41453f] pt-1">
-              Wild Atlas records remain limited to Coimbatore district and its verified 60 km perimeter.
-              {zr.nearest.length > 0 && ' Nearest geographically audited sites:'}
+              Wild Atlas records remain limited to Coimbatore district and its sourced 60 km perimeter.
+              {zr.nearest.length > 0 && ' Nearest published sites:'}
             </p>
           </div>
 
@@ -850,7 +865,7 @@ function SearchPageContent() {
                           ))}
                           {place.lastVerifiedAt && (
                             <span className="font-mono text-[11px] text-[#7d8179] ml-1 tabular-nums">
-                              AUDITED: {place.lastVerifiedAt}
+                              SOURCE REVIEW: {place.lastVerifiedAt}
                             </span>
                           )}
                         </div>
@@ -1204,7 +1219,7 @@ function SearchPageContent() {
                       : 'bg-white text-[#525650] hover:text-[#181917]'
                   }`}
                 >
-                  {language === 'ta' ? 'சமீபத்தில் சரிபார்க்கப்பட்டது' : 'RECENTLY VERIFIED'}
+                  {language === 'ta' ? 'சமீபத்தில் மதிப்பாய்வு' : 'RECENTLY REVIEWED'}
                 </button>
               </div>
             </div>
@@ -1300,6 +1315,18 @@ function SearchPageContent() {
                             ))}
                           </div>
 
+                          {record.placeSlug && record.placeName && (
+                            <a
+                              href={`/place/${record.placeSlug}`}
+                              className="mt-2 inline-flex items-center gap-1.5 rounded-[6px] border border-[#b9d6c8] bg-[#e1ede7] px-2 py-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.04em] text-[#153e31] no-underline hover:bg-[#d5e6dd]"
+                            >
+                              {language === 'ta' ? 'இடம்' : 'Filed under'} ·{' '}
+                              {language === 'ta'
+                                ? record.placeNameTa ?? record.placeName
+                                : record.placeName}
+                            </a>
+                          )}
+
                           <div className="mt-3 pt-2.5 border-t border-[#e6e1d8] flex flex-wrap items-center justify-between gap-2 font-mono text-[10.5px]">
                             <span className="text-[#7d8179]">
                               {record.author ? `@${record.author}` : meta.label}
@@ -1348,7 +1375,7 @@ function SearchPageContent() {
                                     ? 'GOOGLE PLACES'
                                     : place.source === 'WEB_TOURISM'
                                     ? 'WEB DISCOVERY'
-                                    : 'VERIFIED DOSSIER'}
+                                    : 'SOURCED DOSSIER'}
                                 </span>
                                 {place.distanceM !== null && (
                                   <span className="font-mono text-[10.5px] text-[#153e31] tabular-nums">
@@ -1496,7 +1523,7 @@ function SearchPageContent() {
                                 <>
                                   <img src="/assets/figma/v2/s3-imgContainer4.svg" alt="" width={11} height={11} />
                                   <span className="text-[#1d7a4c]">
-                                    Verified {place.lastVerifiedAt}
+                                    Sourced {place.lastVerifiedAt}
                                   </span>
                                 </>
                               ) : (
@@ -1505,7 +1532,7 @@ function SearchPageContent() {
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.6} d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" />
                                   </svg>
                                   <span className="text-[#8e2c1b]">
-                                    {place.verificationStatus === 'PARTIAL' ? 'Partially verified' : 'Unverified lead'}
+                                    {place.verificationStatus === 'PARTIAL' ? 'Partly sourced' : 'Unverified lead'}
                                   </span>
                                 </>
                               )}

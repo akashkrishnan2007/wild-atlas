@@ -34,6 +34,8 @@ export interface MapCanvasProps {
   hull?: GeoJSONGeometry | null;
   variant?: 'survey' | 'contour';
   onPlaceClick?: (properties: PlaceGeoJSONProperties) => void;
+  onMapClick?: (point: { lat: number; lon: number }) => void;
+  probePoint?: { lat: number; lon: number } | null;
   showZoomControls?: boolean;
   onUseLocationClick?: () => void;
   userLocation?: { lat: number; lon: number } | null;
@@ -78,6 +80,8 @@ export function MapCanvas({
   hull = null,
   variant = 'survey',
   onPlaceClick,
+  onMapClick,
+  probePoint = null,
   showZoomControls = true,
   onUseLocationClick,
   userLocation = null,
@@ -90,6 +94,8 @@ export function MapCanvas({
   const protocolRef = useRef<Protocol | null>(null);
   const onPlaceClickRef = useRef(onPlaceClick);
   onPlaceClickRef.current = onPlaceClick;
+  const onMapClickRef = useRef(onMapClick);
+  onMapClickRef.current = onMapClick;
 
   const [mapReady, setMapReady] = useState(false);
   const [webglError, setWebglError] = useState<string | null>(null);
@@ -287,6 +293,34 @@ export function MapCanvas({
           },
         });
 
+        // Field-probe marker: a deliberately different colour from catalogue
+        // pins so a discovery lead is never mistaken for a published dossier.
+        map.addSource('probe-point', {
+          type: 'geojson',
+          data: { type: 'FeatureCollection', features: [] },
+        });
+        map.addLayer({
+          id: 'probe-point-halo',
+          type: 'circle',
+          source: 'probe-point',
+          paint: {
+            'circle-radius': 22,
+            'circle-color': '#e87947',
+            'circle-opacity': 0.18,
+          },
+        });
+        map.addLayer({
+          id: 'probe-point-dot',
+          type: 'circle',
+          source: 'probe-point',
+          paint: {
+            'circle-radius': 7,
+            'circle-color': '#e87947',
+            'circle-stroke-width': 2.5,
+            'circle-stroke-color': '#ffffff',
+          },
+        });
+
         map.on('click', 'place-pins', (e: MapLayerMouseEvent) => {
           const feature = e.features?.[0];
           if (feature && onPlaceClickRef.current) {
@@ -325,6 +359,20 @@ export function MapCanvas({
         });
         map.on('mouseleave', 'place-pins', () => {
           map.getCanvas().style.cursor = '';
+        });
+
+        // Clicking bare map is a field probe, not a dead end. If the click
+        // landed on a published pin, the layer handler above owns it.
+        map.on('click', (event) => {
+          if (!onMapClickRef.current) return;
+          const rendered = map.queryRenderedFeatures(event.point, {
+            layers: ['place-pins'],
+          });
+          if (rendered.length > 0) return;
+          onMapClickRef.current({
+            lat: event.lngLat.lat,
+            lon: event.lngLat.lng,
+          });
         });
 
         // Fallback load from /api/places/geojson if places prop not supplied
@@ -562,6 +610,32 @@ export function MapCanvas({
       data as GeoJSON.FeatureCollection,
     );
   }, [userLocation, mapReady]);
+
+  // Sync the field-probe marker
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !map.getSource('probe-point')) return;
+
+    const data = probePoint
+      ? {
+          type: 'FeatureCollection' as const,
+          features: [
+            {
+              type: 'Feature' as const,
+              geometry: {
+                type: 'Point' as const,
+                coordinates: [probePoint.lon, probePoint.lat] as [number, number],
+              },
+              properties: {},
+            },
+          ],
+        }
+      : { type: 'FeatureCollection' as const, features: [] };
+
+    (map.getSource('probe-point') as GeoJSONSource).setData(
+      data as GeoJSON.FeatureCollection,
+    );
+  }, [probePoint, mapReady]);
 
   // Recenter when initialCenter updates explicitly
   useEffect(() => {

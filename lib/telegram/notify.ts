@@ -6,24 +6,36 @@ import {
   getLastNotificationAt,
   getNotificationBudget,
   getNearbyCandidates,
+  getPlaceIdBySlug,
   getRecentlyNotifiedPlaceIds,
   insertNotificationBatch,
 } from '@/db/queries/telegram';
 import { hasActiveTrip } from '@/db/queries/trips';
+import { getDossier } from '@/db/queries/dossier';
+import { env } from '@/lib/env';
 import { decodeGeohash, distanceBand, encodeGeohash, haversineMeters, inRegion } from '@/lib/geo';
 import { logEvent } from '@/lib/logger';
+import { loadStoredMediaSpots } from '@/lib/media/discover';
 import { searchPlacesNearby, toNearbyPlaceCard } from '@/lib/places/google-places';
 import {
   discoverSocialVideoSignals,
   type SocialVideoSignalSet,
 } from '@/lib/social/recommend';
+import { fenceSocialItems } from '@/lib/social/fence';
 import type { Facet, Language } from '@/lib/taxonomy';
-import type { PlaceCard } from '@/lib/types';
-import { sendMessage } from './api';
+import type { Dossier, PlaceCard } from '@/lib/types';
+import { sendMediaGroup, sendMessage } from './api';
 import { evaluateBudget, type BudgetReason } from './budget';
 import { selectTopCandidates, type RecommendationCandidate } from './recommend';
 import { routeDistanceMeters } from './route';
-import { renderDigest, renderUnverifiedOnly, type DigestPlace } from './templates';
+import {
+  renderArrivalCard,
+  renderDigest,
+  renderPlaceAlbumCaption,
+  renderUnverifiedOnly,
+  type ArrivalPost,
+  type DigestPlace,
+} from './templates';
 import {
   discoverTourismSpotsNearby,
   mergeNearbyDiscovery,
@@ -35,6 +47,40 @@ import type {
 import type { UnverifiedDiscoverySpot } from '@/lib/types';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** An arrival card is only honest within 2 km of the access point. */
+const ARRIVAL_RADIUS_M = 2_000;
+const RECENT_POST_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+const TELEGRAM_IMAGE_HOST_RE = /^https:\/\//i;
+
+/** Telegram fetches photos itself, so relative/proxy URLs need an HTTPS origin. */
+const absoluteTelegramImage = (url: string | null | undefined, siteUrl: string): string | null => {
+  if (!url) return null;
+  const trimmed = url.trim();
+  if (TELEGRAM_IMAGE_HOST_RE.test(trimmed)) return trimmed;
+  if (trimmed.startsWith('/') && TELEGRAM_IMAGE_HOST_RE.test(siteUrl)) {
+    return `${siteUrl.replace(/\/$/, '')}${trimmed}`;
+  }
+  return null;
+};
+
+const uniqueStrings = (values: Array<string | null | undefined>): string[] => {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const value of values) {
+    if (!value || seen.has(value)) continue;
+    seen.add(value);
+    out.push(value);
+  }
+  return out;
+};
+
+const postTimestamp = (value: Date | string | null | undefined): string | null => {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+};
 
 const normalizePlaceName = (value: string): string =>
   value
@@ -124,6 +170,11 @@ export type NotifyDigestInput = {
   extraCandidates?: PlaceCard[];
   /** Effective radius of the live-location request; defaults to the saved preference. */
   radiusM?: number;
+  /**
+   * The place the user is looking at. Arrival triggers use it to build a
+   * gate-countdown card instead of a generic radius digest.
+   */
+  focusPlace?: Dossier | null;
 };
 
 export type NotifyDigestResult =
@@ -195,9 +246,10 @@ export const evaluateAndSendTelegramDigest = async (
     return { sent: false, reason: 'NOTIFICATIONS_OFF', language: lang };
   }
 
-  // Check trigger-specific preferences
+  // Check trigger-specific preferences. A manual check-in is an explicit
+  // request, so it can still send even when passive arrival alerts are off.
   const trigger = input.trigger ?? (input.explicitNearby ? 'SEARCH' : 'DIGEST');
-  if (trigger === 'ARRIVAL' && !preference.notify_on_arrival) {
+  if (trigger === 'ARRIVAL' && !input.explicitNearby && !preference.notify_on_arrival) {
     return { sent: false, reason: 'NOTIFICATIONS_OFF', language: lang };
   }
   if (trigger === 'SEARCH' && !input.explicitNearby && !preference.notify_on_search) {
@@ -222,6 +274,262 @@ export const evaluateAndSendTelegramDigest = async (
   // /radius retry runs the same area. It is only used for retries and is
   // cleared from use after 24 hours.
   await recordSearchCell(input.deviceId, encodeGeohash(input.lat, input.lon, 9));
+
+  /**
+   * A per-place arrival card. This path is deliberately separate from the
+   * radius digest: it answers "I am at this place", not "what else is near
+   * me", and it refuses to claim arrival from far away.
+   */
+  const sendArrivalCard = async (): Promise<NotifyDigestResult | null> => {
+    const focus = input.focusPlace;
+    if (!focus) return null;
+
+    const distanceM = haversineMeters(
+      { lat: input.lat, lon: input.lon },
+      focus.accessPoint,
+    );
+    if (distanceM > ARRIVAL_RADIUS_M) {
+      return { sent: false, reason: 'OUTSIDE_RADIUS', language: lang };
+    }
+
+    const placeId = await getPlaceIdBySlug(focus.slug).catch(() => null);
+
+    if (!input.explicitNearby) {
+      const budget = await getNotificationBudget(input.deviceId);
+      const activeTrip = await hasActiveTrip(input.deviceId);
+      const decision = evaluateBudget({
+        notificationsEnabled: preference.notifications_enabled,
+        quietStart: preference.quiet_start,
+        quietEnd: preference.quiet_end,
+        pausedUntil: toIso(preference.paused_until),
+        hasActiveTrip: activeTrip,
+        // Arrival happens away from home by definition; home-radius suppression
+        // would otherwise block every card near the user's own city.
+        homeDistanceM: null,
+        sentToday: budget.sentToday,
+        lastSentAt: budget.lastSentAt,
+        placeLastSentAt: null,
+        distanceM,
+        radiusM: ARRIVAL_RADIUS_M,
+        recommendable: true,
+        timezone: preference.timezone,
+      });
+      if (!decision.allowed) {
+        logEvent('info', {
+          outcome: 'telegram_arrival_blocked',
+          kind: input.source,
+          reason: decision.reason,
+        });
+        return { sent: false, reason: mapBudgetReason(decision.reason), language: lang };
+      }
+    }
+
+    const focusCard: PlaceCard = {
+      slug: focus.slug,
+      name: focus.name,
+      summary: focus.summary,
+      facets: focus.facets,
+      accessStatus: focus.accessStatus,
+      accessPoint: focus.accessPoint,
+      accessPointLabel: focus.accessPointLabel,
+      lastVerifiedAt: focus.lastVerifiedAt,
+      thumbnailUrl: focus.images[0]?.url ?? null,
+      distance: { kind: 'CROW', crowM: Math.round(distanceM) },
+    };
+
+    const [storedSpots, liveSignals] = await Promise.all([
+      loadStoredMediaSpots({ placeSlugs: [focus.slug], limit: 4 }).catch(() => []),
+      discoverSocialVideoSignals({
+        anchors: [
+          {
+            name: focus.name.en,
+            nameTa: focus.name.ta,
+            facets: focus.facets,
+          },
+        ],
+        areaName: focus.name.en,
+        limit: 4,
+      }).catch((): SocialVideoSignalSet => ({ youtube: [], instagram: [], facebook: [] })),
+    ]);
+
+    const storedPosts: ArrivalPost[] = storedSpots.flatMap((spot) =>
+      spot.media
+        .filter((item) => item.platform !== 'TIKTOK')
+        .map((item) => ({
+          platform: item.platform as ArrivalPost['platform'],
+          title: item.title || item.caption || spot.name,
+          url: item.url,
+          thumbnailUrl: item.thumbnailUrl,
+          postedAt: postTimestamp(item.postedAt),
+        })),
+    );
+
+    const liveCandidates: ArrivalPost[] = [
+      ...liveSignals.youtube.map((video) => ({
+        platform: 'YOUTUBE' as const,
+        title: video.title,
+        url: video.url,
+        thumbnailUrl: video.thumbnailUrl,
+        postedAt: postTimestamp(video.publishedAt),
+      })),
+      ...liveSignals.instagram.map((video) => ({
+        platform: 'INSTAGRAM' as const,
+        title: video.title,
+        url: video.url,
+        thumbnailUrl: video.thumbnailUrl,
+        postedAt: postTimestamp(video.publishedAt),
+      })),
+      ...liveSignals.facebook.map((video) => ({
+        platform: 'FACEBOOK' as const,
+        title: video.title,
+        url: video.url,
+        thumbnailUrl: video.thumbnailUrl,
+        postedAt: postTimestamp(video.publishedAt),
+      })),
+    ];
+
+    const fenced = fenceSocialItems(
+      liveCandidates,
+      [
+        {
+          id: focus.slug,
+          slug: focus.slug,
+          name: focus.name.en,
+          nameTa: focus.name.ta,
+          distanceM,
+        },
+      ],
+      { radiusM: ARRIVAL_RADIUS_M },
+    );
+
+    const byUrl = new Map<string, ArrivalPost>();
+    for (const post of [...storedPosts, ...fenced.kept]) {
+      if (!post.url || byUrl.has(post.url)) continue;
+      byUrl.set(post.url, post);
+    }
+    const allPosts = Array.from(byUrl.values()).sort((a, b) => {
+      const aTime = a.postedAt ? Date.parse(a.postedAt) : 0;
+      const bTime = b.postedAt ? Date.parse(b.postedAt) : 0;
+      return (Number.isFinite(bTime) ? bTime : 0) - (Number.isFinite(aTime) ? aTime : 0);
+    });
+    const nowMs = Date.now();
+    const recentPosts = allPosts
+      .filter((post) => {
+        if (!post.postedAt) return false;
+        const time = Date.parse(post.postedAt);
+        return Number.isFinite(time) && nowMs - time <= RECENT_POST_WINDOW_MS;
+      })
+      .slice(0, 3);
+    const olderPosts = allPosts
+      .filter((post) => !recentPosts.some((recent) => recent.url === post.url))
+      .slice(0, 2);
+
+    const siteUrl = env.SITE_URL.replace(/\/$/, '');
+    const imageUrls = uniqueStrings([
+      ...focus.images.map((image) => image.url),
+      ...recentPosts.map((post) => post.thumbnailUrl ?? null),
+    ])
+      .map((url) => absoluteTelegramImage(url, siteUrl))
+      .filter((url): url is string => Boolean(url))
+      .slice(0, 3);
+
+    let albumMessageId: number | null = null;
+    if (imageUrls.length >= 2) {
+      const album = await sendMediaGroup({
+        chatId: input.chatId,
+        media: imageUrls.map((url, index) => ({
+          type: 'photo' as const,
+          media: url,
+          ...(index === 0
+            ? {
+                caption: renderPlaceAlbumCaption(
+                  focusCard,
+                  { window: focus.accessWindow, lastMile: focus.lastMile },
+                  lang,
+                ),
+                parse_mode: 'HTML' as const,
+              }
+            : {}),
+        })),
+      });
+      if (album.ok) {
+        albumMessageId = album.firstMessageId;
+      } else {
+        logEvent('warn', {
+          outcome: 'telegram_arrival_album_failed',
+          reason: album.reason,
+        });
+      }
+    }
+
+    const { text, keyboard } = renderArrivalCard(focusCard, {
+      distanceM,
+      lang,
+      window: focus.accessWindow,
+      lastMile: focus.lastMile,
+      recentPosts,
+      olderPosts,
+    });
+    const sent = await sendMessage({
+      chatId: input.chatId,
+      text,
+      replyMarkup: keyboard,
+      replyToMessageId: albumMessageId,
+    });
+
+    const platforms = {
+      youtube: allPosts.filter((post) => post.platform === 'YOUTUBE').length,
+      instagram: allPosts.filter((post) => post.platform === 'INSTAGRAM').length,
+      facebook: allPosts.filter((post) => post.platform === 'FACEBOOK').length,
+    };
+
+    if (!sent.ok) {
+      if (sent.skipped) {
+        return { sent: false, reason: 'SEND_SKIPPED', language: lang, sendReason: sent.reason };
+      }
+      if (sent.blocked) {
+        await deactivateChatConnection(input.chatId);
+      }
+      await insertNotificationBatch({
+        deviceId: input.deviceId,
+        batchId: randomUUID(),
+        places: [{ placeId, distanceM, score: 100 }],
+        status: 'FAILED',
+      });
+      logEvent('warn', { outcome: 'telegram_arrival_send_failed', reason: sent.reason });
+      return { sent: false, reason: 'SEND_FAILED', language: lang, sendReason: sent.reason };
+    }
+
+    await insertNotificationBatch({
+      deviceId: input.deviceId,
+      batchId: randomUUID(),
+      places: [{ placeId, distanceM, score: 100 }],
+      status: 'SENT',
+    });
+    await recordDigest(input.deviceId, encodeGeohash(input.lat, input.lon, 5));
+    logEvent('info', {
+      outcome: 'telegram_arrival_sent',
+      kind: input.source,
+      album: Boolean(albumMessageId),
+      recentPosts: recentPosts.length,
+      youtube: platforms.youtube,
+      instagram: platforms.instagram,
+      facebook: platforms.facebook,
+    });
+
+    return {
+      sent: true,
+      placesCount: 1,
+      topSlug: focus.slug,
+      distanceBand: distanceBand(distanceM) ?? undefined,
+      platforms,
+    };
+  };
+
+  if (trigger === 'ARRIVAL' && input.focusPlace) {
+    const arrivalResult = await sendArrivalCard();
+    if (arrivalResult) return arrivalResult;
+  }
 
   const facets = (preference.facets ?? []) as Facet[];
   const effectiveRadiusM = input.radiusM ?? preference.radius_m;
@@ -594,6 +902,57 @@ export const evaluateAndSendTelegramDigest = async (
       ...socialSignalsForPlace(winner),
     ],
   }));
+
+  // Rich digest card: a 2–3 photo album for the top place, then the digest text
+  // with the inline keyboard as a reply. Telegram albums cannot carry buttons,
+  // so the order matters. If fewer than two images resolve, skip the album.
+  let digestAlbumMessageId: number | null = null;
+  const topDigestPlace = digestPlaces[0] ?? null;
+  if (topDigestPlace) {
+    const topDossier = await getDossier(topDigestPlace.slug).catch(() => null);
+    if (topDossier?.status === 'ok') {
+      const siteUrl = env.SITE_URL.replace(/\/$/, '');
+      const imageUrls = uniqueStrings([
+        ...topDossier.dossier.images.map((image) => image.url),
+        ...(topDigestPlace.socialVideos ?? []).map((video) => video.thumbnailUrl ?? null),
+      ])
+        .map((url) => absoluteTelegramImage(url, siteUrl))
+        .filter((url): url is string => Boolean(url))
+        .slice(0, 3);
+
+      if (imageUrls.length >= 2) {
+        const album = await sendMediaGroup({
+          chatId: input.chatId,
+          media: imageUrls.map((url, index) => ({
+            type: 'photo' as const,
+            media: url,
+            ...(index === 0
+              ? {
+                  caption: renderPlaceAlbumCaption(
+                    topDigestPlace,
+                    {
+                      window: topDossier.dossier.accessWindow,
+                      lastMile: topDossier.dossier.lastMile,
+                    },
+                    lang,
+                  ),
+                  parse_mode: 'HTML' as const,
+                }
+              : {}),
+          })),
+        });
+        if (album.ok) {
+          digestAlbumMessageId = album.firstMessageId;
+        } else {
+          logEvent('warn', {
+            outcome: 'telegram_digest_album_failed',
+            reason: album.reason,
+          });
+        }
+      }
+    }
+  }
+
   const { text, keyboard } = renderDigest(
     digestPlaces,
     lang,
@@ -606,7 +965,12 @@ export const evaluateAndSendTelegramDigest = async (
     },
     unverifiedSpots,
   );
-  const sent = await sendMessage({ chatId: input.chatId, text, replyMarkup: keyboard });
+  const sent = await sendMessage({
+    chatId: input.chatId,
+    text,
+    replyMarkup: keyboard,
+    replyToMessageId: digestAlbumMessageId,
+  });
 
   if (!sent.ok) {
     if (sent.skipped) {

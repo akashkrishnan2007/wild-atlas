@@ -1,0 +1,914 @@
+[
+  {
+    "place_slug": "aliyar-dam-viewpoint",
+    "town_slug": "sethumadai",
+    "road_km": "14.8",
+    "drive_minutes": 26,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "aliyar-dam-viewpoint",
+    "town_slug": "anaimalai",
+    "road_km": "15.9",
+    "drive_minutes": 28,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "aliyar-dam-viewpoint",
+    "town_slug": "valparai",
+    "road_km": "23.6",
+    "drive_minutes": 41,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "aliyar-dam-viewpoint",
+    "town_slug": "pollachi",
+    "road_km": "28.1",
+    "drive_minutes": 49,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "aliyar-dam-viewpoint",
+    "town_slug": "madukkarai",
+    "road_km": "63.5",
+    "drive_minutes": 109,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "aliyar-dam-viewpoint",
+    "town_slug": "palakkad",
+    "road_km": "64.7",
+    "drive_minutes": 111,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "aliyar-dam-viewpoint",
+    "town_slug": "perur",
+    "road_km": "76.0",
+    "drive_minutes": 131,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "aliyar-dam-viewpoint",
+    "town_slug": "coimbatore",
+    "road_km": "80.9",
+    "drive_minutes": 139,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "aliyar-dam-viewpoint",
+    "town_slug": "alandurai",
+    "road_km": "82.1",
+    "drive_minutes": 141,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "aliyar-dam-viewpoint",
+    "town_slug": "sulur",
+    "road_km": "86.4",
+    "drive_minutes": 149,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "aliyar-dam-viewpoint",
+    "town_slug": "anaikatti",
+    "road_km": "99.8",
+    "drive_minutes": 172,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "aliyar-dam-viewpoint",
+    "town_slug": "mannarkkad",
+    "road_km": "106.7",
+    "drive_minutes": 183,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "aliyar-dam-viewpoint",
+    "town_slug": "karamadai",
+    "road_km": "114.6",
+    "drive_minutes": 197,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "aliyar-dam-viewpoint",
+    "town_slug": "annur",
+    "road_km": "115.0",
+    "drive_minutes": 198,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "aliyar-dam-viewpoint",
+    "town_slug": "avinashi",
+    "road_km": "116.5",
+    "drive_minutes": 200,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "aliyar-dam-viewpoint",
+    "town_slug": "mettupalayam",
+    "road_km": "123.4",
+    "drive_minutes": 212,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "aliyar-dam-viewpoint",
+    "town_slug": "coonoor",
+    "road_km": "133.4",
+    "drive_minutes": 229,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "aliyar-dam-viewpoint",
+    "town_slug": "sathyamangalam",
+    "road_km": "159.1",
+    "drive_minutes": 273,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "aliyar-dam-viewpoint",
+    "town_slug": "bhavani",
+    "road_km": "180.7",
+    "drive_minutes": 310,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "masani-amman-temple",
+    "town_slug": "anaimalai",
+    "road_km": "0.4",
+    "drive_minutes": 5,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "masani-amman-temple",
+    "town_slug": "sethumadai",
+    "road_km": "12.9",
+    "drive_minutes": 23,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "masani-amman-temple",
+    "town_slug": "pollachi",
+    "road_km": "15.2",
+    "drive_minutes": 27,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "masani-amman-temple",
+    "town_slug": "valparai",
+    "road_km": "38.9",
+    "drive_minutes": 67,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "masani-amman-temple",
+    "town_slug": "madukkarai",
+    "road_km": "48.3",
+    "drive_minutes": 83,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "masani-amman-temple",
+    "town_slug": "palakkad",
+    "road_km": "52.8",
+    "drive_minutes": 91,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "masani-amman-temple",
+    "town_slug": "perur",
+    "road_km": "60.5",
+    "drive_minutes": 104,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "masani-amman-temple",
+    "town_slug": "coimbatore",
+    "road_km": "65.6",
+    "drive_minutes": 113,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "masani-amman-temple",
+    "town_slug": "alandurai",
+    "road_km": "66.8",
+    "drive_minutes": 115,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "masani-amman-temple",
+    "town_slug": "sulur",
+    "road_km": "72.6",
+    "drive_minutes": 125,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "masani-amman-temple",
+    "town_slug": "anaikatti",
+    "road_km": "84.4",
+    "drive_minutes": 145,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "masani-amman-temple",
+    "town_slug": "mannarkkad",
+    "road_km": "94.3",
+    "drive_minutes": 162,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "masani-amman-temple",
+    "town_slug": "karamadai",
+    "road_km": "99.2",
+    "drive_minutes": 171,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "masani-amman-temple",
+    "town_slug": "annur",
+    "road_km": "100.4",
+    "drive_minutes": 173,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "masani-amman-temple",
+    "town_slug": "avinashi",
+    "road_km": "103.6",
+    "drive_minutes": 178,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "masani-amman-temple",
+    "town_slug": "mettupalayam",
+    "road_km": "108.0",
+    "drive_minutes": 186,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "masani-amman-temple",
+    "town_slug": "coonoor",
+    "road_km": "117.9",
+    "drive_minutes": 203,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "masani-amman-temple",
+    "town_slug": "sathyamangalam",
+    "road_km": "145.0",
+    "drive_minutes": 249,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "masani-amman-temple",
+    "town_slug": "bhavani",
+    "road_km": "170.0",
+    "drive_minutes": 292,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "monkey-falls",
+    "town_slug": "anaimalai",
+    "road_km": "6.7",
+    "drive_minutes": 12,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "monkey-falls",
+    "town_slug": "sethumadai",
+    "road_km": "14.6",
+    "drive_minutes": 26,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "monkey-falls",
+    "town_slug": "pollachi",
+    "road_km": "17.6",
+    "drive_minutes": 31,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "monkey-falls",
+    "town_slug": "valparai",
+    "road_km": "34.2",
+    "drive_minutes": 59,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "monkey-falls",
+    "town_slug": "madukkarai",
+    "road_km": "53.0",
+    "drive_minutes": 91,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "monkey-falls",
+    "town_slug": "palakkad",
+    "road_km": "58.9",
+    "drive_minutes": 101,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "monkey-falls",
+    "town_slug": "perur",
+    "road_km": "65.7",
+    "drive_minutes": 113,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "monkey-falls",
+    "town_slug": "coimbatore",
+    "road_km": "70.4",
+    "drive_minutes": 121,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "monkey-falls",
+    "town_slug": "alandurai",
+    "road_km": "72.7",
+    "drive_minutes": 125,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "monkey-falls",
+    "town_slug": "sulur",
+    "road_km": "75.8",
+    "drive_minutes": 130,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "monkey-falls",
+    "town_slug": "anaikatti",
+    "road_km": "90.2",
+    "drive_minutes": 155,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "monkey-falls",
+    "town_slug": "mannarkkad",
+    "road_km": "100.5",
+    "drive_minutes": 173,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "monkey-falls",
+    "town_slug": "annur",
+    "road_km": "104.3",
+    "drive_minutes": 179,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "monkey-falls",
+    "town_slug": "karamadai",
+    "road_km": "104.1",
+    "drive_minutes": 179,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "monkey-falls",
+    "town_slug": "avinashi",
+    "road_km": "106.2",
+    "drive_minutes": 183,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "monkey-falls",
+    "town_slug": "mettupalayam",
+    "road_km": "112.9",
+    "drive_minutes": 194,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "monkey-falls",
+    "town_slug": "coonoor",
+    "road_km": "123.5",
+    "drive_minutes": 212,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "monkey-falls",
+    "town_slug": "sathyamangalam",
+    "road_km": "148.5",
+    "drive_minutes": 255,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "monkey-falls",
+    "town_slug": "bhavani",
+    "road_km": "171.3",
+    "drive_minutes": 294,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "puthuthottam",
+    "town_slug": "valparai",
+    "road_km": "4.1",
+    "drive_minutes": 8,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "puthuthottam",
+    "town_slug": "sethumadai",
+    "road_km": "35.0",
+    "drive_minutes": 60,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "puthuthottam",
+    "town_slug": "anaimalai",
+    "road_km": "39.7",
+    "drive_minutes": 69,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "puthuthottam",
+    "town_slug": "pollachi",
+    "road_km": "51.0",
+    "drive_minutes": 88,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "puthuthottam",
+    "town_slug": "palakkad",
+    "road_km": "84.8",
+    "drive_minutes": 146,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "puthuthottam",
+    "town_slug": "madukkarai",
+    "road_km": "87.3",
+    "drive_minutes": 150,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "puthuthottam",
+    "town_slug": "perur",
+    "road_km": "99.8",
+    "drive_minutes": 172,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "puthuthottam",
+    "town_slug": "coimbatore",
+    "road_km": "104.6",
+    "drive_minutes": 180,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "puthuthottam",
+    "town_slug": "alandurai",
+    "road_km": "105.6",
+    "drive_minutes": 182,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "puthuthottam",
+    "town_slug": "sulur",
+    "road_km": "108.8",
+    "drive_minutes": 187,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "puthuthottam",
+    "town_slug": "anaikatti",
+    "road_km": "123.4",
+    "drive_minutes": 212,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "puthuthottam",
+    "town_slug": "mannarkkad",
+    "road_km": "126.6",
+    "drive_minutes": 218,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "puthuthottam",
+    "town_slug": "avinashi",
+    "road_km": "137.7",
+    "drive_minutes": 237,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "puthuthottam",
+    "town_slug": "annur",
+    "road_km": "137.9",
+    "drive_minutes": 237,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "puthuthottam",
+    "town_slug": "karamadai",
+    "road_km": "138.3",
+    "drive_minutes": 238,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "puthuthottam",
+    "town_slug": "mettupalayam",
+    "road_km": "147.1",
+    "drive_minutes": 253,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "puthuthottam",
+    "town_slug": "coonoor",
+    "road_km": "157.2",
+    "drive_minutes": 270,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "puthuthottam",
+    "town_slug": "sathyamangalam",
+    "road_km": "181.4",
+    "drive_minutes": 311,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "puthuthottam",
+    "town_slug": "bhavani",
+    "road_km": "198.8",
+    "drive_minutes": 341,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "topslip",
+    "town_slug": "sethumadai",
+    "road_km": "15.3",
+    "drive_minutes": 27,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "topslip",
+    "town_slug": "valparai",
+    "road_km": "21.1",
+    "drive_minutes": 37,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "topslip",
+    "town_slug": "anaimalai",
+    "road_km": "26.2",
+    "drive_minutes": 45,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "topslip",
+    "town_slug": "pollachi",
+    "road_km": "41.1",
+    "drive_minutes": 71,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "topslip",
+    "town_slug": "palakkad",
+    "road_km": "61.7",
+    "drive_minutes": 106,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "topslip",
+    "town_slug": "madukkarai",
+    "road_km": "72.6",
+    "drive_minutes": 125,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "topslip",
+    "town_slug": "perur",
+    "road_km": "83.3",
+    "drive_minutes": 143,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "topslip",
+    "town_slug": "alandurai",
+    "road_km": "86.2",
+    "drive_minutes": 148,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "topslip",
+    "town_slug": "coimbatore",
+    "road_km": "89.5",
+    "drive_minutes": 154,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "topslip",
+    "town_slug": "sulur",
+    "road_km": "98.4",
+    "drive_minutes": 169,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "topslip",
+    "town_slug": "mannarkkad",
+    "road_km": "103.0",
+    "drive_minutes": 177,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "topslip",
+    "town_slug": "anaikatti",
+    "road_km": "104.3",
+    "drive_minutes": 179,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "topslip",
+    "town_slug": "karamadai",
+    "road_km": "122.9",
+    "drive_minutes": 211,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "topslip",
+    "town_slug": "annur",
+    "road_km": "125.7",
+    "drive_minutes": 216,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "topslip",
+    "town_slug": "avinashi",
+    "road_km": "129.7",
+    "drive_minutes": 223,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "topslip",
+    "town_slug": "mettupalayam",
+    "road_km": "131.3",
+    "drive_minutes": 226,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "topslip",
+    "town_slug": "coonoor",
+    "road_km": "138.9",
+    "drive_minutes": 239,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "topslip",
+    "town_slug": "sathyamangalam",
+    "road_km": "170.6",
+    "drive_minutes": 293,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "topslip",
+    "town_slug": "bhavani",
+    "road_km": "195.6",
+    "drive_minutes": 336,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "valparai",
+    "town_slug": "valparai",
+    "road_km": "1.7",
+    "drive_minutes": 5,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "valparai",
+    "town_slug": "sethumadai",
+    "road_km": "32.9",
+    "drive_minutes": 57,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "valparai",
+    "town_slug": "anaimalai",
+    "road_km": "38.4",
+    "drive_minutes": 66,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "valparai",
+    "town_slug": "pollachi",
+    "road_km": "50.3",
+    "drive_minutes": 87,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "valparai",
+    "town_slug": "palakkad",
+    "road_km": "82.5",
+    "drive_minutes": 142,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "valparai",
+    "town_slug": "madukkarai",
+    "road_km": "86.2",
+    "drive_minutes": 148,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "valparai",
+    "town_slug": "perur",
+    "road_km": "98.5",
+    "drive_minutes": 169,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "valparai",
+    "town_slug": "coimbatore",
+    "road_km": "103.6",
+    "drive_minutes": 178,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "valparai",
+    "town_slug": "alandurai",
+    "road_km": "103.9",
+    "drive_minutes": 179,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "valparai",
+    "town_slug": "sulur",
+    "road_km": "108.3",
+    "drive_minutes": 186,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "valparai",
+    "town_slug": "anaikatti",
+    "road_km": "121.8",
+    "drive_minutes": 209,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "valparai",
+    "town_slug": "mannarkkad",
+    "road_km": "124.1",
+    "drive_minutes": 213,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "valparai",
+    "town_slug": "annur",
+    "road_km": "137.3",
+    "drive_minutes": 236,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "valparai",
+    "town_slug": "avinashi",
+    "road_km": "137.6",
+    "drive_minutes": 236,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "valparai",
+    "town_slug": "karamadai",
+    "road_km": "137.2",
+    "drive_minutes": 236,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "valparai",
+    "town_slug": "mettupalayam",
+    "road_km": "146.0",
+    "drive_minutes": 251,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "valparai",
+    "town_slug": "coonoor",
+    "road_km": "155.8",
+    "drive_minutes": 268,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "valparai",
+    "town_slug": "sathyamangalam",
+    "road_km": "181.0",
+    "drive_minutes": 311,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  },
+  {
+    "place_slug": "valparai",
+    "town_slug": "bhavani",
+    "road_km": "199.4",
+    "drive_minutes": 342,
+    "engine": "seed-haversine-v1",
+    "computed_at": "2026-12-06 17:04:42.444434+05:30"
+  }
+]

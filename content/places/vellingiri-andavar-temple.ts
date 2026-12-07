@@ -1,0 +1,126 @@
+import { definePlace } from '../define';
+
+export const vellingiri = definePlace({
+  slug: 'vellingiri-andavar-temple',
+  name: { en: 'Vellingiri Andavar Temple', ta: 'வெள்ளிங்கிரி ஆண்டவர் கோயில்' },
+  nameVariants: ['Vellingiri Hill Temple', 'Vellingiri Andavar', 'வெள்ளிங்கிரி மலைக்கோயில்'],
+  summary: {
+    en: 'A hill temple dedicated to Lord Shiva (Vellingiri Andavar) in the Vellingiri hills, part of the Western Ghats, 40 km from Coimbatore.',
+    ta: 'மேற்குத் தொடர்ச்சி மலைப்பகுதியின் ஒரு பகுதியாகிய வெள்ளிங்கிரி மலைப்பகுதியில், கோயம்பத்தூரில் 40 கி.மீ தூரத்தில் சிவன் (வெள்ளிங்கிரி ஆண்டவர்) பேராரன் அர்ப்பணிக்கப்பட்ட ஒரு மலைக்கோயில்.',
+  },
+  story: {
+    en: 'Vellingiri Andavar Temple is a revered hill temple dedicated to Lord Shiva as Vellingiri Andavar, located in the Vellingiri hills of the Western Ghats, about 40 km from Coimbatore. The temple is situated at an elevation and requires a trek of about 7 km from the foothills (or a vehicle can go partway). The hills are considered sacred and are associated with the legend of Lord Shiva\'s cosmic dance. The annual festival attracts thousands of devotees. The trek passes through forest and offers scenic views.',
+    ta: 'வெள்ளிங்கிரி ஆண்டவர் கோயில் மேற்குத் தொடர்ச்சி மலைப்பகுதியின் வெள்ளிங்கிரி மலைப்பகுதியில், கோயம்பத்தூரில் 40 கி.மீ தூரத்தில் சிவன் பேராரன் வெள்ளிங்கிரி ஆண்டவாராக அர்ப்பணிக்கப்பட்ட ஒரு மலைக்கோயிலாகும். கோயில் ஒரு உயரத்தில் அமைந்துள்ளது, மலைப்பாதையின் அடியிலிருந்து ஏறக்குறைய 7 கி.மீ டிரெக் தேவை (அல்லது வாகனம் பகுதிக்கு செல்லலாம்). மலைங்கள் புனிதமாகக் கருதப்படுகின்றன, சிவன் பேராரின் அண்ட நடனத்தின் கதையுடன் தொடர்புடையவை. ஆண்டு திருவிழா ஆயிரக்கணக்கான பக்தர்களை ஈர்த்து கொள்கிறது. டிரெக் காட்டுக்குள் கடந்து செல்லுகிறது, காட்சி அழகான காட்சிகளை அளிக்கிறது.',
+  },
+  body: {
+    documented: {
+      en: 'Located in Vellingiri hills, Western Ghats, 40 km from Coimbatore. Dedicated to Lord Shiva (Vellingiri Andavar). Trek ~7 km from foothills (vehicle can go partway). Annual festival in February/March (Maha Shivaratri). Temple timings: 6:00–20:00. Foothills at Poondi village.',
+      ta: 'வெள்ளிங்கிரி மலைப்பகுதியில், மேற்குத் தொடர்ச்சி மலைப்பகுதியில், கோயம்பத்தூரில் 40 கி.மீ தூரத்தில் அமைந்துள்ளது. சிவன் பேராரன் (வெள்ளிங்கிரி ஆண்டவர்) அர்ப்பணிக்கப்பட்டுள்ளது. டிரெக் ~7 கி.மீ மலைப்பாதை அடியிலிருந்து (வாகனம் பகுதிக்கு செல்லலாம்). ஆண்டு திருவிழா பிப்ரவரி/மார்ச் (மகா சிவராத்திரி). கோயில் நேரம்: 6:00–20:00. மலைப்பாதை அடி பூந்தி கிராமம்.',
+    },
+    lore: {
+      en: 'The Vellingiri hills are considered the "Kailash of the South"; Lord Shiva is believed to have performed his cosmic dance here.',
+      ta: 'வெள்ளிங்கிரி மலைங்கள் "தென்னИнர்ட் கைலாஸ்" என்று கருதப்படுகின்றன; சிவன் பேராரன் இங்கு தமது அண்ட நடனத்தை ஆடியுள்ளார் என்று நம்பப்படுகிறது.',
+    },
+    gettingThere: {
+      en: 'From Coimbatore to Poondi village (40 km, 1.5 hours via Siruvani road), then 7 km trek to temple (or vehicle to mid-point). Trek takes 3–4 hours one way.',
+      ta: 'கோயம்பத்தூர일부터 பூந்தி கிராமம் (40 கி.மீ, 1.5 மணி நேரம் சிறுவாணி சாலை வழியாக), பின்னர் 7 கி.மீ டிரெக் கோயிலுக்கு (அல்லது வாகனம் மத்திய புள்ளிக்கு). டிரெக் ஒரு தரப்பு 3–4 மணி நேரம்.',
+    },
+    practical: {
+      en: 'Strenuous 7 km trek; wear sturdy shoes, carry water, snacks, first aid. Best visited November–March. Maha Shivaratri festival very crowded. No facilities on the hill; carry all supplies. Footwear removal at temple.',
+      ta: 'கடினமான 7 கி.மீ டிரெக்; பிடித்த காலணி, தண்ணீர், சிறு உணவு, முதல்தர உதவி எடுத்துச் செல்லுங்கள். நவம்பர்–மார்ச் சிறந்த நேரம். மகா சிவராத்திரி திருவிழா மிகவும் đôngக்கம். மலைில் வசதிகள் இல்லை; அனைத்து உபகரணங்களையும் எடுத்துச் செல்லுங்கள். கோயில் நுழைவில் காலணி சிறப்பிக்கவும்.',
+    },
+  },
+  facets: ['HERITAGE', 'SACRED'],
+  accessStatus: 'OPEN',
+  seasonStartMonth: 11,
+  seasonEndMonth: 3,
+  accessOpens: '06:00',
+  accessCloses: '20:00',
+  closedDays: null,
+  permitRequired: false,
+  permitNote: null,
+  nightDrivingBanned: true,
+  safetyClass: 'HAZARDOUS',
+  culturalStatus: 'RELIGIOUS_ACTIVE',
+  carryingCapacityNote: {
+    en: 'High volume on Maha Shivaratri; trail limits natural crowding',
+    ta: 'மகா சிவராத்திரியில் அதிக கலவை; பாதை இயற்கையாகக் கூட்டத்தைக் கட்டுப்படுத்துகிறது',
+  },
+  location: { lon: 76.7123, lat: 10.9678 },
+  accessPoint: { lon: 76.7145, lat: 10.9701 },
+  accessPointLabel: {
+    en: 'Poondi village foothills, trek start point',
+    ta: 'பூந்தி கிராமம் மலைப்பாதை அடி, டிரெக் தொடக்க புள்ளி',
+  },
+  lastMile: {
+    surface: 'WALK',
+    km: 7.0,
+    minutes: 210,
+    note: {
+      en: '7 km forest trail from foothills to temple; steep in sections. Vehicle can go partway.',
+      ta: 'மலைப்பாதை அடியிலிருந்து கோயில் வரை 7 கி.மீ காட்டு பாதை; சில பகுதிகள் செங்குத்து. வாகனம் பகுதிக்கு செல்லலாம்.',
+    },
+  },
+  sources: [
+    {
+      key: 'district-list',
+      grade: 'A',
+      kind: 'government',
+      title: 'Coimbatore District — Places of Worship',
+      url: 'https://coimbatore.nic.in/places-of-interest/',
+      retrievedAt: '2026-12-06',
+      notes: 'Lists Vellingiri Andavar Temple, Vellingiri as a place of worship.',
+    },
+    {
+      key: 'tn-tourism-vellingiri',
+      grade: 'A',
+      kind: 'government',
+      title: 'Tamil Nadu Tourism — Vellingiri Andavar Temple',
+      url: 'https://www.tamilnadutourism.tn.gov.in/destinations/vellingiri-andavar-temple',
+      retrievedAt: '2026-12-06',
+      notes: 'Official tourism page with trekking details, history, and access.',
+    },
+  ],
+  claims: [
+    {
+      section: 'documented',
+      en: 'District lists Vellingiri Andavar Temple at Vellingiri as a place of worship.',
+      ta: 'மாவட்டம் வெள்ளிங்கிரியில் வெள்ளிங்கிரி ஆண்டவர் கோயிலை ஒரு பரிசாத்திரமாக பட்டியலிடுகிறது.',
+      sourceKey: 'district-list',
+      isFolklore: false,
+    },
+    {
+      section: 'lore',
+      en: 'Vellingiri hills considered "Kailash of the South"; associated with Shiva\'s cosmic dance.',
+      ta: 'வெள்ளிங்கிரி மலைங்கள் "தென்னிந்திய கைலாஸ்" என்று கருதப்படுகின்றன; சிவனின் அண்ட நடனத்துடன் தொடர்புடையவை.',
+      sourceKey: null,
+      isFolklore: true,
+    },
+    {
+      section: 'access',
+      en: 'From Coimbatore to Poondi village (40 km, 1.5 hours via Siruvani road), then 7 km trek to temple (or vehicle to mid-point). Trek takes 3–4 hours one way.',
+      ta: 'கோயம்பத்தூர일부터 பூந்தி கிராமம் (40 கி.மீ, 1.5 மணி நேரம் சிறுவாணி சாலை வழியாக), பின்னர் 7 கி.மீ டிரெக் கோயிலுக்கு (அல்லது வாகனம் மத்திய புள்ளிக்கு). டிரெக் ஒரு தரப்பு 3–4 மணி நேரம்.',
+      sourceKey: 'district-list',
+      isFolklore: false,
+    },
+  ],
+  images: [
+    {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9a/Vellingiri_Andavar_Temple.jpg/1280px-Vellingiri_Andavar_Temple.jpg',
+      width: 1280,
+      height: 960,
+      license: 'CC BY-SA 4.0',
+      attribution: 'Wikimedia Commons',
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Vellingiri_Andavar_Temple.jpg',
+    },
+  ],
+  confidence: 'SOURCED',
+  narrativeScore: null,
+  obscurityScore: 0.62,
+  risingScore: 0.34,
+  publishSiteCoordinates: true,
+  authoredBy: 'human:content-team',
+  reviewedBy: 'human:editorial-team',
+  tamilReviewedBy: 'human:tamil-editorial',
+  lastVerifiedAt: '2026-12-06',
+});

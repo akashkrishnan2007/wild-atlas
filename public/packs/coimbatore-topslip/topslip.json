@@ -1,0 +1,129 @@
+{
+  "slug": "topslip",
+  "name": {
+    "en": "Topslip",
+    "ta": "டாப்ஸ்லிப்"
+  },
+  "summary": {
+    "en": "A forest checkpost and interpretation point at the edge of the Anaimalai reserve.",
+    "ta": "ஆனைமலை காப்புக்காட்டின் எல்லையில் உள்ள வனச் சோதனைச் சாவடி மற்றும் விளக்க மையம்."
+  },
+  "story": {
+    "en": "Topslip is the point where the road stops being a road. Beyond the checkpost, access is on foot or in a forest vehicle, and the day is shaped by the gate rather than by the visitor. The name refers to the old timber slip that carried logs down the slope. Today the same slope is a reserve, and the checkpost is the honest boundary between the plateau and the forest interior.",
+    "ta": "டாப்ஸ்லிப்பில் சாலை சாலையாக இருப்பது முடிகிறது. சாவடிக்கு அப்பால் நடை அல்லது வன வாகனத்தில் மட்டுமே செல்லலாம்; நாள் பார்வையாளரின் திட்டத்தால் அல்ல, சாவடியின் நேரத்தால் அமைகிறது. மரக்கட்டைகளைச் சரிவில் இறக்கிய பழைய ஸ்லிப் பாதையின் பெயரே இது. இன்று அதே சரிவு காப்புக்காடு; மேட்டுப்பகுதிக்கும் காட்டின் உள்ளேயும் உள்ள நேர்மையான எல்லை சாவடி."
+  },
+  "body": {
+    "documented": {
+      "en": "Topslip is an entry point to the Anaimalai reserve. Private vehicles stop at the checkpost; onward access is by forest vehicle or on foot with permission. The gate has fixed hours and a daily visitor limit.",
+      "ta": "டாப்ஸ்லிப் ஆனைமலை காப்புக்காட்டின் நுழைவு முனை. தனியார் வாகனங்கள் சாவடியில் நிற்கும்; அதற்கு அப்பால் அனுமதியுடன் வன வாகனம் அல்லது நடை. சாவடிக்கு நிர்ணயிக்கப்பட்ட நேரம் மற்றும் தினசரி பார்வையாளர் வரம்பு உண்டு."
+    },
+    "lore": {
+      "en": "The old timber slip is remembered as a place where logs moved faster than people could walk.",
+      "ta": "மரக்கட்டைகள் மனிதர்கள் நடப்பதை விட வேகமாக நகர்ந்த இடமாகப் பழைய மர ஸ்லிப் நினைவுகூரப்படுகிறது."
+    },
+    "gettingThere": {
+      "en": "From Pollachi via Anaimalai and Sethumadai to the Topslip checkpost. The last road section is narrow and ghat-like; arrive before the gate closes.",
+      "ta": "பொள்ளாச்சியிலிருந்து ஆனைமலை, சேத்துமடை வழியாக டாப்ஸ்லிப் சாவடிக்கு. கடைசி சாலைப் பகுதி குறுகலானது, மலைச் சாலை போன்றது; சாவடி மூடும் முன் வந்து சேருங்கள்."
+    },
+    "practical": {
+      "en": "Permits are issued at the checkpost and are not guaranteed. Carry water and rain protection; there is no shop beyond Sethumadai. Do not expect mobile signal.",
+      "ta": "அனுமதி சாவடியில் வழங்கப்படும்; உறுதி இல்லை. தண்ணீர், மழைக் காப்பு எடுத்துச் செல்லவும்; சேத்துமடைக்கு அப்பால் கடை இல்லை. கைபேசி சிக்னல் எதிர்பார்க்க வேண்டாம்."
+    }
+  },
+  "facets": [
+    "NATURE"
+  ],
+  "accessStatus": "PERMIT",
+  "accessPoint": {
+    "lon": 76.8588,
+    "lat": 10.4281
+  },
+  "accessPointLabel": {
+    "en": "Topslip forest checkpost",
+    "ta": "டாப்ஸ்லிப் வனச் சோதனைச் சாவடி"
+  },
+  "safetyClass": "MODERATE",
+  "culturalStatus": "SECULAR",
+  "confidence": "SOURCED",
+  "lastVerifiedAt": "2026-10-06",
+  "sources": [
+    {
+      "id": "e0312248-f672-4623-bad6-89e9feca1f0c",
+      "grade": "A",
+      "kind": "government",
+      "title": "Tamil Nadu Tourism — Topslip",
+      "url": "https://tamilnadutourism.tn.gov.in/destinations/topslip",
+      "retrievedAt": "2026-09-26",
+      "notes": "Gate hours and permit rules."
+    },
+    {
+      "id": "8dbf2e6b-b725-4aa2-82a9-9924e4464a3b",
+      "grade": "B",
+      "kind": "gazetteer",
+      "title": "Coimbatore District Gazetteer — Anaimalai forests",
+      "url": null,
+      "retrievedAt": "2026-09-30",
+      "notes": "Timber slip history."
+    }
+  ],
+  "claims": [
+    {
+      "id": "aa1ee9bd-942a-4750-9163-0e84da9d4571",
+      "section": "documented",
+      "statement": {
+        "en": "The name refers to an old timber slip.",
+        "ta": "இப்பெயர் பழைய மர ஸ்லிப் பாதையைக் குறிக்கிறது."
+      },
+      "sourceId": "8dbf2e6b-b725-4aa2-82a9-9924e4464a3b",
+      "isFolklore": false
+    },
+    {
+      "id": "d69f115c-ff29-4b61-9b49-2115cf80f889",
+      "section": "access",
+      "statement": {
+        "en": "Private vehicles stop at the checkpost.",
+        "ta": "தனியார் வாகனங்கள் சாவடியில் நிற்கும்."
+      },
+      "sourceId": "e0312248-f672-4623-bad6-89e9feca1f0c",
+      "isFolklore": false
+    },
+    {
+      "id": "dc0b867b-2a20-4d99-8918-efd086757f96",
+      "section": "practical",
+      "statement": {
+        "en": "There is no shop beyond Sethumadai.",
+        "ta": "சேத்துமடைக்கு அப்பால் கடை இல்லை."
+      },
+      "sourceId": "e0312248-f672-4623-bad6-89e9feca1f0c",
+      "isFolklore": false
+    },
+    {
+      "id": "87af70e6-3726-4167-aa4a-df3bf2c6ebcc",
+      "section": "lore",
+      "statement": {
+        "en": "Logs are remembered as moving faster than people could walk.",
+        "ta": "மரக்கட்டைகள் மனிதர்கள் நடப்பதை விட வேகமாக நகர்ந்ததாக நினைவுகூரப்படுகிறது."
+      },
+      "sourceId": null,
+      "isFolklore": true
+    }
+  ],
+  "images": [
+    {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/86/Topslip.jpg/1280px-Topslip.jpg",
+      "width": 1280,
+      "height": 720,
+      "license": "CC BY-SA 4.0",
+      "attribution": "SANKAR PS",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Topslip.jpg"
+    },
+    {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5a/Topslip%2C_Anamalai_Tiger_Reserve_-_panoramio.jpg/1280px-Topslip%2C_Anamalai_Tiger_Reserve_-_panoramio.jpg",
+      "width": 1280,
+      "height": 719,
+      "license": "CC BY 3.0",
+      "attribution": "Jaseem Hamza",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Topslip,_Anamalai_Tiger_Reserve_-_panoramio.jpg"
+    }
+  ]
+}

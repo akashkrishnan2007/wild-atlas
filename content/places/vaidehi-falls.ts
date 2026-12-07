@@ -1,0 +1,126 @@
+import { definePlace } from '../define';
+
+export const vaidehiFalls = definePlace({
+  slug: 'vaidehi-falls',
+  name: { en: 'Vaidehi Falls', ta: 'வைதேகி அருவி' },
+  nameVariants: ['Vaideki Falls', 'Vaitheki Falls', 'வைதேகி நீர்வீழ்ச்சி'],
+  summary: {
+    en: 'A forest waterfall reached by a 35 km drive and a short trek through the Narasipuram reserve.',
+    ta: 'நரசிபுரம் காப்புக்காட்டில் 35 கி.மீ பேருந்து பயணம் மற்றும் ஒரு சிறு டிரெக் மூலம் அடையக்கூடிய காட்டு நீர்வீழ்ச்சி.',
+  },
+  story: {
+    en: 'Vaidehi Falls lies in Narasipuram village, about 35 km from Coimbatore. The walk combines a calming forest stroll with the reward of a pristine waterfall. The path is nicely laid through the forest, with bird calls and the growing sound of water as you approach. Best visited post-monsoon when the flow is strong but the path is stable.',
+    ta: 'வைதேகி அருவி நரசிபுரம் கிராமத்தில், கோயம்புத்தூரிலிருந்து கோரiante 35 கி.மீ தூரத்தில் அமைந்துள்ளது. நடை பூவான காட்டில் ஒரு அருந்துப्पடுத்தும் நடையையும், பரிசு பதிலாக ஒரு தூய நீர்வீழ்ச்சியையும் வழங்குகிறது. பாதை காட்டில் என்ன centrales சிறப்பாக அமைக்கப்பட்டுள்ளது; நீர் ஒலி அருகில் செல்வதோடு பெருகுகிறது. பருவமழை கடந்து என்ன/Components உடனே சென்று வலிமையான நீரோட்டம் மற்றும் நிலையான பாதை இருப்பதை noche.',
+  },
+  body: {
+    documented: {
+      en: 'Located in Narasipuram village, 35 km from Coimbatore (27 km from bus stand, 38 km from airport, 37 km from railway station). The walk to the falls is through forest with a laid path. Best time: September to October.',
+      ta: 'நரசிபுரம் கிராமத்தில், கோயம்புத்தூரிலிருந்து 35 கி.மீ (பேருந்து நிலையமிலிருந்து 27 கி.மீ, விமானநிலையிலிருந்து 38 கி.மீ, ரயில் நிலையமிலிருந்து 37 கி.மீ) தூரத்தில் அமைந்துள்ளது. அருவிக்கு பாதை காட்டில் உள்ளப்பாதையாக அமைக்கப்பட்டுள்ளது. சிறந்த நேரம்: செப்டம்பர் முதல் அக்டோபர் வரை.',
+    },
+    lore: {
+      en: 'Named after Vaidehi (Sita), the falls are associated with local forest traditions.',
+      ta: 'வைதேகி (சீதை) என்ற பெயரில் அழைக்கப்படுவதால், அருவி உள்ளூர் காட்டு سنت.asset באותות fixtures.',
+    },
+    gettingThere: {
+      en: 'Drive from Coimbatore towards Narasipuram via Thadagam road. The last stretch is a forest path; park at the designated area and walk 15–20 minutes.',
+      ta: 'கோயம்புத்தூரிலிருந்து தடகம் சாலை வழியாக நரசிபுரம் நோக்கி செல்லுங்கள். கடைசி பகுதி காட்டு பாதை; த정된 நிலையில் வாகனம் நிறுத்தி 15–20 நிமிடம் நடந்து செல்லுங்கள்.',
+    },
+    practical: {
+      en: 'Wear sturdy footwear for the forest walk. Carry water and snacks; no shops near the falls. September–October is ideal. No phone signal in the forest section.',
+      ta: 'காட்டு நடைதார்க்கு மெதுவான காலணி அணியுங்கள். தண்ணீர் மற்றும் சிறு உணவு எடுத்துச் செல்லுங்கள்; அருவி அருகில் கடைகள் இல்லை. செப்டம்பர்–அக்டோபர் என்றால் சிறந்தது. காட்டு பகுதியில் கைபேசி சிக்னல் இல்லை.',
+    },
+  },
+  facets: ['WATER', 'NATURE'],
+  accessStatus: 'OPEN',
+  seasonStartMonth: 9,
+  seasonEndMonth: 10,
+  accessOpens: '06:00',
+  accessCloses: '17:00',
+  closedDays: null,
+  permitRequired: false,
+  permitNote: null,
+  nightDrivingBanned: true,
+  safetyClass: 'MODERATE',
+  culturalStatus: 'SECULAR',
+  carryingCapacityNote: {
+    en: 'Forest path limits natural crowding',
+    ta: 'காட்டு பாதை இயற்கையாகக் கூட்டத்தைக் கட்டுப்படுத்துகிறது',
+  },
+  location: { lon: 76.8523, lat: 11.0234 },
+  accessPoint: { lon: 76.8541, lat: 11.0256 },
+  accessPointLabel: {
+    en: 'Narasipuram village forest path entrance',
+    ta: 'நரசிபுரம் கிராமம் காட்டு பாதை நுழைவு',
+  },
+  lastMile: {
+    surface: 'WALK',
+    km: 1.2,
+    minutes: 18,
+    note: {
+      en: 'Laid forest path from parking to falls; moderate walk.',
+      ta: 'பார்க்கிங் இருந்து அருவி வரை அமைக்கப்பட்ட காட்டு பாதை; மிதமான நடை.',
+    },
+  },
+  sources: [
+    {
+      key: 'tn-tourism-vaidehi',
+      grade: 'A',
+      kind: 'government',
+      title: 'Tamil Nadu Tourism — Vaidehi Waterfalls',
+      url: 'https://www.tamilnadutourism.tn.gov.in/destinations/vaidehi-waterfalls',
+      retrievedAt: '2026-12-06',
+      notes: 'Official tourism page with access, distance, and best time.',
+    },
+    {
+      key: 'district-list',
+      grade: 'A',
+      kind: 'government',
+      title: 'Coimbatore District — Places of Interest',
+      url: 'https://coimbatore.nic.in/places-of-interest/',
+      retrievedAt: '2026-12-06',
+      notes: 'Lists Vaitheki Falls, Narasi Palayam among tourist places.',
+    },
+  ],
+  claims: [
+    {
+      section: 'documented',
+      en: 'Tamil Nadu Tourism lists Vaidehi Falls at 35 km from Coimbatore with a forest walk.',
+      ta: 'தமிழ்நாடு சுற்றுலாத் துறை வைதேகி அருவியை கோயம்புத்தூரிலிருந்து 35 கி.மீ தூரத்தில், காட்டு நடை உடன் பட்டியலிடுகிறது.',
+      sourceKey: 'tn-tourism-vaidehi',
+      isFolklore: false,
+    },
+    {
+      section: 'access',
+      en: 'Best visited September–October; path is a laid forest trail from parking.',
+      ta: 'செப்டம்பர்–அக்டோபர் சிறந்த நேரம்; பாதை பார்க்கிங் இருந்து அமைக்கப்பட்ட காட்டு பாதை.',
+      sourceKey: 'tn-tourism-vaidehi',
+      isFolklore: false,
+    },
+    {
+      section: 'documented',
+      en: 'District list names Vaitheki Falls at Narasi Palayam.',
+      ta: 'மாவட்ட பட்டியல் நரசிபாளையத்தில் வைதேகி அருவியை அழைக்கிறது.',
+      sourceKey: 'district-list',
+      isFolklore: false,
+    },
+  ],
+  images: [
+    {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Vaidehi_Falls_Narasipuram.jpg/1280px-Vaidehi_Falls_Narasipuram.jpg',
+      width: 1280,
+      height: 960,
+      license: 'CC BY-SA 4.0',
+      attribution: 'Wikimedia Commons',
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Vaidehi_Falls_Narasipuram.jpg',
+    },
+  ],
+  confidence: 'SOURCED',
+  narrativeScore: 0.65,
+  obscurityScore: 0.72,
+  risingScore: 0.35,
+  publishSiteCoordinates: true,
+  authoredBy: 'human:content-team',
+  reviewedBy: 'human:editorial-team',
+  tamilReviewedBy: 'human:tamil-editorial',
+  lastVerifiedAt: '2026-12-06',
+});

@@ -9,6 +9,7 @@ export const RATE_RULES = {
   telegramStatus: { limit: 600, windowSeconds: 3600 },
   suggest: { limit: 60, windowSeconds: 60 },
   search: { limit: 60, windowSeconds: 60 },
+  probe: { limit: 20, windowSeconds: 60 },
   nearby: { limit: 30, windowSeconds: 60 },
   telegramDigest: { limit: 12, windowSeconds: 60 },
   mediaDiscover: { limit: 12, windowSeconds: 60 },

@@ -1,0 +1,292 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-06T18:33:30.721Z",
+  "registry": "lib/probe/registry.ts",
+  "summary": {
+    "total": 10,
+    "passed": 10,
+    "failed": 0
+  },
+  "sources": [
+    {
+      "id": "cbe-places-of-interest",
+      "title": "Coimbatore District — Places of Interest",
+      "registryUrl": "https://coimbatore.nic.in/places-of-interest/",
+      "publisher": "Coimbatore District Administration",
+      "authority": "government",
+      "registryRetrievedAt": "2026-12-06",
+      "checkedAt": "2026-12-06T18:33:17.573Z",
+      "finalUrl": "https://coimbatore.nic.in/places-of-interest/",
+      "httpStatus": 200,
+      "contentType": "text/html; charset=UTF-8",
+      "bytes": 138762,
+      "sha256": "8c30b6a4af95bc274ae2807883a50091caa123dca83f01ccc17e3977dfd66477",
+      "textSha256": "699b5aac917877ac26e96b1553e3a8bc411aaf0525195934f441ca2f1c8bf6f3",
+      "ok": true,
+      "markers": [
+        {
+          "marker": "Places of Interest",
+          "found": true
+        },
+        {
+          "marker": "Siruvani",
+          "found": true
+        }
+      ],
+      "failures": [],
+      "excerpt": "rdens, Theme and Amusement Parks, Museums , Shopping centres as well as Religious places. Aliyar Dam, Near Pollachi. Monkey Falls, Near Aliyar. Kovai Kutralum, Siruvani Hills. Siruvani Dam, Near Wallayair. Indira Gandhi Wildlife Sanctuary and National Park Karamadai Range Forest – Pilloor Dam Kadamparai Power House, Valparai Horticulture Farms, Kallar, Near Mettupalayam Vaitheki Falls, Narasi Palayam Baralikkadau,…"
+    },
+    {
+      "id": "cbe-aliyar-dam",
+      "title": "Aliyar Dam — Coimbatore District",
+      "registryUrl": "https://coimbatore.nic.in/tourist-place/aliyar-dam/",
+      "publisher": "Coimbatore District Administration",
+      "authority": "government",
+      "registryRetrievedAt": "2026-12-06",
+      "checkedAt": "2026-12-06T18:33:19.636Z",
+      "finalUrl": "https://coimbatore.nic.in/tourist-place/aliyar-dam/",
+      "httpStatus": 200,
+      "contentType": "text/html; charset=UTF-8",
+      "bytes": 135532,
+      "sha256": "33900d4dbebbad470867612161804ddcef87065eb3bdfd4b2ef15b13db017424",
+      "textSha256": "8502084c0f282cc65b011484e0095b39fb19d18c9959de372600e0d4a0cb910e",
+      "ok": true,
+      "markers": [
+        {
+          "marker": "Aliyar Dam",
+          "found": true
+        },
+        {
+          "marker": "Pollachi",
+          "found": true
+        }
+      ],
+      "failures": [],
+      "excerpt": "Aliyar Dam is a charming location surrounded by Annamali Hills with wonderful natural views. It is located between Pollachi and Valparai.At a distance of 64 Kms from Coimbatore, 24 Kms from Pollachi & 545 Kms from Chennai. Built across Aliyar River between 1959 and 1969, the primary purpose of the dam is to support irrigation for Pollachi and near by places for Agriculture purpose. The height of the dam is 81 meters."
+    },
+    {
+      "id": "cbe-monkey-falls",
+      "title": "Kaviyaruvi (Monkey Falls) — Coimbatore District",
+      "registryUrl": "https://coimbatore.nic.in/tourist-place/kavi-aruvi-monkey-falls/",
+      "publisher": "Coimbatore District Administration",
+      "authority": "government",
+      "registryRetrievedAt": "2026-12-06",
+      "checkedAt": "2026-12-06T18:33:19.980Z",
+      "finalUrl": "https://coimbatore.nic.in/tourist-place/kavi-aruvi-monkey-falls/",
+      "httpStatus": 200,
+      "contentType": "text/html; charset=UTF-8",
+      "bytes": 135035,
+      "sha256": "ff3ccf0a000b730b9d5b011cd01a95fb3543a094a987c8c205f798b271edc319",
+      "textSha256": "15925fa96065085bc31d6840f0e60724fa3d5f9751313134998ec7b4bf7d424b",
+      "ok": true,
+      "markers": [
+        {
+          "marker": "Kavi Aruvi",
+          "found": true
+        },
+        {
+          "marker": "Monkey Falls",
+          "found": true
+        }
+      ],
+      "failures": [],
+      "excerpt": "Kavi Aruvi (Monkey Falls) Kaviaruvi, popularly known as Monkey Falls, is a scenic waterfall located in the Anaimalai Hills of Coimbatore District, near Aliyar Dam on the Pollachi–Valparai Road. Surrounded by the lush greenery, rocky landscape and natural streams of the Western Ghats, it is a popular destination for nature lovers and tourists. Visitors can enjoy the waterfall, scenic surroundings and photography. TIMI"
+    },
+    {
+      "id": "cbe-kovai-kutralam",
+      "title": "Kovai Kutralam — Coimbatore District",
+      "registryUrl": "https://coimbatore.nic.in/tourist-place/kovai-coutralam/",
+      "publisher": "Coimbatore District Administration",
+      "authority": "government",
+      "registryRetrievedAt": "2026-12-06",
+      "checkedAt": "2026-12-06T18:33:20.194Z",
+      "finalUrl": "https://coimbatore.nic.in/tourist-place/kovai-coutralam/",
+      "httpStatus": 200,
+      "contentType": "text/html; charset=UTF-8",
+      "bytes": 136270,
+      "sha256": "e2ce75c8fbb91495b0e6f798b443cb6f4c7162c6ac8300fd18dd5b17ba7b194e",
+      "textSha256": "a0e79e7c928b388f72e081e5e5d89472000214c339ef284e7b1cb98ff54bff11",
+      "ok": true,
+      "markers": [
+        {
+          "marker": "Kovai Kutralam",
+          "found": true
+        },
+        {
+          "marker": "Siruvani",
+          "found": true
+        }
+      ],
+      "failures": [],
+      "excerpt": "Kovai Kutralam is a scenic waterfall destination situated in the Siruvani hill ranges of the Western Ghats, to the west of Coimbatore. The waterfall originates in the Siruvani hills and is surrounded by lush forests and a serene natural environment. It is a popular destination for visitors seeking to enjoy waterfalls, nature and the beauty of the Western Ghats. The area is under the control of… TIMINGS: 10:00 AM to 2"
+    },
+    {
+      "id": "cbe-valparai",
+      "title": "Valparai Hill Station — Coimbatore District",
+      "registryUrl": "https://coimbatore.nic.in/tourist-place/valparai-hill-station/",
+      "publisher": "Coimbatore District Administration",
+      "authority": "government",
+      "registryRetrievedAt": "2026-12-06",
+      "checkedAt": "2026-12-06T18:33:21.614Z",
+      "finalUrl": "https://coimbatore.nic.in/tourist-place/valparai-hill-station/",
+      "httpStatus": 200,
+      "contentType": "text/html; charset=UTF-8",
+      "bytes": 138608,
+      "sha256": "f5f1e0263b664c3f37039c124816862f69c13790db5e77ec5167430b17ed52b9",
+      "textSha256": "cdf6ba8bf246d88669484a66ff82ec529e6aa709c1cde80c5f00b8444bfa1941",
+      "ok": true,
+      "markers": [
+        {
+          "marker": "Valparai",
+          "found": true
+        },
+        {
+          "marker": "Coimbatore",
+          "found": true
+        }
+      ],
+      "failures": [],
+      "excerpt": "Valparai Hill station is located above 3500 feet height from the sea level on the Anamalai mountain range of the Western Ghats and is also one of the best tourist places in Tamilnadu. At a distance of 64 km from Pollachi and 102 kms distance from Coimbatore. Valparai Hill station is pollution free heavenly land surrounded with full of tea estates.It stands majestically with Green Spread Mountains… This place has numb"
+    },
+    {
+      "id": "cbe-maruthamalai",
+      "title": "Arulmigu Subramaniaswamy Temple, Maruthamalai",
+      "registryUrl": "https://coimbatore.nic.in/tourist-place/arulmigu-subramaniaswamy-temple-maruthamalai/",
+      "publisher": "Coimbatore District Administration",
+      "authority": "government",
+      "registryRetrievedAt": "2026-12-06",
+      "checkedAt": "2026-12-06T18:33:22.004Z",
+      "finalUrl": "https://coimbatore.nic.in/tourist-place/arulmigu-subramaniaswamy-temple-maruthamalai/",
+      "httpStatus": 200,
+      "contentType": "text/html; charset=UTF-8",
+      "bytes": 134934,
+      "sha256": "ea4498502303a838d447e458aba0dd2bcecf26b3df91ca158468aacc1afae81e",
+      "textSha256": "60388226723a14952d40af09ed8c0f2c450451c4ea0f725ae5f0f0b4ed0588d5",
+      "ok": true,
+      "markers": [
+        {
+          "marker": "Maruthamalai",
+          "found": true
+        },
+        {
+          "marker": "Subramaniaswamy",
+          "found": true
+        }
+      ],
+      "failures": [],
+      "excerpt": "Arulmigu Subramaniaswamy Temple, Maruthamalai Marudhamalai Murugan Temple is a renowned hill temple located on the western side of Coimbatore. Situated on a granite hill of about 600 feet, the temple is dedicated to Lord Murugan and is an important spiritual destination. Its major attractions include the lush Western Ghats surroundings, traditional Dravidian architecture, intricate sculptures and panoramic views of…"
+    },
+    {
+      "id": "atr-places-to-visit",
+      "title": "Anamalai Tiger Reserve — Places to Visit",
+      "registryUrl": "https://atrpollachi.org/places-to-visit/",
+      "publisher": "Anamalai Tiger Reserve",
+      "authority": "government",
+      "registryRetrievedAt": "2026-12-06",
+      "checkedAt": "2026-12-06T18:33:23.844Z",
+      "finalUrl": "https://atrpollachi.org/places-to-visit/",
+      "httpStatus": 200,
+      "contentType": "text/html; charset=UTF-8",
+      "bytes": 368758,
+      "sha256": "cfd2cd8843d81908c35b036184383bdd02472bfb8b5ed83afd08e9dd79465bdd",
+      "textSha256": "3982136a4bd4bf18898e46db435e9c3df5bdfab8d3358861e1310da8c64a19ad",
+      "ok": true,
+      "markers": [
+        {
+          "marker": "Places to Visit",
+          "found": true
+        },
+        {
+          "marker": "Topslip",
+          "found": true
+        }
+      ],
+      "failures": [],
+      "excerpt": "Located along the Pollachi–Valparai ghat road, Monkey Falls is a natural cascade set amidst dense evergreen forests. The falls are fed by forest streams originating in the Anamalai Hills and are particularly vibrant during the monsoon and post-monsoon seasons. The surrounding vegetation and cool climate make it a refre"
+    },
+    {
+      "id": "atr-topslip",
+      "title": "Topslip — Anamalai Tiger Reserve",
+      "registryUrl": "https://atrpollachi.org/topslip/",
+      "publisher": "Anamalai Tiger Reserve",
+      "authority": "government",
+      "registryRetrievedAt": "2026-12-06",
+      "checkedAt": "2026-12-06T18:33:25.504Z",
+      "finalUrl": "https://atrpollachi.org/topslip/",
+      "httpStatus": 200,
+      "contentType": "text/html; charset=UTF-8",
+      "bytes": 334378,
+      "sha256": "41200c36aca53da1012b1ee8ce4a1cb7ca1a99bd8024b0b1a74f0b89eee9b664",
+      "textSha256": "1d42dcd2a20aba676f9fa926d8381ba8cdf51c5f533821eb1666ef9def50af20",
+      "ok": true,
+      "markers": [
+        {
+          "marker": "Topslip",
+          "found": true
+        },
+        {
+          "marker": "Anamalai",
+          "found": true
+        }
+      ],
+      "failures": [],
+      "excerpt": "Experience peaceful forest living at Topslip , where misty mornings, wildlife sounds, and lush greenery surround you in pure tranquility. Experience the beauty of the wilderness at Topslip , nestled within the lush landscapes of Anamalai Tiger Reserve. The forest rooms offer a comfortable and peaceful retreat surrounded by towering trees, rich greenery, and the natural sounds of the forest. Enjoy the charm of a…"
+    },
+    {
+      "id": "tn-tourism-valparai",
+      "title": "Valparai Hill Station — Tamil Nadu Tourism",
+      "registryUrl": "https://www.tamilnadutourism.tn.gov.in/destinations/valparai-hill-station",
+      "publisher": "Tamil Nadu Tourism Department",
+      "authority": "tourism-board",
+      "registryRetrievedAt": "2026-12-06",
+      "checkedAt": "2026-12-06T18:33:27.105Z",
+      "finalUrl": "https://www.tamilnadutourism.tn.gov.in/destinations/valparai-hill-station",
+      "httpStatus": 200,
+      "contentType": "text/html; charset=UTF-8",
+      "bytes": 100790,
+      "sha256": "e0257849e7cbaa61500dfa80eb47ae4ec1fa325e9ed8a969808e9c7969f47c4c",
+      "textSha256": "c503c21f04cb32f6a5d5441c613322db02dd5458e48d78d167d74a79d9979013",
+      "ok": true,
+      "markers": [
+        {
+          "marker": "Valparai",
+          "found": true
+        },
+        {
+          "marker": "Coimbatore",
+          "found": true
+        }
+      ],
+      "failures": [],
+      "excerpt": "Located at 3500 feet height from the sea level on the Anamalai mountain range of the Western Ghats, Valparai prides itself as one of the first choice tourist destinations. Even with its rustic charm, the place is well connected. Enjoy the drive to Valparai along the hairpin curves and marveling at the hilly ranges filled with greenery. Hemmed in by forests, the tea plantations and coffee estates… Pay a visit to the…"
+    },
+    {
+      "id": "tn-forest-tiger-reserves",
+      "title": "Tiger Reserves — Tamil Nadu Forest Department",
+      "registryUrl": "https://www.forests.tn.gov.in/pages/view/TigerReserve",
+      "publisher": "Tamil Nadu Forest Department",
+      "authority": "government",
+      "registryRetrievedAt": "2026-12-06",
+      "checkedAt": "2026-12-06T18:33:29.156Z",
+      "finalUrl": "https://www.forests.tn.gov.in/pages/view/TigerReserve",
+      "httpStatus": 200,
+      "contentType": "text/html; charset=UTF-8",
+      "bytes": 107362,
+      "sha256": "ba8f13270f6926bd73eb9e2a823858e2ea2629f36367b1f20259b0d507aa34ce",
+      "textSha256": "9e4c8c4cbbf37d48ad5d0ede778bb06503b07085f2d1a85a4e0a72914197beff",
+      "ok": true,
+      "markers": [
+        {
+          "marker": "Tiger Reserve",
+          "found": true
+        },
+        {
+          "marker": "Anamalai",
+          "found": true
+        }
+      ],
+      "failures": [],
+      "excerpt": "Wildlife Diversity in TN Wild Biodiversity Protected Area Ex-situ Conservation (Central Zoo Authority of India) The Kalakad Mundanthurai Tiger Reserve of Tamil Nadu is in the South Western Ghats forms part of the interstate Agasthyamalai Biosphere Reserve. It includes three sanctuaries, viz. Kalakad, Mundanthurai and part of Kanyakumari Sanctuary, with portions of Tirunelveli forest division of the State. As many as…"
+    }
+  ]
+}

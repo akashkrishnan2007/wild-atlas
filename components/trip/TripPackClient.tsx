@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AppShell } from '@/components/layout/AppShell';
-import { api } from '@/lib/api-client';
+import { api, ApiError } from '@/lib/api-client';
 import { CORRIDORS } from '@/lib/taxonomy';
 import {
   getCachedPack,
@@ -11,6 +11,7 @@ import {
   saveCachedPack,
   type CachedCorridorPack,
 } from '@/lib/offline-pack';
+import { cacheTripPackPages, evictTripPackPages } from '@/lib/offline-cache';
 import { useAppStore, type Dossier, type PackManifest } from '@/lib/store';
 
 interface TripPackClientProps {
@@ -122,8 +123,11 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
           endsAt: endIso,
         });
         tripId = tripRes.tripId;
-      } catch {
-        // Proceed with manifest download if trip already declared with overlapping dates
+      } catch (err) {
+        // A 409 means this device already has a PLANNED trip for the corridor
+        // with different dates. The pack itself is still valid, so download it.
+        // Other failures (a broken database, rate limit) must not be hidden.
+        if (!(err instanceof ApiError) || err.status !== 409) throw err;
       }
 
       if (controller.signal.aborted) return;
@@ -153,6 +157,19 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
       const totalBytes =
         m.dossiers.reduce((sum, d) => sum + d.bytes, 0) + m.tiles.bytes + m.matrix.bytes;
 
+      // 4. Ask the service worker to cache the HTML shell, dossier pages and
+      //    their JS chunks so the pack reopens after a cold start, not only in
+      //    the tab that downloaded it.
+      setProgressPct(96);
+      setProgressLabel('Caching dossier pages for cold start…');
+      const offlineCache = await cacheTripPackPages([
+        '/trip-pack',
+        '/saved',
+        '/method',
+        '/offline',
+        ...m.places.map((slug) => `/place/${slug}`),
+      ]);
+
       const pack: CachedCorridorPack = {
         corridor,
         tripId,
@@ -162,12 +179,17 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
         bytes: totalBytes,
         manifest: m,
         dossiers,
+        offlineReady: offlineCache.supported && offlineCache.cached > 0,
       };
 
       saveCachedPack(pack);
       setCachedPack(pack);
       setProgressPct(100);
-      setProgressLabel('Pack cached for offline use.');
+      setProgressLabel(
+        pack.offlineReady
+          ? 'Pack cached. Dossiers reopen offline.'
+          : 'Pack cached in this tab. Cold-start cache needs the production build.',
+      );
     } catch (err) {
       if (!controller.signal.aborted) {
         setErrorMsg(err instanceof Error ? err.message : 'Unable to download trip pack.');
@@ -188,6 +210,9 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
   const handleDeletePack = async () => {
     if (cachedPack?.tripId && isOnline) {
       await api.cancelTrip(cachedPack.tripId).catch(() => {});
+    }
+    if (cachedPack) {
+      await evictTripPackPages(cachedPack.manifest.places.map((slug) => `/place/${slug}`));
     }
     removeCachedPack(corridor);
     setCachedPack(null);
@@ -234,8 +259,9 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
                 <span className="font-tamil text-[22px]">ஆஃப்லைன் களத் தொகுப்பு</span>
               </h1>
               <p className="text-[14.5px] text-[#41453f] max-w-[680px]">
-                You are outside cellular coverage. All downloaded dossiers and precomputed drive
-                times remain fully functional.
+                You are offline. Downloaded dossiers and precomputed drive times reopen from this
+                device, including after a cold start when the pack finished caching. Map tiles show
+                only the areas you already viewed online.
               </p>
             </div>
             <div className="bg-[#f2efe9] border border-[#e6e1d8] rounded-full px-3.5 py-1.5 font-mono text-[11px] uppercase text-[#153e31] font-semibold">
@@ -258,6 +284,7 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
                   </div>
                   <span className="bg-[#e1ede7] border border-[#b9d6c8] text-[#153e31] px-3 py-1 rounded-full font-mono text-[11px] font-semibold uppercase">
                     CACHED · {cachedDossierList.length} DOSSIERS
+                    {cachedPack.offlineReady ? ' · COLD START READY' : ' · TAB ONLY'}
                   </span>
                 </div>
 
@@ -277,9 +304,11 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
                     <p className="font-mono text-[10px] uppercase text-[#525650]">LOCAL STORAGE</p>
                   </div>
                   <div>
-                    <p className="text-[22px] font-semibold text-[#181917] tabular-nums">0 KB</p>
+                    <p className="text-[22px] font-semibold text-[#181917] uppercase">
+                      {cachedPack.offlineReady ? 'Ready' : 'Tab'}
+                    </p>
                     <p className="font-mono text-[10px] uppercase text-[#525650]">
-                      NETWORK REQUIRED
+                      COLD-START CACHE
                     </p>
                   </div>
                 </div>
@@ -301,7 +330,7 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
               {/* Cached Dossiers Grid */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between font-mono text-[11px] uppercase text-[#525650]">
-                  <span>AVAILABLE OFFLINE DOSSIERS · {cachedDossierList.length} VERIFIED PLACES</span>
+                  <span>AVAILABLE OFFLINE DOSSIERS · {cachedDossierList.length} SOURCED RECORDS</span>
                   <span>PRECOMPUTED DRIVE TIMES</span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -447,8 +476,9 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
             <p className="text-[14.5px] text-[#41453f] leading-[1.6]">
               Download before you drive.{' '}
               <span className="font-tamil text-[#525650]">புறப்படும் முன் பதிவிறக்குங்கள்.</span>{' '}
-              Cellular dead zones occur along ghat sections; cached dossiers and distances stay
-              readable offline.
+              Cellular dead zones occur along ghat sections; downloaded dossiers and precomputed
+              distances reopen offline, including after a cold start. Map tiles cache only as you
+              pan the map online.
             </p>
           </div>
 
@@ -496,13 +526,12 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
               />
             </div>
             <p className="font-mono text-[11px] text-[#7d8179]">
-              Optional but recommended for seasonal permit validation &amp; nocturnal ghat closure
-              alerts.
+              Optional. Dates are stored with the local pack; they do not trigger alerts.
             </p>
           </div>
           <div className="bg-[#f2efe9] border border-[#e6e1d8] rounded-[10px] px-4 py-2.5">
-            <p className="font-mono text-[10px] uppercase text-[#7d8179] mb-0.5">GHAT GATE HOURS</p>
-            <p className="font-mono text-[13px] font-semibold text-[#181917] tabular-nums">06:00 – 18:00 IST</p>
+            <p className="font-mono text-[10px] uppercase text-[#7d8179] mb-0.5">GATE WINDOW</p>
+            <p className="font-mono text-[13px] font-semibold text-[#181917]">Check the source</p>
           </div>
         </div>
 
@@ -514,13 +543,23 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
               {isLoading
                 ? 'Checking corridor manifest…'
                 : manifest
-                  ? `${dossierCount} dossiers · ${formatMb(totalBytes)} map · 22 towns`
+                  ? `${dossierCount} dossiers · ${formatMb(totalBytes)} packet data · ${manifest.matrix.towns} base towns`
                   : 'Pack manifest not built yet'}
             </span>
           </div>
           <p className="font-tamil text-[14px] text-[#525650] tabular-nums">
-            {dossierCount} விவரங்கள் · {formatMb(totalBytes)} வரைபடம் · 22 நகரங்கள்
+            {dossierCount} விவரங்கள் · {formatMb(totalBytes)} தொகுப்பு ·{' '}
+            {manifest?.matrix.towns ?? 0} நகரங்கள்
           </p>
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 pt-2 font-mono text-[10.5px] uppercase tracking-[0.04em] text-[#525650]">
+            <span>Free during beta</span>
+            <span aria-hidden="true">·</span>
+            <span>Planned ₹399 / year</span>
+            <span aria-hidden="true">·</span>
+            <Link href="/plans" className="text-[#153e31] underline underline-offset-2">
+              Plans &amp; licensing
+            </Link>
+          </div>
         </div>
 
         {errorMsg && (
@@ -590,16 +629,19 @@ export function TripPackClient({ initialCorridor = 'coimbatore-valparai' }: Trip
           </div>
         </div>
 
-        {/* Airplane Mode Note */}
+        {/* Offline scope note */}
         <div className="bg-[#e1ede7]/70 border border-[#b9d6c8] rounded-[14px] p-5 flex items-start gap-3">
           <img src="/assets/figma/v2/s17-imgMargin.svg" alt="" width={20} height={20} className="mt-0.5 shrink-0" />
           <div className="space-y-1">
             <p className="text-[14px] font-semibold text-[#181917]">
-              Works in airplane mode. Distances and drive times are precomputed. No cellular
-              connection required once downloaded.
+              Downloaded dossiers and drive times reopen offline after a cold start when the pack
+              reports “cold start ready”. Map tiles are cached only for areas viewed online; search,
+              Telegram alerts and corrections still need a connection.
             </p>
             <p className="font-tamil text-[13px] text-[#525650]">
-              விமானப் பயன்முறையிலும் வேலை செய்யும். பதிவிறக்கியவுடன் இணையத் தொடர்பு தேவையில்லை.
+              பதிவிறக்கிய ஆவணங்களும் பயண நேரங்களும் இணையமின்றி மீண்டும் திறக்கும். நீங்கள் ஆன்லைனில்
+              பார்த்த வரைபடப் பகுதிகள் மட்டுமே சேமிக்கப்படும்; தேடல், டெலிகிராம் அறிவிப்புகள்,
+              திருத்தங்கள் ஆகியவற்றுக்கு இணையம் தேவை.
             </p>
           </div>
         </div>

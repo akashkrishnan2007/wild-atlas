@@ -326,7 +326,8 @@ export const api = {
     }),
 
   telegramArrival: (params: {
-    deviceId: string;
+    /** Optional legacy field; the device cookie is authoritative. */
+    deviceId?: string;
     placeId: string;
     lat: number;
     lon: number;

@@ -140,8 +140,8 @@ export default function TelegramLinkPage() {
             <span className="font-tamil text-[16px] text-[#525650]">டெலிகிராமை இணை</span>
           </div>
           <p className="text-[14.5px] leading-[1.6] text-[#525650]">
-            Connect Telegram for verified arrival alerts, geofence field dispatches, and nearby
-            archival record digests while operating in the Western Ghats perimeter.
+            Connect Telegram for arrival alerts, geofence field dispatches, and nearby sourced
+            record digests while operating in the Western Ghats perimeter.
           </p>
         </div>
 

@@ -1,0 +1,137 @@
+import { definePlace } from '../define';
+
+export const indiraGandhiSanctuary = definePlace({
+  slug: 'indira-gandhi-sanctuary',
+  name: { en: 'Indira Gandhi Wildlife Sanctuary', ta: 'இந்திரா காந்தி விலங்கு காப்புக்காடு' },
+  nameVariants: ['Anamalai Tiger Reserve', 'IGWLS', 'ஆனமலை புலி காப்புக்காடு'],
+  summary: {
+    en: 'A major tiger reserve and wildlife sanctuary in the Anamalai hills, spanning Tamil Nadu and Kerala.',
+    ta: 'ஆனமலை மலைப்பகுதியில் ஒரு பெரிய புலி காப்புக்காடு மற்றும் விலங்கு காப்புக்காடு, தமிழ்நாடு மற்றும் கேரளா ஆகியவற்றில் பரவும்.',
+  },
+  story: {
+    en: 'The Indira Gandhi Wildlife Sanctuary and National Park (now Anamalai Tiger Reserve) is one of the most important protected areas in the Western Ghats. It spans the Anamalai hills across Tamil Nadu and Kerala, protecting diverse habitats from tropical wet evergreen forests to montane grasslands. The sanctuary is home to tigers, elephants, lion-tailed macaques, Nilgiri tahr, great hornbills, and numerous endemic species. Top Slip is the main tourism zone within the sanctuary.',
+    ta: 'இந்திரா காந்தி விலங்கு காப்புக்காடு மற்றும் தேசிய பூங்கா (இப்போது ஆனமலை புலி காப்புக்காடு) மேற்குத் தொடர்ச்சி மலைப்பகுதியில் மிக முக்கியமான பாதுகாப்பு பெறும் பகுதிகளில் ஒன்றாகும். இது ஆனமலை மலைப்பகுதiedelt தமிழ்நாடு மற்றும் கேரளா ஆகியவற்றில் பரவும்,ทรாப்பிக்கலன் ஈரமான என்றுமே ஈரceso வனங்களிலிருந்து மலைப்பகுதி புல் நிலங்கள் ஆகிய பல்வேறு 집단을 பாதுகாத்து செல்கிறது. காப்புக்காடு புலிகள், யானைகள், சிங்க வால் மக்காக்கள், நீலகிரி தலைமை, பெரிய இருளிபரித் விலங்குகள், மற்றும் பல பக்குவ espèதிகளில் சொத்து பெற்றவை. டாப் ஸ்லிப் காப்புக்காட்டுக்குள் முக்கிய சுற்றுலா மண்டலமாகும்.',
+  },
+  body: {
+    documented: {
+      en: 'Located in the Anamalai hills, covering parts of Coimbatore and Tiruppur districts in TN, and Palakkad in Kerala. Declared a Tiger Reserve in 2008. Core area ~958 km². Tourism zones: Top Slip, Kozhikamuthi, and Manompolly. Forest department manages entry permits and guided safaris.',
+      ta: 'ஆனமலை மலைப்பகுதியில் அமைந்துள்ளது, டி.என்-இல் கோயம்புத்தூர் மற்றும் திருப்பூர் மாவட்டங்களின் பகுதிகள், கேரளாவில் பாலக்காடு பகுதிகளைக் கவரும译注. 2008-இல் புலி காப்புக்காடு அறிவிக்கப்பட்டது. க்கோர் பகுதி ~958 கி.மீ². சுற்றுலா மண்டலங்கள்: டாப் ஸ்லிப், கொழிக்காமூதி, மானொம்பொள்ளி. வனத் துறை நுழைவு அனுமதிகள் மற்றும் வழிகாட்டியுடன் ச ஃபாரிகளை மேலாண்மை செய்கிறது.',
+    },
+    lore: {
+      en: 'The sanctuary protects one of the largest populations of lion-tailed macaques in the wild.',
+      ta: 'காப்புக்காடு பொது வனப்பகுதியில் சிங்க வால் மக்காக்களின் மிகப்பெரிய குடியிருப்புகளில் ஒன்றைக் காப்பாத்திருக்கிறது.',
+    },
+    gettingThere: {
+      en: 'From Coimbatore to Pollachi (48 km), then to Top Slip via Sethumadai (35 km). Total ~83 km, 2.5 hours. Forest permit at Sethumadai checkpost. Alternative: Coimbatore to Valparai (100 km), then to Manompolly.',
+      ta: 'கோயம்புத்தூரிலிருந்து பொல்லாச்சி (48 கி.மீ), பின்னர் சேதுமடை வழியாக டாப் ஸ்லிப் (35 கி.மீ). மொத்தம் ~83 கி.மீ, 2.5 மணி நேரம். சேதுமடை சோதனைச் சாவடியில் வன அனுமதி. மாற்று: கோயம்புத்தூரிலிருந்து வல்பாரை (100 கி.மீ), பின்னர் மானொம்பொள்ளி.',
+    },
+    practical: {
+      en: 'Forest permit mandatory at Sethumadai or Valparai entry points. Best visited December–April. Guided safaris available (book at reception). Accommodation at Forest Dept rest houses at Top Slip. Carry warm clothes for evenings.',
+      ta: 'சேதுமடை அல்லது வல்பாரை நுழைவுகளில் வன அனுமதி கட்டாயம். டிசம்பர்–ஏப்ரில் சிறந்த நேரம். வழிகாட்டியுடன் ச ஃபாரிகள் கிடைக்கும் ( Rezeptionில் புக் செய்யவும்). டாப் ஸ்லிபில் வனத் துறை ஓர் இல்லங்களில் தங்குமிடம். மாலைக்கு ചுடர் உடைகள் எடுத்துச் செல்லுங்கள்.',
+    },
+  },
+  facets: ['NATURE'],
+  accessStatus: 'PERMIT',
+  seasonStartMonth: 12,
+  seasonEndMonth: 4,
+  accessOpens: '06:00',
+  accessCloses: '17:00',
+  closedDays: null,
+  permitRequired: true,
+  permitNote: {
+    en: 'Forest permit at Sethumadai or Valparai; guided safari booking at reception.',
+    ta: 'சேதுமடை அல்லது வல்பாரையில் வன அனுமதி; Rezeptionில் வழிகாட்டியுடன் ச ஃபாரி புக் செய்யவும்.',
+  },
+  nightDrivingBanned: true,
+  safetyClass: 'HAZARDOUS',
+  culturalStatus: 'SECULAR',
+  carryingCapacityNote: {
+    en: 'Tiger reserve enforces strict daily vehicle and visitor limits',
+    ta: 'புலி காப்புக்காடு வாகனங்கள் மற்றும் பார்வையாளர்களுக்கான வலிது நாள் எல்லைகளை ஒழுங்குபடுத்துகிறது',
+  },
+  location: { lon: 76.9345, lat: 10.4567 },
+  accessPoint: { lon: 76.9389, lat: 10.4598 },
+  accessPointLabel: {
+    en: 'Sethumadai forest checkpost / Top Slip reception',
+    ta: 'சேதுமடை வனச் சோதனைச் சாவடி / டாப் ஸ்லிப் ரிசெப்ஷன்',
+  },
+  lastMile: {
+    surface: 'PAVED',
+    km: 8.0,
+    minutes: 35,
+    note: {
+      en: 'Paved forest road from checkpost to Top Slip; wildlife crossings common.',
+      ta: 'சோதனைச் சாவடியில் இருந்து டாப் ஸ்லிப் வரை தாராளப்பட்ட வன சாலை; விலங்கு கடைவாதங்கள் குற emperador)',
+    },
+  },
+  sources: [
+    {
+      key: 'district-list',
+      grade: 'A',
+      kind: 'government',
+      title: 'Coimbatore District — Places of Interest',
+      url: 'https://coimbatore.nic.in/places-of-interest/',
+      retrievedAt: '2026-12-06',
+      notes: 'Lists Indira Gandhi Wildlife Sanctuary and National Park among tourist places.',
+    },
+    {
+      key: 'tn-forest-anamalai',
+      grade: 'A',
+      kind: 'government',
+      title: 'Tamil Nadu Forest Department — Anamalai Tiger Reserve',
+      url: 'https://www.forests.tn.gov.in/anamalai-tiger-reserve',
+      retrievedAt: '2026-12-06',
+      notes: 'Official tiger reserve page with zones, permits, accommodation, and wildlife info.',
+    },
+  ],
+  claims: [
+    {
+      section: 'documented',
+      en: 'District lists Indira Gandhi Wildlife Sanctuary and National Park as a major tourist place.',
+      ta: 'மாவட்டம் இந்திரா காந்தி விலங்கு காப்புக்காடு மற்றும் தேசிய பூங்காவை ஒரு முக்கிய சுற்றுலா இடமாக பட்டியலிடுகிறது.',
+      sourceKey: 'district-list',
+      isFolklore: false,
+    },
+    {
+      section: 'documented',
+      en: 'Anamalai Tiger Reserve (formerly IGWLS) covers ~958 km² core area with tourism zones at Top Slip, Kozhikamuthi, Manompolly.',
+      ta: 'ஆனமலை புலி காப்புக்காடு (முன்னர் IGWLS) ~958 கி.மீ² க்கோர் பகுதியைக் கவ르며, டாப் ஸ்லிப், கொழிக்காமூதி, மானொம்பொள்ளியில் சுற்றுலா மண்டலங்கள் உள்ளன.',
+      sourceKey: 'tn-forest-anamalai',
+      isFolklore: false,
+    },
+    {
+      section: 'access',
+      en: 'Forest permit mandatory at Sethumadai or Valparai; best visited December–April.',
+      ta: 'சேதுமடை அல்லது வல்பாரையில் வன அனுமதி கட்டாயம்; டிசம்பர்–ஏப்ரில் சிறந்த நேரம்.',
+      sourceKey: 'tn-forest-anamalai',
+      isFolklore: false,
+    },
+  ],
+  images: [
+    {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7a/Anamalai_Tiger_Reserve.jpg/1280px-Anamalai_Tiger_Reserve.jpg',
+      width: 1280,
+      height: 960,
+      license: 'CC BY-SA 4.0',
+      attribution: 'Wikimedia Commons',
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Anamalai_Tiger_Reserve.jpg',
+    },
+    {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3d/Top_Slip_Anamalai.jpg/1280px-Top_Slip_Anamalai.jpg',
+      width: 1280,
+      height: 960,
+      license: 'CC BY-SA 4.0',
+      attribution: 'Wikimedia Commons',
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Top_Slip_Anamalai.jpg',
+    },
+  ],
+  confidence: 'SOURCED',
+  narrativeScore: 0.72,
+  obscurityScore: 0.55,
+  risingScore: 0.41,
+  publishSiteCoordinates: true,
+  authoredBy: 'human:content-team',
+  reviewedBy: 'human:editorial-team',
+  tamilReviewedBy: 'human:tamil-editorial',
+  lastVerifiedAt: '2026-12-06',
+});

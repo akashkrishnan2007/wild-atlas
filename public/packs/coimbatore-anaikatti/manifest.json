@@ -1,0 +1,61 @@
+{
+  "version": "2026.12.07",
+  "corridor": "coimbatore-anaikatti",
+  "generatedAt": "2026-12-07T00:59:43.145Z",
+  "region": {
+    "bbox": [
+      76.55,
+      10.8,
+      77.1,
+      11.25
+    ]
+  },
+  "dossiers": [
+    {
+      "slug": "anaikatti",
+      "jsonUrl": "/packs/coimbatore-anaikatti/anaikatti.json",
+      "pageUrl": "/place/anaikatti",
+      "bytes": 12196,
+      "sha256": "f2bc4d8f199d6adbd2291c3d3765739dad5256e83b6663b1f8be424d4573e4cd"
+    },
+    {
+      "slug": "kovai-kutralam",
+      "jsonUrl": "/packs/coimbatore-anaikatti/kovai-kutralam.json",
+      "pageUrl": "/place/kovai-kutralam",
+      "bytes": 11865,
+      "sha256": "ccbf4f9e5f52d4f8bd818da87f35401fe30cd927bffbfe0e501448d00ba1adc8"
+    },
+    {
+      "slug": "siruvani-falls",
+      "jsonUrl": "/packs/coimbatore-anaikatti/siruvani-falls.json",
+      "pageUrl": "/place/siruvani-falls",
+      "bytes": 8538,
+      "sha256": "95f3cf09cd6889545baffe1d761a4ff0be469240524e795bebf0365e39b8a58d"
+    },
+    {
+      "slug": "velliangiri",
+      "jsonUrl": "/packs/coimbatore-anaikatti/velliangiri.json",
+      "pageUrl": "/place/velliangiri",
+      "bytes": 11868,
+      "sha256": "581afcba6655929c4bdeaa110d4babfd5d672cf9855c76cf9662f347f7b66256"
+    }
+  ],
+  "tiles": {
+    "url": "",
+    "maxZoom": 14,
+    "bytes": 0,
+    "sha256": ""
+  },
+  "matrix": {
+    "url": "/packs/coimbatore-anaikatti/matrix.json",
+    "places": 4,
+    "towns": 19,
+    "bytes": 15981
+  },
+  "places": [
+    "anaikatti",
+    "kovai-kutralam",
+    "siruvani-falls",
+    "velliangiri"
+  ]
+}

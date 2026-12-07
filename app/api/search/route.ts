@@ -14,6 +14,7 @@ import {
 } from '@/lib/places/web-tourism-discovery';
 import { parseIntent } from '@/lib/search/intent';
 import { isTourismQuery } from '@/lib/search/tourism';
+import { inRegion } from '@/lib/geo';
 import { analyzeInstagramUrl } from '@/lib/social/instagram';
 import { extractYouTubeVideoId } from '@/lib/social/youtube';
 import { fetchYouTubeVideoContext } from '@/lib/social/youtube-public';
@@ -135,16 +136,33 @@ export async function GET(request: Request): Promise<Response> {
     }
 
     const facets = facetsParam.length > 0 ? facetsParam : intent.facets;
+
+    // A distance filter is only meaningful when the user explicitly chose a
+    // base town. Inferred towns ("waterfalls near Coimbatore") must not hide
+    // Siruvani at 67 minutes — that is exactly the dossier people came for.
+    // We still attach the drive-time distance to every card.
+    const distanceFilter = explicitTownSlug ? within : null;
+
     let places = await searchPlaceCards({
       q: intent.freeText,
       facets,
       signals: intent.signals,
       keywords: intent.keywords,
       town,
-      withinMinutes: town ? within : null,
+      withinMinutes: distanceFilter,
       placeHint: intent.placeHint,
       limit: 50,
     });
+
+    // Generic category searches should read like an access board: nearest
+    // first, even when the text ranking has nothing to rank.
+    if (!intent.freeText && !intent.placeHint && town) {
+      places = [...places].sort((a, b) => {
+        const aMin = a.distance?.kind === 'ROAD' ? a.distance.driveMinutes : Infinity;
+        const bMin = b.distance?.kind === 'ROAD' ? b.distance.driveMinutes : Infinity;
+        return aMin - bMin || a.name.en.localeCompare(b.name.en);
+      });
+    }
 
     let searchCenter: SearchResponse['searchCenter'] = townPoint
       ? {
@@ -156,17 +174,46 @@ export async function GET(request: Request): Promise<Response> {
       : null;
     let unverifiedSpots: UnverifiedDiscoverySpot[] = [];
 
-    // Whenever DB matches are empty/sparse OR searching another place outside default Coimbatore:
-    // 1) Resolve destination coordinates, 2) Crawl Google Places in radius FIRST, 3) Crawl tourism keywords.
+    // Only a specific, non-generic query can resolve to a destination outside
+    // the corpus. Category words have already been stripped into facets, so an
+    // empty freeText must never become a geocoding request.
+    const specificFreeText = intent.freeText.trim();
     const shouldResolveExternal =
-      places.length < 3 || (!town && !intent.placeHint && effectiveRawQuery.length >= 3);
+      Boolean(specificFreeText) &&
+      (places.length < 3 || (!town && !intent.placeHint));
 
     if (shouldResolveExternal) {
       const resolvedDest =
         (townPoint
           ? { name: town?.slug ?? effectiveRawQuery, lat: townPoint.lat, lon: townPoint.lon }
-          : await resolveDestinationCenter(intent.freeText || effectiveRawQuery).catch(() => null)) ??
+          : await resolveDestinationCenter(specificFreeText).catch(() => null)) ??
         null;
+
+      // Hard region guard: refuse to turn Wild Atlas into a global search box.
+      if (resolvedDest && !inRegion(resolvedDest.lat, resolvedDest.lon)) {
+        if (!townPoint) {
+          townPoint = await getTownPoint('coimbatore');
+        }
+        const nearest = townPoint
+          ? await nearestPlaceCards({
+              lon: townPoint.lon,
+              lat: townPoint.lat,
+              town,
+              limit: 3,
+            })
+          : [];
+        const body: SearchResponse = {
+          intent,
+          count: 0,
+          places: [],
+          zeroResult: { reason: 'OUT_OF_REGION', message: OUT_OF_REGION, nearest },
+          lang,
+        };
+        return jsonResponse(body, {
+          cache: CACHE_CONTROL.publicRead,
+          headers: rateHeaders,
+        });
+      }
 
       if (resolvedDest) {
         searchCenter = {
@@ -209,7 +256,7 @@ export async function GET(request: Request): Promise<Response> {
           gpCards,
           webSpots: webDiscovery.spots,
           limit: 40,
-        });
+        }).filter((place) => inRegion(place.accessPoint.lat, place.accessPoint.lon));
         unverifiedSpots = webDiscovery.unverifiedSpots;
 
         // Fast-resolve thumbnails for any external cards missing one

@@ -273,8 +273,8 @@ export function AlertsSettingsClient() {
                 </p>
                 <p className="text-[12px] text-[#525650] mt-1">
                   {language === 'en'
-                    ? 'Notify when you arrive near a verified place (within 500m).'
-                    : 'சரிபார்க்கப்பட்ட இடத்திற்கு அருகில் வந்து இருப்பதில் அறிவிக்கவும் (500m உள்).'}
+                    ? 'Notify when you arrive near a published place (within 500m).'
+                    : 'வெளியிடப்பட்ட இடத்திற்கு அருகில் வந்ததும் அறிவிக்கவும் (500m உள்).'}
                 </p>
               </div>
               <button
@@ -394,7 +394,7 @@ export function AlertsSettingsClient() {
               })}
             </div>
             <p className="font-mono text-[11px] text-[#7d8179]">
-              Dispatches trigger when entering verified corridor radius.
+              Dispatches trigger when entering a published corridor radius.
             </p>
           </div>
 

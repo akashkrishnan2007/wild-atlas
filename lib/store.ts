@@ -214,6 +214,23 @@ export type PlaceMediaResponse = {
 
 export type { MediaSpotDTO } from '@/lib/media/types';
 
+export type SocialFenceLinkDto = {
+  /** Recommendation id; for catalog/web places this equals the slug. */
+  placeId: string;
+  placeSlug: string;
+  placeName: string;
+  placeNameTa: string | null;
+  matchedBy: 'NAME' | 'LOCATION_TAG' | 'HASHTAG';
+  matchScore: number;
+};
+
+export type SocialFenceStatsDto = {
+  kept: number;
+  noPlace: number;
+  outsideRadius: number;
+  duplicate: number;
+};
+
 export type SocialRecommendResponse = {
   query: string;
   analyzedInstagramUrl: {
@@ -227,41 +244,47 @@ export type SocialRecommendResponse = {
     source: string;
   } | null;
   places: SocialRecommendedPlaceDto[];
-  youtube: Array<{
-    videoId: string;
-    url: string;
-    title: string;
-    channelTitle: string;
-    description: string;
-    thumbnailUrl?: string;
-    mentionedLocations: string[];
-    source: string;
-    publishedAt?: string;
-  }>;
-  instagram: Array<{
-    id: string;
-    shortcode: string;
-    url: string;
-    title: string;
-    caption: string;
-    hashtags: string[];
-    mentionedLocations: string[];
-    thumbnailUrl?: string;
-    source: string;
-    publishedAt?: string;
-  }>;
-  facebook: Array<{
-    id: string;
-    url: string;
-    title: string;
-    caption: string;
-    authorHandle: string | null;
-    thumbnailUrl?: string;
-    mentionedLocations: string[];
-    hashtags: string[];
-    source: string;
-    publishedAt?: string;
-  }>;
+  youtube: Array<
+    {
+      videoId: string;
+      url: string;
+      title: string;
+      channelTitle: string;
+      description: string;
+      thumbnailUrl?: string;
+      mentionedLocations: string[];
+      source: string;
+      publishedAt?: string;
+    } & SocialFenceLinkDto
+  >;
+  instagram: Array<
+    {
+      id: string;
+      shortcode: string;
+      url: string;
+      title: string;
+      caption: string;
+      hashtags: string[];
+      mentionedLocations: string[];
+      thumbnailUrl?: string;
+      source: string;
+      publishedAt?: string;
+    } & SocialFenceLinkDto
+  >;
+  facebook: Array<
+    {
+      id: string;
+      url: string;
+      title: string;
+      caption: string;
+      authorHandle: string | null;
+      thumbnailUrl?: string;
+      mentionedLocations: string[];
+      hashtags: string[];
+      source: string;
+      publishedAt?: string;
+    } & SocialFenceLinkDto
+  >;
   /** Social posts already stored in the database, grouped by their spot. */
   mediaSpots: MediaSpotDTO[];
   providers: {
@@ -285,6 +308,13 @@ export type SocialRecommendResponse = {
       configuredForDeploy: boolean;
       redirectUri: string;
       connected: boolean;
+    };
+    fence?: {
+      radiusM: number | null;
+      youtube: SocialFenceStatsDto;
+      instagram: SocialFenceStatsDto;
+      facebook: SocialFenceStatsDto;
+      mediaSpots: { kept: number; dropped: number };
     };
   };
 };

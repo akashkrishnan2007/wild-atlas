@@ -1,0 +1,77 @@
+{
+  "version": "2026.12.07",
+  "corridor": "coimbatore-valparai",
+  "generatedAt": "2026-12-07T00:59:40.406Z",
+  "region": {
+    "bbox": [
+      76.6,
+      10.2,
+      77.3,
+      10.75
+    ]
+  },
+  "dossiers": [
+    {
+      "slug": "aliyar-dam-viewpoint",
+      "jsonUrl": "/packs/coimbatore-valparai/aliyar-dam-viewpoint.json",
+      "pageUrl": "/place/aliyar-dam-viewpoint",
+      "bytes": 7643,
+      "sha256": "bc2203cef4e514b9ee4bc2656e0d3bc0f05f19fd88ac45bc69d07215e733cb10"
+    },
+    {
+      "slug": "masani-amman-temple",
+      "jsonUrl": "/packs/coimbatore-valparai/masani-amman-temple.json",
+      "pageUrl": "/place/masani-amman-temple",
+      "bytes": 7709,
+      "sha256": "d7e809e217aa871cf103cfc1792320602b5a97b8e83221130315dcc48fa9fe84"
+    },
+    {
+      "slug": "monkey-falls",
+      "jsonUrl": "/packs/coimbatore-valparai/monkey-falls.json",
+      "pageUrl": "/place/monkey-falls",
+      "bytes": 11524,
+      "sha256": "6faacc970a2e566cce4cf54e1ca577e5d3e2efa27dd64a5ff437a49724025be3"
+    },
+    {
+      "slug": "puthuthottam",
+      "jsonUrl": "/packs/coimbatore-valparai/puthuthottam.json",
+      "pageUrl": "/place/puthuthottam",
+      "bytes": 7566,
+      "sha256": "0a4b42f33a813f26674a05688db7b93a14470218ce7ef10564c6841c73c3bbda"
+    },
+    {
+      "slug": "topslip",
+      "jsonUrl": "/packs/coimbatore-valparai/topslip.json",
+      "pageUrl": "/place/topslip",
+      "bytes": 7684,
+      "sha256": "2c5d864c2398e76af84fa06bf2a5bee60cf2544132833decc0f72c4d02178c92"
+    },
+    {
+      "slug": "valparai",
+      "jsonUrl": "/packs/coimbatore-valparai/valparai.json",
+      "pageUrl": "/place/valparai",
+      "bytes": 12712,
+      "sha256": "4c01ccbc5f1562e9ab53370a9378afb66dbb64eba760763cbf44552601868410"
+    }
+  ],
+  "tiles": {
+    "url": "",
+    "maxZoom": 14,
+    "bytes": 0,
+    "sha256": ""
+  },
+  "matrix": {
+    "url": "/packs/coimbatore-valparai/matrix.json",
+    "places": 6,
+    "towns": 19,
+    "bytes": 24143
+  },
+  "places": [
+    "aliyar-dam-viewpoint",
+    "masani-amman-temple",
+    "monkey-falls",
+    "puthuthottam",
+    "topslip",
+    "valparai"
+  ]
+}

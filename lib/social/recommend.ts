@@ -36,6 +36,7 @@ import {
 import { getLocationWikipediaHistory, type WikipediaHistory } from './wikipedia';
 import { discoverYouTubeVideos, extractYouTubeVideoId, type YouTubeRecommendationItem } from './youtube';
 import { fetchYouTubeVideoContext } from './youtube-public';
+import { fenceSocialItems, type SocialFenceDropped } from './fence';
 
 export interface SocialRecommendedPlace {
   id: string;
@@ -101,6 +102,14 @@ export interface SocialRecommendationsResponse {
       configuredForDeploy: boolean;
       redirectUri: string;
       connected: boolean;
+    };
+    /** Geo-fence audit: posts are only kept when they name a place in radius. */
+    fence: {
+      radiusM: number | null;
+      youtube: SocialFenceDropped & { kept: number };
+      instagram: SocialFenceDropped & { kept: number };
+      facebook: SocialFenceDropped & { kept: number };
+      mediaSpots: { kept: number; dropped: number };
     };
   };
 }
@@ -313,6 +322,13 @@ export async function getSocialRecommendations(
           configuredForDeploy: Boolean(metaCfg.clientId && metaCfg.configId && metaCfg.redirectUri),
           redirectUri: metaCfg.redirectUri,
           connected: metaCfg.hasInstagramToken && metaCfg.hasBusinessAccountId,
+        },
+        fence: {
+          radiusM: null,
+          youtube: { kept: 0, noPlace: 0, outsideRadius: 0, duplicate: 0 },
+          instagram: { kept: 0, noPlace: 0, outsideRadius: 0, duplicate: 0 },
+          facebook: { kept: 0, noPlace: 0, outsideRadius: 0, duplicate: 0 },
+          mediaSpots: { kept: 0, dropped: 0 },
         },
       },
     };
@@ -776,14 +792,38 @@ export async function getSocialRecommendations(
     if (mergedYoutube.length >= 12) break;
   }
 
+  // Hard geo-fence: a post is only shown when it names one of the places in
+  // this result set and that place is inside the requested radius. This stops
+  // "waterfalls near Coimbatore" from surfacing Colorado or Bali clips.
+  const fencePlaces = recommendations.map((place) => ({
+    id: place.id,
+    slug: place.slug,
+    name: place.name,
+    nameTa: place.nameTa,
+    distanceM: place.distanceM,
+  }));
+  const fenceRadius = hasViewport ? radiusM : null;
+  const youtubeFence = fenceSocialItems(mergedYoutube, fencePlaces, { radiusM: fenceRadius });
+  const instagramFence = fenceSocialItems(combinedIg, fencePlaces, { radiusM: fenceRadius });
+  const facebookFence = fenceSocialItems(fbDiscovery.items, fencePlaces, { radiusM: fenceRadius });
+
+  // Stored and live spots were pre-filtered at 1.4× radius; enforce the true
+  // radius here so the response cannot leak just-outside places.
+  const allSpotList = Array.from(allSpots.values());
+  const fencedSpots = hasViewport
+    ? allSpotList.filter(
+        (spot) => Number.isFinite(spot.distanceM) && spot.distanceM <= radiusM,
+      )
+    : allSpotList;
+
   return {
     query: effectiveQuery,
     analyzedInstagramUrl,
     places: topPlaces,
-    youtube: mergedYoutube,
-    instagram: combinedIg,
-    facebook: fbDiscovery.items,
-    mediaSpots: Array.from(allSpots.values()),
+    youtube: youtubeFence.kept,
+    instagram: instagramFence.kept,
+    facebook: facebookFence.kept,
+    mediaSpots: fencedSpots,
     providers: {
       googlePlaces: process.env.GOOGLE_PLACES_API_KEY ? 'active' : 'unconfigured',
       youtube: ytDiscovery.mode,
@@ -805,6 +845,16 @@ export async function getSocialRecommendations(
         configuredForDeploy: Boolean(metaCfg.clientId && metaCfg.configId && metaCfg.redirectUri),
         redirectUri: metaCfg.redirectUri,
         connected: metaCfg.hasInstagramToken && metaCfg.hasBusinessAccountId,
+      },
+      fence: {
+        radiusM: fenceRadius,
+        youtube: { kept: youtubeFence.kept.length, ...youtubeFence.dropped },
+        instagram: { kept: instagramFence.kept.length, ...instagramFence.dropped },
+        facebook: { kept: facebookFence.kept.length, ...facebookFence.dropped },
+        mediaSpots: {
+          kept: fencedSpots.length,
+          dropped: allSpotList.length - fencedSpots.length,
+        },
       },
     },
   };

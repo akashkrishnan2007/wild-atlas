@@ -1,6 +1,7 @@
 import { env } from '@/lib/env';
 import { ACCESS_META, type Language } from '@/lib/taxonomy';
-import type { Localized, PlaceCard, UnverifiedDiscoverySpot } from '@/lib/types';
+import type { AccessWindowDto, LastMileDto, Localized, PlaceCard, UnverifiedDiscoverySpot } from '@/lib/types';
+import { accessReality, formatDistanceM } from '@/lib/places/access-reality';
 import {
   escapeHtml,
   type TelegramKeyboard,
@@ -68,6 +69,144 @@ export const clampCaption = (text: string, budget = 1000): string => {
 
 const pinnedLocationUrl = (place: DigestPlace): string =>
   `https://www.google.com/maps/dir/?api=1&destination=${place.accessPoint.lat},${place.accessPoint.lon}`;
+
+export type ArrivalPost = {
+  platform: 'YOUTUBE' | 'INSTAGRAM' | 'FACEBOOK';
+  title: string;
+  url: string;
+  thumbnailUrl?: string | null;
+  postedAt?: string | null;
+};
+
+const arrivalPostLine = (post: ArrivalPost): string => {
+  const label = SOCIAL_LINK_LABELS[post.platform];
+  const title = post.title?.trim() || 'View post';
+  const short = title.length > 74 ? `${title.slice(0, 73).trimEnd()}…` : title;
+  return `${label} <a href="${escapeHtml(post.url)}">${escapeHtml(short)}</a>`;
+};
+
+/** Album caption for the first photo of a place card (arrival or digest). */
+export const renderPlaceAlbumCaption = (
+  place: DigestPlace,
+  access: { window: AccessWindowDto; lastMile: LastMileDto },
+  lang: Language,
+): string => {
+  const summary = accessReality(
+    { window: access.window, lastMile: access.lastMile },
+    new Date(),
+  ).summary[lang];
+  const name = escapeHtml(placeName(place, lang));
+  return summary ? `<b>${name}</b>\n${escapeHtml(summary)}` : `<b>${name}</b>`;
+};
+
+/**
+ * The arrival card: one distance line, the gate countdown, one access-reality
+ * line, then what creators posted this week. Links stay in the body; the
+ * inline keyboard is reserved for place actions because Telegram albums
+ * cannot carry buttons.
+ */
+export const renderArrivalCard = (
+  place: DigestPlace,
+  input: {
+    distanceM: number;
+    lang: Language;
+    window: AccessWindowDto;
+    lastMile: LastMileDto;
+    recentPosts: ArrivalPost[];
+    olderPosts?: ArrivalPost[];
+    mapUrl?: string | null;
+  },
+): { text: string; keyboard: TelegramKeyboard } => {
+  const lang = input.lang;
+  const name = escapeHtml(placeName(place, lang));
+  const distance = formatDistanceM(input.distanceM, lang);
+  const reality = accessReality(
+    { window: input.window, lastMile: input.lastMile },
+    new Date(),
+  );
+
+  const header =
+    lang === 'en'
+      ? `<b>You're ${distance} from ${name}.</b>`
+      : `<b>நீங்கள் ${name} இலிருந்து ${distance} தொலைவில் உள்ளீர்கள்.</b>`;
+
+  const blocks: string[] = [header];
+  if (reality.gateLine) blocks.push(escapeHtml(reality.gateLine[lang]));
+  if (reality.hazards[lang]) blocks.push(escapeHtml(reality.hazards[lang]));
+
+  const recent = input.recentPosts.slice(0, 3);
+  const older = (input.olderPosts ?? []).slice(0, 2);
+  const heading =
+    lang === 'en'
+      ? '<b>What creators posted this week</b>'
+      : '<b>இந்த வாரம் உருவாக்குநர்கள் பகிர்ந்தவை</b>';
+  if (recent.length > 0) {
+    blocks.push([heading, ...recent.map(arrivalPostLine)].join('\n'));
+  } else {
+    blocks.push(
+      lang === 'en'
+        ? [
+            heading,
+            '<i>No creator posts from the last 7 days are indexed yet.</i>',
+          ].join('\n')
+        : [
+            heading,
+            '<i>கடந்த 7 நாட்களில் உருவாக்குநர்களின் பதிவுகள் எதுவும் இன்னும் பட்டியலிடப்படவில்லை.</i>',
+          ].join('\n'),
+    );
+    if (older.length > 0) {
+      blocks.push(
+        [
+          lang === 'en' ? '<b>Latest indexed posts</b>' : '<b>கடைசியாகப் பட்டியலிடப்பட்டவை</b>',
+          ...older.map(arrivalPostLine),
+        ].join('\n'),
+      );
+    }
+  }
+
+  const mapUrl =
+    input.mapUrl ??
+    `${siteUrl()}/map?focusLat=${place.accessPoint.lat}&focusLon=${place.accessPoint.lon}`;
+  blocks.push(
+    lang === 'en'
+      ? `🗺 <a href="${escapeHtml(mapUrl)}">Open map at this access point</a>`
+      : `🗺 <a href="${escapeHtml(mapUrl)}">அணுகல் புள்ளியில் வரைபடம்</a>`,
+  );
+  blocks.push(
+    lang === 'en'
+      ? `<a href="${siteUrl()}/method">How we verify</a> · /stop`
+      : `<a href="${siteUrl()}/method">சரிபார்ப்பு</a> · /stop`,
+  );
+
+  const publicSite = /^https:\/\//i.test(siteUrl());
+  const actions: Array<{ text: string; url: string }> = [];
+  if (publicSite) {
+    actions.push({
+      text: lang === 'en' ? 'Open dossier' : 'ஆவணம் திற',
+      url: `${siteUrl()}/place/${place.slug}`,
+    });
+  }
+  actions.push({
+    text: lang === 'en' ? 'Directions' : 'வழி',
+    url: directionsUrl(place),
+  });
+  actions.push({
+    text: lang === 'en' ? '📍 Pinned' : '📍 இருப்பிடம்',
+    url: pinnedLocationUrl(place),
+  });
+
+  const keyboard: TelegramKeyboard = {
+    inline_keyboard: [
+      actions,
+      [{ text: lang === 'en' ? '🗺 Map' : '🗺 வரைபடம்', url: mapUrl }],
+    ],
+  };
+
+  return {
+    text: clampCaption(blocks.join('\n\n')),
+    keyboard,
+  };
+};
 
 const getSocialVideoButtons = (
   place: DigestPlace,
@@ -329,7 +468,7 @@ export const renderUnverifiedOnly = (
   const radiusKm = context?.radiusM ? Math.round(context.radiusM / 1000) : null;
   const header =
     lang === 'en'
-      ? `<b>Wild Atlas</b> · no verified place${radiusKm ? ` within ${radiusKm} km` : ' nearby'}`
+      ? `<b>Wild Atlas</b> · no sourced place${radiusKm ? ` within ${radiusKm} km` : ' nearby'}`
       : `<b>வைல்ட் அட்லஸ்</b> · ${
           radiusKm ? `${radiusKm} கி.மீ தூரத்தில் ` : 'அருகில் '
         }சரிபார்க்கப்பட்ட இடம் இல்லை`;
@@ -444,7 +583,7 @@ export const renderNearbyPrompt = (lang: Language): {
 } => ({
   text:
     lang === 'en'
-      ? 'Share a one-time location and I will check verified places inside your radius. I keep your last search point for up to 24 hours so /radius can re-check; it is never shown or shared. A bot cannot start live location; use Attach → Location if you want to share it.'
+      ? 'Share a one-time location and I will check sourced places inside your radius. I keep your last search point for up to 24 hours so /radius can re-check; it is never shown or shared. A bot cannot start live location; use Attach → Location if you want to share it.'
       : 'ஒரு முறை இருப்பிடத்தைப் பகிருங்கள்; உங்கள் ஆரத்திற்குள் உள்ள சரிபார்க்கப்பட்ட இடங்களைப் பார்ப்பேன். /radius மீண்டும் தேட உங்கள் கடைசி இருப்பிடத்தை 24 மணி நேரம் வரை வைத்திருப்பேன்; அது யாருக்கும் காட்டப்படாது, பகிரப்படாது. போட் நேரடி இருப்பிடத்தைத் தொடங்க முடியாது; பகிர விரும்பினால் Attach → Location பயன்படுத்தவும்.',
   keyboard: {
     keyboard: [[{ text: lang === 'en' ? 'Share one-time location' : 'ஒரு முறை இருப்பிடம் பகிர்', request_location: true }]],
@@ -465,14 +604,14 @@ export const renderExpiredLocation = (lang: Language): string =>
 
 export const renderNoPlaces = (lang: Language): string =>
   lang === 'en'
-    ? 'No verified place matched inside your radius right now. Try /radius 25, or open the map to plan a wider trip.'
+    ? 'No sourced place matched inside your radius right now. Try /radius 25, or open the map to plan a wider trip.'
     : 'இப்போது உங்கள் ஆரத்திற்குள் சரிபார்க்கப்பட்ட இடம் எதுவும் பொருந்தவில்லை. /radius 25 முயற்சிக்கவும் அல்லது வரைபடத்தில் பரந்த பயணத்தைத் திட்டமிடவும்.';
 
 /** After /radius re-runs the last location and still finds nothing at all. */
 export const renderRadiusNoPlaces = (radiusM: number, lang: Language): string => {
   const km = radiusM / 1000;
   return lang === 'en'
-    ? `Radius set to ${km} km, but no verified or unverified place matched near your last shared location. Share a fresh location with /nearby, or open the map to plan wider.`
+    ? `Radius set to ${km} km, but no sourced or unverified place matched near your last shared location. Share a fresh location with /nearby, or open the map to plan wider.`
     : `ஆரம் ${km} கி.மீ ஆக அமைக்கப்பட்டது; ஆனால் உங்கள் கடைசி இருப்பிடத்திற்கு அருகில் சரிபார்க்கப்பட்ட அல்லது சரிபார்க்கப்படாத இடம் எதுவும் கிடைக்கவில்லை. புதிய இருப்பிடத்தை /nearby மூலம் பகிரவும் அல்லது வரைபடத்தில் பரந்த பயணத்தைத் திட்டமிடவும்.`;
 };
 

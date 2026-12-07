@@ -34,15 +34,14 @@ export function PlaceCardComponent({ place, onClick, selected, showDistance = tr
       return 'Unverified lead';
     }
     if (status === 'PARTIAL') {
-      return `Partially verified ${lastVerifiedAt ? new Date(lastVerifiedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : ''}`;
+      return `Partly sourced ${lastVerifiedAt ? new Date(lastVerifiedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : ''}`;
     }
-    // VERIFIED
-    return `Verified ${lastVerifiedAt ? new Date(lastVerifiedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : ''}`;
+    return `Sourced ${lastVerifiedAt ? new Date(lastVerifiedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : ''}`;
   };
 
   const distanceInfo = distanceLabel(place.distance);
   const verifiedInfo = verificationLabel(place.verificationStatus, place.lastVerifiedAt);
-  const isVerified = place.verificationStatus === 'VERIFIED';
+  const hasSource = place.verificationStatus === 'VERIFIED';
 
   return (
     <article
@@ -120,7 +119,7 @@ export function PlaceCardComponent({ place, onClick, selected, showDistance = tr
 
           {/* Verification status */}
           <div className="mt-2.5 flex items-center gap-1.5 text-[11px]">
-            {isVerified ? (
+            {hasSource ? (
               <svg className="w-3.5 h-3.5 text-[#1d7a4c]" fill="none" stroke="currentColor" viewBox="0 0 20 20">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.6} d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.177-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.147-3.285z" />
               </svg>
@@ -129,7 +128,7 @@ export function PlaceCardComponent({ place, onClick, selected, showDistance = tr
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.6} d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" />
               </svg>
             )}
-            <span className={isVerified ? 'text-[#1d7a4c]' : 'text-[#8e2c1b]'} tabular-nums>
+            <span className={hasSource ? 'text-[#1d7a4c]' : 'text-[#8e2c1b]'} tabular-nums>
               {verifiedInfo}
             </span>
           </div>

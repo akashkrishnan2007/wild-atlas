@@ -10,6 +10,8 @@ export type CachedCorridorPack = {
   bytes: number;
   manifest: PackManifest;
   dossiers: Record<string, Dossier>;
+  /** True when the service worker cached the dossier pages for a cold start. */
+  offlineReady?: boolean;
 };
 
 const PACKS_KEY = 'wild-atlas-offline-packs';

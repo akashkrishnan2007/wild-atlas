@@ -19,7 +19,7 @@ export default function MethodPage() {
                   DOSSIER PROTOCOL
                 </span>
                 <span className="bg-[#e1ede7] border border-[#b9d6c8] text-[#153e31] px-2.5 py-0.5 rounded-full font-mono text-[10px] font-semibold">
-                  AUDITED 2026
+                  DESK REVIEW 2026
                 </span>
               </div>
               <div>
@@ -33,12 +33,12 @@ export default function MethodPage() {
               </div>
               <div className="grid grid-cols-2 gap-3 pt-3 border-t border-[#e6e1d8] font-mono text-[11px]">
                 <div>
-                  <p className="text-[#7d8179]">SLA REVIEW</p>
-                  <p className="font-semibold text-[#181917]">48 HOURS</p>
+                  <p className="text-[#7d8179]">REVIEW MODEL</p>
+                  <p className="font-semibold text-[#181917]">DESK CHECK</p>
                 </div>
                 <div>
-                  <p className="text-[#7d8179]">TELEMETRY</p>
-                  <p className="font-semibold text-[#153e31]">ZERO-TRACKING</p>
+                  <p className="text-[#7d8179]">ANALYTICS</p>
+                  <p className="font-semibold text-[#153e31]">NONE LOADED</p>
                 </div>
               </div>
             </div>
@@ -89,8 +89,8 @@ export default function MethodPage() {
                   href="#corrections"
                   className="flex items-center justify-between text-[#181917] hover:text-[#153e31] hover:bg-[#f2efe9] px-2.5 py-1.5 rounded-[8px] transition-colors no-underline"
                 >
-                  <span>03. 48-Hour Correction</span>
-                  <span className="font-mono text-[10px] text-[#7d8179]">SLA</span>
+                  <span>03. Correction Protocol</span>
+                  <span className="font-mono text-[10px] text-[#7d8179]">OPEN</span>
                 </a>
                 <a
                   href="#privacy"
@@ -118,10 +118,10 @@ export default function MethodPage() {
                 ஆய்வு முறை மற்றும் சரிபார்ப்பு · ஒவ்வொரு தகவலுக்கும் ஆதாரம். ஒவ்வொரு ஆதாரத்துக்கும் தரம்.
               </p>
               <p className="text-[16px] leading-[1.68] text-[#41453f]">
-                How Wild Atlas audits places, grades archival sources, enforces the 180-day
-                re-verification rule, computes honest drive times, and protects your location
-                privacy. <strong>No AI-written descriptions.</strong>{' '}
-                <span className="font-tamil text-[#525650]">AI எழுதிய விவரங்கள் இல்லை.</span>
+                How Wild Atlas sources places, grades citations, reviews dossiers, computes honest
+                drive times, and protects your location privacy. Every practical claim names its
+                source; unreviewed material stays out of the public corpus.{' '}
+                <span className="font-tamil text-[#525650]">ஒவ்வொரு கூற்றுக்கும் ஆதாரம்; மதிப்பாய்வு செய்யாத தகவல் வெளியிடப்படாது.</span>
               </p>
             </header>
 
@@ -145,7 +145,7 @@ export default function MethodPage() {
                         Grade A — Primary Official Records
                       </h3>
                       <span className="bg-[#e1ede7] border border-[#b9d6c8] text-[#153e31] px-2.5 py-0.5 rounded-full font-mono text-[10.5px] font-semibold">
-                        VERIFIED
+                        PRIMARY RECORD
                       </span>
                     </div>
                     <p className="text-[14px] text-[#41453f] leading-[1.6]">
@@ -202,16 +202,16 @@ export default function MethodPage() {
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h3 className="text-[16px] font-semibold text-[#181917]">
-                        Grade D — Unverified Field Observations
+                        Grade D — Unverified Leads
                       </h3>
                       <span className="bg-[#fbe9e5] border border-[#f2c6bc] text-[#8e2c1b] px-2.5 py-0.5 rounded-full font-mono text-[10.5px] font-semibold">
                         QUARANTINED
                       </span>
                     </div>
                     <p className="text-[14px] text-[#41453f] leading-[1.6]">
-                      Unverified field observations — quarantined for human auditor review and
-                      excluded from public dossiers. A place disappears after 180 days without
-                      re-verification.
+                      Unverified leads, social posts and single-observer notes — quarantined and
+                      excluded from public dossiers. A published place drops out of the view after
+                      180 days without a fresh review.
                     </p>
                   </div>
                 </div>
@@ -229,16 +229,17 @@ export default function MethodPage() {
 
               <div className="bg-white border border-[#e6e1d8] rounded-[14px] atlas-shadow-sm p-6 space-y-5">
                 <p className="text-[14.5px] leading-[1.65] text-[#41453f]">
-                  Distances are measured from base town centre to the verified access point. Drive
-                  times reflect realistic ghat road speeds, never straight-line crow-flies estimates.
-                  Last-mile restrictions (jeep tracks, forest shuttles, footbridges) are always
-                  separated.
+                  Distances are measured from a base town centre to the published access point, not
+                  to the scenic site. Drive times are road estimates from the routing matrix and are
+                  labelled as estimates when they come from the seeded fallback. We never present a
+                  straight-line distance as a drive time. Last-mile restrictions (jeep tracks, forest
+                  shuttles, footbridges) are shown separately.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="bg-[#f2efe9] border border-[#e6e1d8] rounded-[10px] p-4">
                     <p className="font-mono text-[10px] uppercase text-[#7d8179]">ORIGIN</p>
                     <p className="font-display text-[16px] font-semibold text-[#181917] mt-0.5">Town Centre</p>
-                    <p className="font-mono text-[11px] text-[#525650] mt-0.5">To verified gate</p>
+                    <p className="font-mono text-[11px] text-[#525650] mt-0.5">To access point</p>
                   </div>
                   <div className="bg-[#f2efe9] border border-[#e6e1d8] rounded-[10px] p-4">
                     <p className="font-mono text-[10px] uppercase text-[#7d8179]">SPEED MODEL</p>
@@ -254,13 +255,13 @@ export default function MethodPage() {
               </div>
             </section>
 
-            {/* 03. 48-Hour Correction Protocol */}
+            {/* 03. Correction Protocol */}
             <section id="corrections" className="space-y-5">
               <div className="flex items-baseline justify-between border-b border-[#e6e1d8] pb-2.5">
                 <h2 className="font-display text-[23px] font-semibold text-[#181917]">
-                  03. 48-Hour Correction Protocol
+                  03. Correction Protocol
                 </h2>
-                <span className="font-mono text-[11px] text-[#7d8179]">AUDIT SLA</span>
+                <span className="font-mono text-[11px] text-[#7d8179]">OPEN REVIEW</span>
               </div>
 
               <div className="bg-white border border-[#e6e1d8] rounded-[14px] atlas-shadow-sm p-6 space-y-4">
@@ -269,13 +270,15 @@ export default function MethodPage() {
                   <code className="bg-[#f2efe9] px-2 py-0.5 rounded-[6px] font-mono text-[12px]">
                     This is wrong
                   </code>{' '}
-                  trigger. No account is required. Field auditors review every discrepancy within 48
-                  hours and update access windows, closures, or citations.
+                  trigger. No account is required. The editorial desk reviews corrections and either
+                  fixes the record, adds a retrieval date, or removes the claim. We do not promise a
+                  field visit for every report, and we do not mark a disputed access rule as verified
+                  until a source supports it.
                 </p>
                 <div className="bg-[#f2efe9] border border-[#e6e1d8] rounded-[10px] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2 font-mono text-[11px] text-[#153e31]">
                     <img src="/assets/figma/v2/s19-imgContainer.svg" alt="" width={16} height={15} />
-                    <span>NO ACCOUNT REQUIRED · 48H AUDITOR SLA</span>
+                    <span>NO ACCOUNT REQUIRED · EDITORIAL REVIEW</span>
                   </div>
                   <Link
                     href="/map"
@@ -287,11 +290,11 @@ export default function MethodPage() {
               </div>
             </section>
 
-            {/* 04. Zero-Tracking Privacy Architecture */}
+            {/* 04. Privacy by default */}
             <section id="privacy" className="space-y-5">
               <div className="flex items-baseline justify-between border-b border-[#e6e1d8] pb-2.5">
                 <h2 className="font-display text-[23px] font-semibold text-[#181917]">
-                  04. Zero-Tracking Privacy Architecture
+                  04. Privacy by Default
                 </h2>
                 <span className="font-mono text-[11px] text-[#7d8179]">PRIVACY</span>
               </div>
@@ -308,7 +311,8 @@ export default function MethodPage() {
                       <code className="bg-[#f2efe9] px-1.5 py-0.5 rounded-[5px] font-mono text-[12px]">
                         localStorage
                       </code>{' '}
-                      without server sync or user accounts.
+                      without server sync or user accounts. No third-party analytics script is loaded
+                      by the app.
                     </p>
                   </div>
                 </div>

@@ -1,0 +1,120 @@
+{
+  "slug": "aliyar-dam-viewpoint",
+  "name": {
+    "en": "Aliyar Dam Viewpoint",
+    "ta": "ஆழியார் அணை காட்சி முனை"
+  },
+  "summary": {
+    "en": "A roadside viewpoint over the Aliyar reservoir, with the Anaimalai ridge behind it.",
+    "ta": "ஆழியார் நீர்த்தேக்கத்தின் மீதான சாலையோரக் காட்சி முனை; பின்னணியில் ஆனைமலைத் தொடர்."
+  },
+  "story": {
+    "en": "Aliyar is a stop rather than a destination. The reservoir sits below the Valparai ghat road, and the viewpoint is a short walk from the parking shoulder. In the monsoon the water is high and the far bank disappears into cloud; in the dry months the drawdown exposes a wide band of dark shoreline. It is a useful place to understand how the Anaimalai foothills hold water before the climb begins.",
+    "ta": "ஆழியார் ஒரு இடைநிறுத்தம், இலக்கு அல்ல. வால்பாறை மலைச் சாலைக்குக் கீழே நீர்த்தேக்கம் அமைந்துள்ளது; நிறுத்தும் இடத்திலிருந்து காட்சி முனை சிறு நடை தூரம். பருவமழையில் நீர் உயர்ந்து எதிர்கரை மேகத்தில் மறையும்; வறண்ட மாதங்களில் கரையின் இருண்ட பகுதி வெளியே தெரியும். மலை ஏறும் முன் ஆனைமலை அடிவாரம் நீரை எப்படித் தேக்குகிறது என்பதைப் புரிந்துகொள்ள உதவும் இடம்."
+  },
+  "body": {
+    "documented": {
+      "en": "The Aliyar dam is on the Aliyar river below the Valparai ghat. The viewpoint is beside the ghat road and has a paved approach. The reservoir is a working irrigation source, not a swimming area.",
+      "ta": "ஆழியார் அணை வால்பாறை மலைச் சாலைக்குக் கீழே ஆழியார் ஆற்றில் உள்ளது. காட்சி முனை மலைச் சாலையோரம்; தார் சாலை வசதி உண்டு. நீர்த்தேக்கம் பாசனத்திற்கானது; நீந்தும் இடம் அல்ல."
+    },
+    "lore": {
+      "en": "Older residents recall the valley before the dam, when the river ran in a narrower channel below the present road.",
+      "ta": "அணைக்கு முன் ஆறு தற்போதைய சாலைக்குக் கீழே குறுகலான வழியில் ஓடியதாகப் பழைய குடியிருப்பாளர்கள் நினைவு கூர்கிறார்கள்."
+    },
+    "gettingThere": {
+      "en": "On the Pollachi–Valparai road, about 3 km after Aliyar town. Park only in the marked shoulder; the ghat traffic does not slow for stopped cars.",
+      "ta": "பொள்ளாச்சி–வால்பாறை சாலையில், ஆழியார் நகரத்திற்குப் பிறகு சுமார் 3 கி.மீ. குறிக்கப்பட்ட ஓரத்தில் மட்டும் நிறுத்துங்கள்; மலைச் சாலை வாகனங்கள் நிற்கும் கார்களுக்காக வேகத்தைக் குறைக்காது."
+    },
+    "practical": {
+      "en": "The viewpoint is open through the year, but the reservoir is most dramatic in the monsoon. The road can be misty after 16:00. No facilities at the viewpoint.",
+      "ta": "காட்சி முனை ஆண்டு முழுவதும் திறந்திருக்கும்; பருவமழையில் நீர்த்தேக்கம் மிகத் தெளிவாகத் தெரியும். 16:00க்குப் பிறகு சாலையில் மூடுபனி இருக்கலாம். காட்சி முனையில் வசதிகள் இல்லை."
+    }
+  },
+  "facets": [
+    "WATER",
+    "NATURE"
+  ],
+  "accessStatus": "SEASONAL",
+  "accessPoint": {
+    "lon": 76.9602,
+    "lat": 10.4778
+  },
+  "accessPointLabel": {
+    "en": "Roadside viewpoint on the Valparai ghat road",
+    "ta": "வால்பாறை மலைச் சாலையில் உள்ள சாலையோரக் காட்சி முனை"
+  },
+  "safetyClass": "MODERATE",
+  "culturalStatus": "SECULAR",
+  "confidence": "SOURCED",
+  "lastVerifiedAt": "2026-10-01",
+  "sources": [
+    {
+      "id": "f811df79-bef0-475c-b50a-90de2d35c389",
+      "grade": "A",
+      "kind": "government",
+      "title": "Tamil Nadu Tourism — Aliyar",
+      "url": "https://tamilnadutourism.tn.gov.in/destinations/aliyar",
+      "retrievedAt": "2026-09-28",
+      "notes": "Dam location and irrigation purpose."
+    },
+    {
+      "id": "dd51002d-ef27-43fa-ace2-f6538da43206",
+      "grade": "C",
+      "kind": "guidebook",
+      "title": "Anaimalai foothills road guide",
+      "url": null,
+      "retrievedAt": "2026-09-15",
+      "notes": "Viewpoint access and parking note."
+    }
+  ],
+  "claims": [
+    {
+      "id": "1709646a-b17b-450c-b0f8-821cd49defd0",
+      "section": "documented",
+      "statement": {
+        "en": "The reservoir is a working irrigation source.",
+        "ta": "நீர்த்தேக்கம் பாசனத்திற்கானது."
+      },
+      "sourceId": "f811df79-bef0-475c-b50a-90de2d35c389",
+      "isFolklore": false
+    },
+    {
+      "id": "7bf60968-9067-4af5-a7ec-98b9ce9006dc",
+      "section": "access",
+      "statement": {
+        "en": "The viewpoint is reached from the ghat road shoulder.",
+        "ta": "காட்சி முனையை மலைச் சாலை ஓரத்திலிருந்து அடையலாம்."
+      },
+      "sourceId": "dd51002d-ef27-43fa-ace2-f6538da43206",
+      "isFolklore": false
+    },
+    {
+      "id": "8616d731-c12a-4d54-8b7c-635f44ebafbb",
+      "section": "lore",
+      "statement": {
+        "en": "Older residents recall a narrower river channel before the dam.",
+        "ta": "அணைக்கு முன் ஆறு குறுகலான வழியில் ஓடியதாகப் பழைய குடியிருப்பாளர்கள் நினைவு கூர்கிறார்கள்."
+      },
+      "sourceId": null,
+      "isFolklore": true
+    }
+  ],
+  "images": [
+    {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f5/Aliyar-Dam-TopView.jpg/1280px-Aliyar-Dam-TopView.jpg",
+      "width": 1280,
+      "height": 467,
+      "license": "CC BY-SA 3.0",
+      "attribution": "K.Mohan Raj",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Aliyar-Dam-TopView.jpg"
+    },
+    {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b5/Aliyar_Dam_Reservoir.jpg/1280px-Aliyar_Dam_Reservoir.jpg",
+      "width": 1280,
+      "height": 960,
+      "license": "CC BY-SA 4.0",
+      "attribution": "Faizvvk",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Aliyar_Dam_Reservoir.jpg"
+    }
+  ]
+}

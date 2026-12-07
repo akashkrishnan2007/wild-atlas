@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import { ServiceWorkerRegister } from '@/components/system/ServiceWorkerRegister';
 
 const siteUrl =
   process.env.NEXT_PUBLIC_SITE_URL ||
@@ -72,6 +73,7 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
       </head>
       <body className="min-h-screen bg-[#faf8f4] text-[#181917] selection:bg-[#e1ede7] selection:text-[#153e31]">
+        <ServiceWorkerRegister />
         {children}
       </body>
     </html>

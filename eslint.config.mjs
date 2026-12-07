@@ -15,12 +15,21 @@ const eslintConfig = [
     ignores: [
       "node_modules/**",
       ".next/**",
+      ".next-build/**",
       ".open-next/**",
       ".wrangler/**",
+      ".firecrawl/**",
+      ".vercel/**",
       "out/**",
       "build/**",
+      "public/**",
       "next-env.d.ts",
       "lib/scout/**",
+      // Legacy one-off local scripts, kept for reference, not part of the app.
+      "run-migrate.js",
+      "test-db.js",
+      "list-tables.js",
+      "playwright-test/**",
     ],
   },
   {

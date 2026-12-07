@@ -1,0 +1,126 @@
+import { definePlace } from '../define';
+
+export const nallamudiViewpoint = definePlace({
+  slug: 'nallamudi-viewpoint',
+  name: { en: 'Nallamudi Viewpoint (Nallamudi Poonjolai)', ta: 'நல்லமுடி பார்வை புள்ளி (நல்லமுடி பூஞ்சோலை)' },
+  nameVariants: ['Nallamudi Poonjolai', 'Nallamudi View Point Valparai', 'நல்லமுடி பூஞ்சோலை வல்பாரை'],
+  summary: {
+    en: 'A spectacular vantage point in Valparai tea estates offering panoramic views of the Anamalai hills and grasslands.',
+    ta: 'வல்பாரை தேயிலை நிலங்களில் ஒரு அழகான பார்வை புள்ளி, ஆனமலை மலைவரைகள் மற்றும் புல் நிலங்களின் ப্যানோரமிக் காட்சிகளை அளிக்கிறது.',
+  },
+  story: {
+    en: 'Nallamudi Viewpoint, also known as Nallamudi Poonjolai, is a spectacular vantage point located in the Nallamudi Tea Estate in Valparai. Situated 15 km from Valparai Bus Station, it offers breathtaking panoramic views of the Anamalai hills, grasslands, and tea plantations. The viewpoint is especially beautiful during sunrise and sunset when the light plays across the rolling hills. It\'s a popular spot for photography and nature appreciation.',
+    ta: 'நல்லமுடி பார்வை புள்ளி, நல்லமுடி பூஞ்சோலையாகவும் அழைக்கப்படும், வல்பாரையில் நல்லமுடி தேயிலை நிலத்தில் அமைந்த ஒரு அழகான பார்வை புள்ளியாகும். வல்பாரை பேருந்து நிலையமிலிருந்து 15 கி.மீ தூரத்தில் உள்ளது, ஆனமலை மலைவரைகள், புல் நிலங்கள், மற்றும் தேயிலை தோட்டங்களின் அழகான ப্যানோரமிக் காட்சிகளை அளிக்கிறது. இந்த பார்வை புள்ளி சூரிய உதயம் மற்றும் அஸ்தமனத்தின்போது மանրமாக அழகாகும், ஒளி அலைந்து மலைவரைகளில் விளையாட்டு చేస్తும். இது ஒளிப்பதிவு மற்றும் இயற்கை நெறிப்புணர்வுக்குப் பிரபலமான இடமாகும்.',
+  },
+  body: {
+    documented: {
+      en: 'Located in Nallamudi Tea Estate, 15 km from Valparai Bus Station. Panoramic views of Anamalai hills, grasslands, and tea plantations. Popular for sunrise/sunset photography. Accessible by vehicle via estate roads.',
+      ta: 'நல்லமுடி தேயிலை நிலத்தில், வல்பாரை பேருந்து நிலையமிலிருந்து 15 கி.மீ தூரத்தில் அமைந்துள்ளது. ஆனமலை மலைவரைகள், புல் நிலங்கள், மற்றும் தேயிலை தோட்டங்களின் ப্যানோரமிக் காட்சிகள். சூரிய உதயம்/அஸ்தமனம் ஒளிப்பதிவுக்குப் பிரபலம். நிலத்தோற்றம் சாலைகள் வழியாக வாகன அணுகல்.',
+    },
+    lore: {
+      en: 'The viewpoint offers one of the best panoramic vistas in the Valparai range, especially during monsoon when clouds drift below.',
+      ta: 'பார்வை புள்ளி வல்பாரை மலைப்பகுதியில் சிறந்த ப্যানோரமிக் காட்சிகளில் ஒன்றை அளிக்கிறது, குறிப்பாக பருவமழையில் முகில்கள் கீழே விடும்போது.',
+    },
+    gettingThere: {
+      en: 'From Coimbatore to Valparai (100 km, 3 hours), then 15 km via Valparai estate roads to Nallamudi Tea Estate. Road passes through tea plantations; drive slowly.',
+      ta: 'கோயம்பத்தூர일부터 வல்பாரை (100 கி.மீ, 3 மணி நேரம்), பின்னர் வல்பாரை நிலத்தோற்றம் சாலைகள் வழியாக 15 கி.மீ நல்லமுடி தேயிலை நிலத்திற்கு. சாலை தேயிலை தோட்டங்களுக்குள் கடக்கிறது; மெதுவாக ஓட்டுங்கள்.',
+    },
+    practical: {
+      en: 'Best at sunrise (5:30–6:30) or sunset (17:30–18:30). Carry warm clothes; windy at the viewpoint. No facilities at the point; carry water and snacks. Camera recommended.',
+      ta: 'சூரிய உதயம் (5:30–6:30) அல்லது அஸ்தமனம் (17:30–18:30) சிறந்தது. ചൂടான உடைகள் எடுத்துச் செல்லுங்கள்; பார்வை புள்ளியில் காற்று வீசும். புள்ளியில் வசதிகள் இல்லை; தண்ணீர் மற்றும் சிறு உணவு எடுத்துச் செல்லுங்கள். கேமரா பரிந்துரைக்கப்படுகிறது.',
+    },
+  },
+  facets: ['NATURE'],
+  accessStatus: 'OPEN',
+  seasonStartMonth: 6,
+  seasonEndMonth: 1,
+  accessOpens: '05:30',
+  accessCloses: '18:30',
+  closedDays: null,
+  permitRequired: false,
+  permitNote: null,
+  nightDrivingBanned: true,
+  safetyClass: 'LOW',
+  culturalStatus: 'SECULAR',
+  carryingCapacityNote: {
+    en: 'Open area; self-regulated visitor flow',
+    ta: 'வெளி பகுதி; தன்னிர்வாக பார்வையாளர் 하얀',
+  },
+  location: { lon: 76.7456, lat: 10.3789 },
+  accessPoint: { lon: 76.7478, lat: 10.3812 },
+  accessPointLabel: {
+    en: 'Nallamudi Tea Estate entrance, estate road to viewpoint',
+    ta: 'நல்லமுடி தேயிலை நிலம் நுழைவு, நிலத்தோற்றம் சாலை பார்வை புள்ளிக்கு',
+  },
+  lastMile: {
+    surface: 'PAVED',
+    km: 2.0,
+    minutes: 12,
+    note: {
+      en: 'Estate paved road to viewpoint parking; short walk to edge.',
+      ta: 'நிலத்தோற்றம் தாராளப்பட்ட சாலை பார்வை புள்ளி parking-க்கு; முனை வரை சிறு நடை.',
+    },
+  },
+  sources: [
+    {
+      key: 'valparai-municipality',
+      grade: 'A',
+      kind: 'government',
+      title: 'Valparai Municipality — Places of Interest',
+      url: 'https://www.tnurbantree.tn.gov.in/valparai/places-of-interest/',
+      retrievedAt: '2026-12-06',
+      notes: 'Details Nallamudi Viewpoint (Nallamudi Poonjolai) at 15 km from Valparai Bus Station with panoramic views.',
+    },
+    {
+      key: 'tn-tourism-valparai',
+      grade: 'A',
+      kind: 'government',
+      title: 'Tamil Nadu Tourism — Valparai Hill Station',
+      url: 'https://www.tamilnadutourism.tn.gov.in/destinations/valparai-hill-station',
+      retrievedAt: '2026-12-06',
+      notes: 'Lists Nallamudi Viewpoint as a landmark in Valparai.',
+    },
+  ],
+  claims: [
+    {
+      section: 'documented',
+      en: 'Valparai Municipality details Nallamudi Viewpoint at 15 km from Valparai Bus Station with panoramic views.',
+      ta: 'வல்பாரை மாநகராட்சி நல்லமுடி பார்வை புள்ளியை வல்பாரை பேருந்து நிலையமிலிருந்து 15 கி.மீ, ப्यानோரமிக் காட்சிகளோடு விவரிக்கிறது.',
+      sourceKey: 'valparai-municipality',
+      isFolklore: false,
+    },
+    {
+      section: 'documented',
+      en: 'Tamil Nadu Tourism lists Nallamudi Viewpoint as a landmark in Valparai.',
+      ta: 'தமிழ்நாடு சுற்றுலாத் துறை நல்லமுடி பார்வை புள்ளியை வல்பாரையில் ஒரு இலக்குகளாக பட்டியலிடுகிறது.',
+      sourceKey: 'tn-tourism-valparai',
+      isFolklore: false,
+    },
+    {
+      section: 'access',
+      en: 'From Coimbatore to Valparai (100 km), then 15 km via estate roads to Nallamudi Tea Estate. Road passes through tea plantations; drive slowly.',
+      ta: 'கோயம்பத்தூர일부터 வல்பாரை (100 கி.மீ), பின்னர் நிலத்தோற்றம் சாலைகள் வழியாக 15 கி.மீ நல்லமுடி தேயிலை நிலத்திற்கு. சாலை தேயிலை தோட்டங்களுக்குள் கடக்கிறது; மெதுவாக ஓட்டுங்கள்.',
+      sourceKey: 'valparai-municipality',
+      isFolklore: false,
+    },
+  ],
+  images: [
+    {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7b/Nallamudi_Viewpoint.jpg/1280px-Nallamudi_Viewpoint.jpg',
+      width: 1280,
+      height: 960,
+      license: 'CC BY-SA 4.0',
+      attribution: 'Wikimedia Commons',
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Nallamudi_Viewpoint.jpg',
+    },
+  ],
+  confidence: 'SOURCED',
+  narrativeScore: 0.64,
+  obscurityScore: 0.68,
+  risingScore: 0.32,
+  publishSiteCoordinates: true,
+  authoredBy: 'human:content-team',
+  reviewedBy: 'human:editorial-team',
+  tamilReviewedBy: 'human:tamil-editorial',
+  lastVerifiedAt: '2026-12-06',
+});

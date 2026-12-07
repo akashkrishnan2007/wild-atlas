@@ -32,7 +32,7 @@ export function AccessBadge({
   const statusKey = String(status);
   let label: string;
   if (statusKey === 'EXPLORATION') {
-    label = lang === 'ta' ? 'غامض' : 'EXPLORATION';
+    label = lang === 'ta' ? 'ஆய்வு' : 'EXPLORATION';
   } else if (statusKey === 'UNKNOWN') {
     label = lang === 'ta'
       ? 'தெரியவில்லை'

@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
 import { MapCanvas, type SocialMediaPin } from '@/components/map/MapCanvas';
 import { SocialMediaPreviewCard } from '@/components/map/SocialMediaPreviewCard';
+import { SpotProbePanel } from '@/components/map/SpotProbePanel';
 import { SearchOverlay } from '@/components/search/SearchOverlay';
 import { FilterModal } from '@/components/filters/FilterModal';
 import { PreviewCard } from '@/components/place/PreviewCard';
@@ -118,6 +119,11 @@ export function MapHomeClient() {
   const [outOfRegionMsg, setOutOfRegionMsg] = useState<string | null>(null);
 
   const [selectedPlace, setSelectedPlace] = useState<PlaceCard | null>(null);
+  const [probeTarget, setProbeTarget] = useState<{
+    lat: number;
+    lon: number;
+    name?: string | null;
+  } | null>(null);
   const [selectedSocialSpot, setSelectedSocialSpot] = useState<{
     id: string;
     slug: string;
@@ -343,7 +349,7 @@ export function MapHomeClient() {
       }
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : 'Unable to load verified places right now.',
+        err instanceof Error ? err.message : 'Unable to load published dossiers right now.',
       );
     } finally {
       setIsLoading(false);
@@ -817,8 +823,19 @@ export function MapHomeClient() {
     }
   }, [searchParams, places]);
 
+  const handleMapProbe = useCallback(
+    (point: { lat: number; lon: number }, name?: string | null) => {
+      setSelectedPlace(null);
+      setSelectedSocialSpot(null);
+      setSelectedMediaPin(null);
+      setProbeTarget({ lat: point.lat, lon: point.lon, name: name ?? null });
+    },
+    [],
+  );
+
   const handlePinClick = useCallback(
     (properties: PlaceGeoJSONProperties) => {
+      setProbeTarget(null);
       // A social media pin opens a media-only preview card for that exact
       // video/reel/short; no place details or other posts appear in it.
       if (properties.mediaUrl) {
@@ -1565,8 +1582,8 @@ export function MapHomeClient() {
                   <span className="size-[8px] rounded-full bg-[#153e31]" />
                   <h1 className="font-display text-[19px] font-semibold tracking-[-0.015em] text-[#181917] tabular-nums">
                     {language === 'ta'
-                      ? `${places.length} சரிபார்க்கப்பட்ட இடங்கள்`
-                      : `${places.length} verified places`}
+                      ? `${places.length} வெளியிடப்பட்ட ஆவணங்கள்`
+                      : `${places.length} published dossiers`}
                   </h1>
                 </div>
                 <span className="font-mono text-[10px] font-medium uppercase px-2.5 py-1 bg-[#f2efe9] border border-[#e6e1d8] rounded-full text-[#525650]">
@@ -1587,14 +1604,14 @@ export function MapHomeClient() {
                       : `Within ${activeWithinMinutes} min drive perimeter of ${activeTownObj.name.en}`
                     : language === 'ta'
                       ? 'கோயம்புத்தூர் மாவட்டம் மற்றும் 60 கி.மீ சுற்றளவு'
-                      : 'Coimbatore District & 60 km verified perimeter'}
+                      : 'Coimbatore District & 60 km sourced perimeter'}
               </p>
 
               <div className="mt-2 flex items-center justify-between text-[11px] text-[#7d8179]">
                 <span className="tabular-nums">
                   {language === 'ta'
-                    ? `சரிபார்ப்பு ${latestVerifiedDate}`
-                    : `Audited ${latestVerifiedDate}`}
+                    ? `ஆதார மதிப்பாய்வு ${latestVerifiedDate}`
+                    : `Last source review ${latestVerifiedDate}`}
                 </span>
               </div>
 
@@ -1676,7 +1693,7 @@ export function MapHomeClient() {
                   <p className="text-[14px] font-medium text-[#181917]">
                     {language === 'ta'
                       ? 'பொருந்தும் இடங்கள் இல்லை. நேரத்தை அதிகரிக்கவும்.'
-                      : 'No verified places match. Try a wider reach or another base town.'}
+                      : 'No published dossiers match. Try a wider reach or another base town.'}
                   </p>
                   <button
                     type="button"
@@ -1727,7 +1744,7 @@ export function MapHomeClient() {
                       ? { label: language === 'ta' ? 'பகுதி சரிபார்ப்பு' : 'PARTIAL', cls: 'border-[#e8d5a8] bg-[#fbf5e6] text-[#7c530e]' }
                       : item.verificationStatus === 'UNVERIFIED'
                         ? { label: language === 'ta' ? 'சரிபார்க்கப்படாதது' : 'UNVERIFIED', cls: 'border-[#e4c3bc] bg-[#f9ece9] text-[#8e2c1b]' }
-                        : { label: language === 'ta' ? 'சரிபார்க்கப்பட்டது' : 'VERIFIED', cls: 'border-[#b9d6c8] bg-[#e1ede7] text-[#153e31]' };
+                        : { label: language === 'ta' ? 'ஆதாரம் பெற்றது' : 'SOURCED', cls: 'border-[#b9d6c8] bg-[#e1ede7] text-[#153e31]' };
 
                   const handleClick = () => {
                     setSelectedMediaPin(null);
@@ -1975,6 +1992,18 @@ export function MapHomeClient() {
                           <button
                             type="button"
                             onClick={() =>
+                              handleMapProbe(
+                                { lat: mapCenter[1], lon: mapCenter[0] },
+                                spot.name,
+                              )
+                            }
+                            className="px-2 py-1 rounded-[6px] border border-[#e87947]/50 bg-[#fff4f0] hover:bg-[#ffe7de] font-mono text-[9px] font-semibold uppercase text-[#7b3f2a] cursor-pointer transition-colors"
+                          >
+                            {language === 'ta' ? 'ஆதாரம் தேடு' : 'Probe sources'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
                               setSelectedUnverifiedName(isCrawlOpen ? null : spot.name)
                             }
                             className="px-2 py-1 rounded-[6px] border border-[#153e31]/30 bg-white hover:bg-[#e1ede7] font-mono text-[9px] font-semibold uppercase text-[#153e31] cursor-pointer transition-colors"
@@ -2011,7 +2040,7 @@ export function MapHomeClient() {
             {/* Bottom Coverage Bar */}
             <div className="px-5 py-3 bg-[#eae6de]/75 border-t border-[#e6e1d8] flex items-center justify-between font-mono text-[11px]">
               <span className="text-[#525650] tabular-nums">
-                VERIFIED RECORDS: {places.length}
+                PUBLISHED DOSSIERS: {places.length}
                 {socialCards.length > 0 ? ` · SOCIAL: ${socialCards.length}` : ''}
               </span>
               <Link
@@ -2033,6 +2062,8 @@ export function MapHomeClient() {
               hull={hull}
               variant={mapMode}
               onPlaceClick={handlePinClick}
+              onMapClick={handleMapProbe}
+              probePoint={probeTarget}
               onUseLocationClick={() => setIsLocationModalOpen(true)}
               userLocation={userPosition}
               nearbyRadiusM={nearbyActive ? nearbyRadiusM : null}
@@ -2053,7 +2084,7 @@ export function MapHomeClient() {
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="size-[8px] rounded-full bg-[#153e31] shrink-0" />
-                  <span>Audited Field Site (OPEN)</span>
+                  <span>Sourced dossier (OPEN)</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="size-[8px] rounded-full bg-[#c98212] shrink-0" />
@@ -2062,6 +2093,10 @@ export function MapHomeClient() {
                 <div className="flex items-center gap-2">
                   <span className="w-3 border-t border-dashed border-[#153e31] shrink-0" />
                   <span>Transit Isocline ({activeWithinMinutes}m)</span>
+                </div>
+                <div className="flex items-center gap-2 border-t border-[#e6e1d8] pt-1.5 mt-1">
+                  <span className="size-[8px] rounded-full bg-[#e87947] shrink-0" />
+                  <span>Tap bare map → field probe</span>
                 </div>
                 {userPosition && (
                   <>
@@ -2079,6 +2114,15 @@ export function MapHomeClient() {
                 )}
               </div>
             </div>
+
+            {probeTarget && (
+              <SpotProbePanel
+                point={{ lat: probeTarget.lat, lon: probeTarget.lon }}
+                name={probeTarget.name}
+                language={language}
+                onClose={() => setProbeTarget(null)}
+              />
+            )}
 
             {/* Media-only preview card: exactly one Instagram/Facebook/YouTube
                  post for the social pin that was clicked. No other items are

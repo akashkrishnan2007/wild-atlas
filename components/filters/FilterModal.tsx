@@ -245,8 +245,8 @@ export function FilterModal({
             {matrixUnavailable && (
               <p className="mt-2 text-[12px] text-[#8e2c1b]">
                 {language === 'ta'
-                  ? 'இந்த நகரத்திற்கான பயண நேரம் இன்னும் சரிபார்க்கப்படவில்லை.'
-                  : 'Drive times for this town are not verified yet.'}
+                  ? 'இந்த நகரத்திற்கான பயண நேரம் இன்னும் கணக்கிடப்படவில்லை.'
+                  : 'Drive times for this town are not computed yet.'}
               </p>
             )}
           </section>
@@ -353,8 +353,8 @@ export function FilterModal({
               </div>
               <p className="text-[12.5px] leading-[1.5] text-[#525650]">
                 {language === 'ta'
-                  ? 'கோயம்புத்தூர் மாவட்டம் மற்றும் 60 கி.மீ சுற்றளவில் உள்ள சரிபார்க்கப்பட்ட இடங்கள் மட்டுமே காண்பிக்கப்படும்.'
-                  : 'Filtered records include verified gazetteer sites, reserve forest fringes, and water bodies within the Coimbatore 60 km corridor.'}
+                  ? 'கோயம்புத்தூர் மாவட்டம் மற்றும் 60 கி.மீ சுற்றளவில் வெளியிடப்பட்ட ஆவணங்கள் மட்டுமே காண்பிக்கப்படும்.'
+                  : 'Only published Wild Atlas dossiers inside the Coimbatore 60 km perimeter appear here. The map does not list every possible place.'}
               </p>
             </div>
           </div>

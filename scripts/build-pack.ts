@@ -14,16 +14,23 @@ const corridorArg = args.find((arg) => arg.startsWith('--corridor='))?.split('='
 const versionArg = args.find((arg) => arg.startsWith('--version='))?.split('=')[1] ?? null;
 const dryRun = args.includes('--dry-run');
 const skipTiles = args.includes('--skip-tiles');
+// Writes a complete pack (dossier JSON, matrix, manifest) to public/packs
+// instead of R2, so `GET /api/trip/{corridor}/pack` works for local demos,
+// CI builds and the public beta without cloud credentials.
+const local = args.includes('--local');
 
 if (!corridorArg || !isCorridorSlug(corridorArg)) {
-  console.error('Usage: npx tsx scripts/build-pack.ts --corridor=<slug> [--version=<ver>] [--dry-run] [--skip-tiles]');
+  console.error(
+    'Usage: npx tsx scripts/build-pack.ts --corridor=<slug> [--version=<ver>] [--dry-run] [--skip-tiles] [--local]',
+  );
   process.exitCode = 1;
 }
 
 const corridor = CORRIDOR_BY_SLUG[corridorArg!];
 const version = versionArg ?? new Date().toISOString().slice(0, 10).replace(/-/g, '.');
-const baseUrl = packPublicBaseUrl();
+const baseUrl = local ? '' : packPublicBaseUrl();
 const publicDir = path.join(process.cwd(), 'public', 'packs', corridorArg!);
+const localUrl = (file: string): string => `/packs/${corridorArg}/${file}`;
 
 type PlaceInCorridor = {
   slug: string;
@@ -59,10 +66,14 @@ const toRows = <T>(result: unknown): T[] => {
 };
 
 const main = async (): Promise<void> => {
-  if (!r2Configured() && !dryRun) {
-    console.error('R2 credentials not configured; use --dry-run or set R2_* env vars.');
+  if (!local && !r2Configured() && !dryRun) {
+    console.error(
+      'R2 credentials not configured; use --local, --dry-run, or set R2_* env vars.',
+    );
     process.exitCode = 1;
+    return;
   }
+  if (local) await fs.mkdir(publicDir, { recursive: true });
 
   const job = await startJobRun(`build-pack:${corridorArg}`);
 
@@ -211,9 +222,13 @@ const main = async (): Promise<void> => {
 
       const buffer = Buffer.from(JSON.stringify(json, null, 2), 'utf8');
       const sha256 = createHash('sha256').update(buffer).digest('hex');
-      const jsonUrl = `${baseUrl}/${version}/${corridorArg}/${place.slug}.json`;
+      const jsonUrl = local
+        ? localUrl(`${place.slug}.json`)
+        : `${baseUrl}/${version}/${corridorArg}/${place.slug}.json`;
 
-      if (!dryRun) {
+      if (local) {
+        await fs.writeFile(path.join(publicDir, `${place.slug}.json`), buffer);
+      } else if (!dryRun) {
         await putObject(`${version}/${corridorArg}/${place.slug}.json`, buffer, 'application/json');
       }
 
@@ -245,12 +260,8 @@ const main = async (): Promise<void> => {
       FROM place_town pt
       JOIN place p ON p.id = pt.place_id
       JOIN town t ON t.id = pt.town_id
-      WHERE p.slug IN (${places.map((place) => place.slug).join(',')})
-        AND t.stay_count >= 3
-        AND t.services @> ARRAY['FUEL']::text[]
-        AND t.road_in IN ('PAVED', 'GHAT')
-        AND t.last_verified_at >= current_date - 180
-      ORDER BY pt.computed_at DESC
+      WHERE p.slug = ANY(${places.map((place) => place.slug)})
+      ORDER BY p.slug ASC, pt.drive_minutes ASC
     `;
 
     // 4. Extract PMTiles if not skipped
@@ -258,7 +269,7 @@ const main = async (): Promise<void> => {
     const tilesKey = `${version}/${corridorArg}/tiles.pmtiles`;
     const localTilesPath = path.join(publicDir, 'tiles.pmtiles');
 
-    if (!skipTiles && !dryRun) {
+    if (!skipTiles && !dryRun && !local) {
       try {
         console.log('Extracting PMTiles...');
         const bboxStr = corridor.bbox.join(',');
@@ -290,9 +301,11 @@ const main = async (): Promise<void> => {
     // 5. Matrix info
     const matrixBuffer = Buffer.from(JSON.stringify(matrixRows, null, 2), 'utf8');
     const matrixKey = `${version}/${corridorArg}/matrix.json`;
-    const matrixUrl = `${baseUrl}/${matrixKey}`;
+    const matrixUrl = local ? localUrl('matrix.json') : `${baseUrl}/${matrixKey}`;
 
-    if (!dryRun) {
+    if (local) {
+      await fs.writeFile(path.join(publicDir, 'matrix.json'), matrixBuffer);
+    } else if (!dryRun) {
       await putObject(matrixKey, matrixBuffer, 'application/json');
     }
 
@@ -316,9 +329,11 @@ const main = async (): Promise<void> => {
     // Assert no location key in manifest
     const manifestBuffer = Buffer.from(JSON.stringify(manifest, null, 2), 'utf8');
     const manifestKey = `${version}/${corridorArg}/manifest.json`;
-    const manifestUrl = `${baseUrl}/${manifestKey}`;
+    const manifestUrl = local ? localUrl('manifest.json') : `${baseUrl}/${manifestKey}`;
 
-    if (!dryRun) {
+    if (local) {
+      await fs.writeFile(path.join(publicDir, 'manifest.json'), manifestBuffer);
+    } else if (!dryRun) {
       await putObject(manifestKey, manifestBuffer, 'application/json', 'public, max-age=60, must-revalidate');
     }
 

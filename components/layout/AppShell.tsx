@@ -8,7 +8,7 @@ import { getCachedPacks } from '@/lib/offline-pack';
 
 interface AppShellProps {
   children: React.ReactNode;
-  activeNav?: 'map' | 'search' | 'saved' | 'trip-pack' | 'method' | 'settings';
+  activeNav?: 'home' | 'map' | 'search' | 'saved' | 'trip-pack' | 'method' | 'settings';
   showOfflineBanner?: boolean;
   offlineBannerSubtitle?: string;
   hideFooter?: boolean;
@@ -72,8 +72,10 @@ export function AppShell({
 
   const resolvedActive =
     activeNav ??
-    (pathname === '/' || pathname.startsWith('/map')
-      ? 'map'
+    (pathname === '/'
+      ? 'home'
+      : pathname.startsWith('/map')
+        ? 'map'
       : pathname.startsWith('/search')
         ? 'search'
         : pathname.startsWith('/saved')
@@ -87,9 +89,9 @@ export function AppShell({
                 : undefined);
 
   const navItems: Array<{ key: NonNullable<AppShellProps['activeNav']>; href: string; label: string }> = [
-    { key: 'map', href: '/map', label: 'MAP' },
+    { key: 'home', href: '/', label: 'HOME' },
+    { key: 'map', href: '/map', label: 'ATLAS' },
     { key: 'search', href: '/search', label: 'SEARCH' },
-    { key: 'saved', href: '/saved', label: 'SAVED' },
     { key: 'trip-pack', href: '/trip-pack', label: 'TRIP PACK' },
     { key: 'method', href: '/method', label: 'METHOD' },
     { key: 'settings', href: '/settings', label: 'SETTINGS' },
@@ -151,6 +153,8 @@ export function AppShell({
                     key={item.key}
                     href={item.href}
                     className={`px-2.5 py-1.5 rounded-[8px] text-[11px] md:text-[12px] tracking-[0.04em] uppercase whitespace-nowrap transition-all duration-200 atlas-ease no-underline ${
+                      ['search', 'trip-pack', 'settings'].includes(item.key) ? 'hidden lg:inline-flex' : 'inline-flex'
+                    } ${
                       isActive
                         ? 'bg-[#e1ede7] text-[#153e31] font-semibold'
                         : 'text-[#41453f] font-medium hover:bg-[#f2efe9] hover:text-[#153e31]'
@@ -186,8 +190,8 @@ export function AppShell({
             {/* Telegram / Device Profile Button */}
             <Link
               href="/settings/telegram"
-              title={language === 'ta' ? 'டெலிகிரàm இணைப்பு' : 'Link Telegram'}
-              aria-label={language === 'ta' ? 'டெலிகிரàm இணைப்பு' : 'Link Telegram'}
+              title={language === 'ta' ? 'டெலிகிராம் இணைப்பு' : 'Link Telegram'}
+              aria-label={language === 'ta' ? 'டெலிகிராம் இணைப்பு' : 'Link Telegram'}
               className="size-[36px] rounded-full bg-[#153e31] hover:bg-[#0e2c22] flex items-center justify-center shrink-0 transition-all duration-200 atlas-ease atlas-shadow-sm hover:scale-[1.03]"
             >
               <img
@@ -223,8 +227,8 @@ export function AppShell({
               {offlineBannerSubtitle ??
                 cachedLabel ??
                 (language === 'ta'
-                  ? 'இணையமில்லை — சேமித்த பயணத் தொகுப்பு காட்டுகிறது.'
-                  : 'Offline — showing your saved trip pack.')}
+                  ? 'இணையமில்லை — சேமித்த தொகுப்பு இல்லை.'
+                  : 'Offline — no cached pack detected.')}
             </div>
           </div>
         </div>
@@ -251,9 +255,15 @@ export function AppShell({
               <span>•</span>
               <span>GEOID: IN-TN-CBE</span>
             </div>
-            <div className="flex items-center gap-6">
-              <span className="font-tamil">பத�� மற்றும் ஆய்வு ஆவணம்</span>
-              <span>AUDITED 2026</span>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <Link href="/plans" className="text-[#153e31] no-underline hover:underline">
+                PLANS
+              </Link>
+              <Link href="/privacy" className="text-[#153e31] no-underline hover:underline">
+                PRIVACY
+              </Link>
+              <span className="font-tamil">பதிவு மற்றும் ஆய்வு ஆவணம்</span>
+              <span>SOURCED · DESK REVIEW</span>
             </div>
           </div>
         </footer>

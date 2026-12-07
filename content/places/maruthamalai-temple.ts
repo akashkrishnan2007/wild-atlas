@@ -1,0 +1,126 @@
+import { definePlace } from '../define';
+
+export const maruthamalaiTemple = definePlace({
+  slug: 'maruthamalai-temple',
+  name: { en: 'Maruthamalai Murugan Temple', ta: 'மருதமலை முருகன் கோயில்' },
+  nameVariants: ['Arulmigu Subramaniyaswamy Temple Maruthamalai', 'Marudhamalai', 'அருள்மிகு சுப்பிரமணியசுவாமி கோயில் மருதமலை'],
+  summary: {
+    en: 'A historic hill temple dedicated to Lord Murugan, 15 km west of Coimbatore, with panoramic Western Ghats views.',
+    ta: 'கோயம்பத்தூரில் இருந்து 15 கி.மீ மேற்கில் அமைந்த இந்தப்ரபலமான மலைக்கோயில், முருகன் பேராரன் அர்ப்பணிக்கப்பட்டுள்ளது, மேற்குத் தொடர்ச்சி மலைப்பகுதியின் ப্যানோரமிக் காட்சிகளுடன்.',
+  },
+  story: {
+    en: 'Maruthamalai Murugan Temple is a renowned 12th-century hill temple nestled in the Western Ghats, 15 km west of Coimbatore. Dedicated to Lord Murugan (Subramaniyaswamy), the temple sits on a granite hill and offers stunning views of the surrounding ranges. The temple\'s architecture, peaceful atmosphere, and scenic backdrop make it a major pilgrimage and tourist destination. The climb involves steps and a paved road; both walking and vehicle access are available.',
+    ta: 'மருதமலை முருகன் கோயில் மேற்குத் தொடர்ச்சி மலைப்பகுதியில் அதிர்ச்சியில் படுக்கிறது, கோயம்பத்தூரில் இருந்து 15 கி.மீ மேற்கில் அமைந்த 12-ஆம் நூற்றாண்டு மலைக்கோயில். முருகன் (சுப்பிரமணியசுவாமி) பேராரன் அர்ப்பணிக்கப்பட்டுள்ளது, கோயில் ஒரு சிங்கரக்கல் மலையில் அமைந்துள்ளது, சுற்றுப்புற மலைவரைகளின் அழகான காட்சிகளை வழங்குகிறது. கோயில் கட்டிடக்கலை, அமைதியாக மாறும் விதிமுறை, மற்றும் காட்சி பின்னணி இதை ஒரு முக்கிய பரிசாத்திரம் மற்றும் சுற்றுலா இணையாக மாற்றுகின்றன. ஏறுதல் படிகளும், தாராளப்பட்ட சாலையும் உள்ளன; நடந்து செல்லவும் மற்றும் வாகன அணுகலும் கிடைக்கும்.',
+  },
+  body: {
+    documented: {
+      en: 'Located 15 km west of Coimbatore on Maruthamalai hill. 12th-century temple dedicated to Lord Subramaniyaswamy (Murugan). Access via paved road (vehicles allowed) or 800+ steps. Temple timings: 6:00–13:00 and 15:00–21:00. Best time to visit: November–March.',
+      ta: 'கோயம்பத்தூரில் இருந்து 15 கி.மீ மேற்கில் மருதமலை மலையில் அமைந்துள்ளது. 12-ஆம் நூற்றாண்டு கோயில், முருகன் (சுப்பிரமணியசுவாமி) பேராரன் அர்ப்பணிக்கப்பட்டுள்ளது. அணுகல்: தாராளப்பட்ட சாலை (வாகனங்கள் அனுமதிக்கப்படும்) அல்லது 800+ படிகள். கோயில் நேரம்: 6:00–13:00 மற்றும் 15:00–21:00. சிறந்த நேரம்: நவம்பர்–மார்ச்.',
+    },
+    lore: {
+      en: 'The hill is said to be a form of Lord Murugan\'s spear (Vel); the temple has a sacred spring (theertham) believed to have healing properties.',
+      ta: 'மலை முருகன் பேராரின் வேல் (வேல்) உருவமாக உள்ளது என்று கூறப்படுகிறது; கோயில் ஒரு புனித தீர்த்தம் (தீர்த்தம்) உள்ள다고 said to have healing properties.',
+    },
+    gettingThere: {
+      en: 'From Coimbatore via Maruthamalai road (15 km, 40 min). Bus services available from Gandhipuram bus stand. Vehicle can drive up to the temple; alternatively, climb the steps.',
+      ta: 'கோயம்பத்தூரிலிருந்து மருதமலை சாலை வழியாக (15 கி.மீ, 40 நிமிடம்). காந்திபுரம் பேருந்து நிலையம்에서 பேருந்து சேவைகள் கிடைக்கும். வாகனம் கோயில் வரை ஓட்டலாம்; அல்லது படிகளை ஏறலாம்.',
+    },
+    practical: {
+      en: 'Footwear must be removed at the temple entrance. Photography restrictions inside sanctum. Weekends and festivals are crowded; visit early morning on weekdays. Carry water for the climb if using steps.',
+      ta: 'கால் அணிகள் கோயில் நுழைவில் சிறப்பிக்க வேண்டும். கரு آலையில் ஒளிப்பதிவு தடைகள். வாராந்திரங்கள் மற்றும் திருவிழாக்கள் đôngக்கம்; திங்கள்–வெள்ளிக் கிழமைகளில் காலையில் செல்லுங்கள். படிகளைப் பயன்படுத்தின் தண்ணீர் எடுத்துச் செல்லுங்கள்.',
+    },
+  },
+  facets: ['HERITAGE', 'SACRED'],
+  accessStatus: 'OPEN',
+  seasonStartMonth: 11,
+  seasonEndMonth: 3,
+  accessOpens: '06:00',
+  accessCloses: '21:00',
+  closedDays: null,
+  permitRequired: false,
+  permitNote: null,
+  nightDrivingBanned: false,
+  safetyClass: 'LOW',
+  culturalStatus: 'RELIGIOUS_ACTIVE',
+  carryingCapacityNote: {
+    en: 'High visitor volume on weekends and festivals',
+    ta: 'வாராந்திரங்கள் மற்றும் திருவிழாக்களில் அதிக பார்வையாளர் கலவை',
+  },
+  location: { lon: 76.8723, lat: 11.0456 },
+  accessPoint: { lon: 76.8745, lat: 11.0478 },
+  accessPointLabel: {
+    en: 'Maruthamalai road entrance, vehicle parking at temple base',
+    ta: 'மருதமலை சாலை நுழைவு, கோயில் அடியில் வாகனம் паркинг்',
+  },
+  lastMile: {
+    surface: 'PAVED',
+    km: 2.0,
+    minutes: 10,
+    note: {
+      en: 'Paved road to temple base; optional 800+ steps to sanctum.',
+      ta: 'கோயில் அடி வரை தாராளப்பட்ட சாலை; கருத்தில் 800+ படிகள் கரு آலைய Archiv.',
+    },
+  },
+  sources: [
+    {
+      key: 'district-list',
+      grade: 'A',
+      kind: 'government',
+      title: 'Coimbatore District — Places of Worship',
+      url: 'https://coimbatore.nic.in/places-of-interest/',
+      retrievedAt: '2026-12-06',
+      notes: 'Lists Arulmigu Murugan Temple, Marudhamalai as a place of worship.',
+    },
+    {
+      key: 'tn-tourism-maruthamalai',
+      grade: 'A',
+      kind: 'government',
+      title: 'Tamil Nadu Tourism — Maruthamalai Murugan Temple',
+      url: 'https://www.tamilnadutourism.tn.gov.in/destinations/maruthamalai-murugan-temple',
+      retrievedAt: '2026-12-06',
+      notes: 'Official tourism page with 12th-century history, access, timings, and best time.',
+    },
+  ],
+  claims: [
+    {
+      section: 'documented',
+      en: 'District lists Arulmigu Murugan Temple, Marudhamalai as a place of worship.',
+      ta: 'மாவட்டம் அருள்மிகு முருகன் கோயில், மருதமலை ஒரு பரிசாத்திரமாக பட்டியலிடுகிறது.',
+      sourceKey: 'district-list',
+      isFolklore: false,
+    },
+    {
+      section: 'documented',
+      en: 'Tamil Nadu Tourism confirms 12th-century hill temple, 15 km from Coimbatore, timings 6:00–13:00 and 15:00–21:00.',
+      ta: 'தமிழ்நாடு சுற்றுலாத் துறை 12-ஆம் நூற்றாண்டு மலைக்கோயில், கோயம்பத்தூரில் 15 கி.மீ, நேரம் 6:00–13:00 மற்றும் 15:00–21:00 என்பதை உறுதிப்படுத்துகிறது.',
+      sourceKey: 'tn-tourism-maruthamalai',
+      isFolklore: false,
+    },
+    {
+      section: 'access',
+      en: 'Vehicle access via paved road; 800+ steps alternative. Best November–March.',
+      ta: 'தாராளப்பட்ட சாலை வழியாக வாகன அணுகல்; 800+ படிகள் மாற்று. நவம்பர்–மார்ச் சிறந்தது.',
+      sourceKey: 'tn-tourism-maruthamalai',
+      isFolklore: false,
+    },
+  ],
+  images: [
+    {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Maruthamalai_Murugan_Temple.jpg/1280px-Maruthamalai_Murugan_Temple.jpg',
+      width: 1280,
+      height: 960,
+      license: 'CC BY-SA 4.0',
+      attribution: 'Wikimedia Commons',
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Maruthamalai_Murugan_Temple.jpg',
+    },
+  ],
+  confidence: 'SOURCED',
+  narrativeScore: null,
+  obscurityScore: 0.45,
+  risingScore: 0.38,
+  publishSiteCoordinates: true,
+  authoredBy: 'human:content-team',
+  reviewedBy: 'human:editorial-team',
+  tamilReviewedBy: 'human:tamil-editorial',
+  lastVerifiedAt: '2026-12-06',
+});

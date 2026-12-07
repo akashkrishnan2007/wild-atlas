@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 test.use({ viewport: { width: 1440, height: 1100 } });
 test.setTimeout(90_000);
 
-test('base town deep link and inline social trending under selected place', async ({
+test('base town deep link and inline social panel under selected place', async ({
   page,
   context,
 }) => {
@@ -20,21 +20,23 @@ test('base town deep link and inline social trending under selected place', asyn
 
   // The base-town chip reflects the URL parameter
   await expect(page.getByText(/Base:\s*Anaimalai/i).first()).toBeVisible({ timeout: 30000 });
-  await expect(page.getByText(/verified places/i).first()).toBeVisible({ timeout: 45000 });
+  await expect(page.getByText(/published dossiers/i).first()).toBeVisible({ timeout: 45000 });
 
-  // Select a verified place that has indexed social posts
+  // Select a sourced place that has indexed social posts
   const card = page.getByRole('button', { name: /Aliyar Dam Viewpoint/i }).first();
   await expect(card).toBeVisible({ timeout: 30000 });
   await card.click();
 
-  const panelHeading = page.getByText(/Social trending/i).first();
+  const panelHeading = page.getByText(/Social exploration/i).first();
   await expect(panelHeading).toBeVisible({ timeout: 30000 });
 
-  // Aliyar Dam has two indexed Instagram reels
-  const instagramLinks = page.locator('a[href*="instagram.com/reel/"]');
-  await expect(instagramLinks.first()).toBeVisible({ timeout: 20000 });
-  const firstHref = await instagramLinks.first().getAttribute('href');
-  expect(firstHref).toContain('instagram.com/reel/');
+  // Aliyar Dam has indexed YouTube coverage as well as field signals.
+  const socialLinks = page.locator(
+    'a[href*="youtube.com"], a[href*="instagram.com"], a[href*="facebook.com"]',
+  );
+  await expect(socialLinks.first()).toBeVisible({ timeout: 20000 });
+  const firstHref = await socialLinks.first().getAttribute('href');
+  expect(firstHref).toMatch(/(youtube\.com|instagram\.com|facebook\.com)/i);
 
   // Panel is inserted directly below the selected card in the scroll list
   const cardBox = await card.boundingBox();
@@ -48,10 +50,10 @@ test('base town deep link and inline social trending under selected place', asyn
   // Clicking a post opens the social media page in a new tab
   const [socialPage] = await Promise.all([
     context.waitForEvent('page'),
-    instagramLinks.first().click(),
+    socialLinks.first().click(),
   ]);
   await socialPage.waitForLoadState('domcontentloaded').catch(() => {});
-  expect(socialPage.url()).toContain('instagram.com');
+  expect(socialPage.url()).toMatch(/(youtube\.com|instagram\.com|facebook\.com)/i);
   await socialPage.close();
 
   console.log('--- CONSOLE ERRORS ---');

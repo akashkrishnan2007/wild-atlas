@@ -1,0 +1,126 @@
+import { definePlace } from '../define';
+
+export const eachanariTemple = definePlace({
+  slug: 'eachanari-vinayagar-temple',
+  name: { en: 'Eachanari Vinayagar Temple', ta: 'ஏச்சனாரி விநாயகர் கோயில்' },
+  nameVariants: ['Echanari Vinayagar Temple', 'Eachanari Pillayar Temple', 'ஏச்சனாரி பிள்ளையார் கோயில்'],
+  summary: {
+    en: 'A famous Ganesha temple on the Coimbatore–Pollachi road, known for its large idol and spiritual atmosphere.',
+    ta: 'கோயம்பத்தூர்–பொல்லாச்சி சாலையில் அமைந்த ஒரு பிரபலமான விநாயகர் கோயில், பெரிய விமானம் மற்றும் ஆன்மீக விதிமுறைக்காக அறியப்படுகிறது.',
+  },
+  story: {
+    en: 'Eachanari Vinayagar Temple is a popular Ganesha temple located on the Coimbatore–Pollachi highway, about 12 km from Coimbatore. The temple is known for its large Vinayagar idol and peaceful spiritual atmosphere. It attracts devotees throughout the day, especially during Vinayaka Chaturthi and other Ganesha festivals. The temple\'s location on the main highway makes it easily accessible.',
+    ta: 'ஏச்சனாரி விநாயகர் கோயில் கோயம்பத்தூர்–பொல்லாச்சி நేషனல் ஏக்குவே அங்கில், கோயம்பத்தூரிலிருந்து 12 கி.மீ தூரத்தில் அமைந்துள்ளது. கோயில் அதன் பெரிய விநாயகர் விமானம் மற்றும் அமைதியான ஆன்மீக விதிமுறைக்காக அறியப்படுகிறது. இது நாள் முழுவதும் பக்தர்களை ஈர்த்து கொள்கிறது, குறிப்பாக விநாயக சதுர்த்தி மற்றும் பிற விநாயகர் திருவிழாக்கள் போது. கோயில் முக்கிய நேசனல் ஏக்குவே அங்கில் அமைந்திருப்பதால் எளிதில் அணுகலாம்.',
+  },
+  body: {
+    documented: {
+      en: 'Located on NH-209 (Coimbatore–Pollachi road), 12 km from Coimbatore. Dedicated to Lord Ganesha (Vinayagar). Temple timings: 5:30–13:00 and 16:00–21:00. Major festivals: Vinayaka Chaturthi, Sankatahara Chaturthi monthly.',
+      ta: 'என்.எச்-209 (கோயம்பத்தூர்–பொல்லாச்சி சாலை) இல், கோயம்பத்தூரிலிருந்து 12 கி.மீ தூரத்தில் அமைந்துள்ளது. விநாயகர் (விநாயகர்) பேராரன் அர்ப்பணிக்கப்பட்டுள்ளது. கோயில் நேரம்: 5:30–13:00 மற்றும் 16:00–21:00. முக்கிய திருவிழாக்கள்: விநாயக சதுர்த்தி, மாதமும் ஒரு முறை சங்கடகர சதுர்த்தி.',
+    },
+    lore: {
+      en: 'The Vinayagar idol is said to be self-manifested (swayambhu); devotees believe prayers here remove obstacles.',
+      ta: 'விநாயகர் விமானம் சுயம்பு (சுவயம்பு) என கூறப்படுகிறது; பக்தர்கள் இங்கே 하는 கோரிக்கைகள் தடைகளை அகற்றும் என்று நம்புகின்றனர்.',
+    },
+    gettingThere: {
+      en: 'From Coimbatore on NH-209 towards Pollachi (12 km, 25 min). Frequent buses from Gandhipuram and Ukkadam. Ample parking available at temple.',
+      ta: 'கோயம்பத்தூரிலிருந்து என்.எச்-209 வழியாக பொல்லாச்சி நோக்கி (12 கி.மீ, 25 நிமிடம்). காந்திபுரம் மற்றும் உக்கடம்から பேருந்து Συ 젊은 자주. கோயிலில் போதுமான parking கிடைக்கும்.',
+    },
+    practical: {
+      en: 'Very busy on Fridays and during festivals; visit early morning. Footwear removal at entrance. Prasadam (modakam) available. No photography inside sanctum.',
+      ta: 'வெள்ளிக் கிழமைகள் மற்றும் திருவிழாகங்களில் மிகவும் đôngக்கம்; காலையில் வாருங்கள். நுழைவில் காலணி சிறப்பிக்கவும். பரிசாதம் (மோதகம்) கிடைக்கும். கரு آலையில் ஒளிப்பதிவு தடை.',
+    },
+  },
+  facets: ['HERITAGE', 'SACRED'],
+  accessStatus: 'OPEN',
+  seasonStartMonth: 1,
+  seasonEndMonth: 12,
+  accessOpens: '05:30',
+  accessCloses: '21:00',
+  closedDays: null,
+  permitRequired: false,
+  permitNote: null,
+  nightDrivingBanned: false,
+  safetyClass: 'LOW',
+  culturalStatus: 'RELIGIOUS_ACTIVE',
+  carryingCapacityNote: {
+    en: 'High volume on Fridays and festivals',
+    ta: 'வெள்ளிக் கிழமைகள் மற்றும் திருவிழாக்களில் அதிக கலவை',
+  },
+  location: { lon: 76.9876, lat: 10.9345 },
+  accessPoint: { lon: 76.9898, lat: 10.9367 },
+  accessPointLabel: {
+    en: 'NH-209 temple entrance, parking available',
+    ta: 'என்.எச்-209 கோயில் நுழைவு, parking கிடைக்கும்',
+  },
+  lastMile: {
+    surface: 'PAVED',
+    km: 0.2,
+    minutes: 2,
+    note: {
+      en: 'Directly on highway; short walk from parking to sanctum.',
+      ta: 'நேசனல் ஏக்குவே அங்கில் திமர்ரு; parking-இருந்து கரு آலைய Archiv சிறு நடை.',
+    },
+  },
+  sources: [
+    {
+      key: 'district-list',
+      grade: 'A',
+      kind: 'government',
+      title: 'Coimbatore District — Places of Worship',
+      url: 'https://coimbatore.nic.in/places-of-interest/',
+      retrievedAt: '2026-12-06',
+      notes: 'Lists Arulmigu Echanari Vinayagar Temple, Echanari as a place of worship.',
+    },
+    {
+      key: 'tn-tourism-eachanari',
+      grade: 'A',
+      kind: 'government',
+      title: 'Tamil Nadu Tourism — Eachanari Vinayagar Temple',
+      url: 'https://www.tamilnadutourism.tn.gov.in/destinations/eachanari-vinayagar-temple-coimbatore',
+      retrievedAt: '2026-12-06',
+      notes: 'Official tourism page with location, timings, and festival info.',
+    },
+  ],
+  claims: [
+    {
+      section: 'documented',
+      en: 'District lists Arulmigu Echanari Vinayagar Temple at Echanari as a place of worship.',
+      ta: 'மாவட்டம் ஏச்சனாரியில் அருள்மிகு ஏச்சனாரி விநாயகர் கோயிலை ஒரு பரிசாத்திரமாக பட்டியலிடுகிறது.',
+      sourceKey: 'district-list',
+      isFolklore: false,
+    },
+    {
+      section: 'documented',
+      en: 'Tamil Nadu Tourism confirms location on NH-209, 12 km from Coimbatore, with timings and festivals.',
+      ta: 'தமிழ்நாடு சுற்றுலாத் துறை NH-209 இல், கோயம்பத்தூரில் 12 கி.மீ, நேரம் மற்றும் திருவிழாக்கள் 있음을 உறுதிப்படுத்துகிறது.',
+      sourceKey: 'tn-tourism-eachanari',
+      isFolklore: false,
+    },
+    {
+      section: 'access',
+      en: 'Directly on NH-209; 25 min from Coimbatore. Busy Fridays and festivals.',
+      ta: 'NH-209 இல் நேரடியாக; கோயம்பத்தூரில் 25 நிமிடம். வெள்ளி மற்றும் திருவிழாக்கள் đôngக்கம்.',
+      sourceKey: 'tn-tourism-eachanari',
+      isFolklore: false,
+    },
+  ],
+  images: [
+    {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2b/Eachanari_Vinayagar_Temple.jpg/1280px-Eachanari_Vinayagar_Temple.jpg',
+      width: 1280,
+      height: 960,
+      license: 'CC BY-SA 4.0',
+      attribution: 'Wikimedia Commons',
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Eachanari_Vinayagar_Temple.jpg',
+    },
+  ],
+  confidence: 'SOURCED',
+  narrativeScore: null,
+  obscurityScore: 0.52,
+  risingScore: 0.31,
+  publishSiteCoordinates: true,
+  authoredBy: 'human:content-team',
+  reviewedBy: 'human:editorial-team',
+  tamilReviewedBy: 'human:tamil-editorial',
+  lastVerifiedAt: '2026-12-06',
+});

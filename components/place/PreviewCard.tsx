@@ -301,14 +301,14 @@ export function PreviewCard({ place, language, onDismiss }: PreviewCardProps) {
             />
           </div>
 
-          {/* Verified Line */}
+          {/* Evidence line */}
           <div className="flex items-center justify-between gap-2 pb-4 text-[11.5px]">
             <span className="flex items-center gap-1.5 tabular-nums">
               {place.verificationStatus === 'VERIFIED' ? (
                 <>
                   <img src="/assets/figma/v2/s5-imgContainer5.svg" alt="" width={13} height={13} />
                   <span className="text-[#1d7a4c]">
-                    {language === 'ta' ? `சரிபார்ப்பு ${verifiedDate}` : `Verified ${verifiedDate}`}
+                    {language === 'ta' ? `ஆதார மதிப்பாய்வு ${verifiedDate}` : `Source review ${verifiedDate}`}
                   </span>
                 </>
               ) : place.verificationStatus === 'PARTIAL' ? (
@@ -317,7 +317,7 @@ export function PreviewCard({ place, language, onDismiss }: PreviewCardProps) {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.6} d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 001.414-1.414L10 8.586 8.707 7.293z" />
                   </svg>
                   <span className="text-[#8e2c1b]">
-                    {language === 'ta' ? 'முறைகளில் சரிபார்க்கப்பட்டது' : 'Partially verified'}
+                    {language === 'ta' ? 'பகுதி ஆதாரம்' : 'Partly sourced'}
                   </span>
                 </>
               ) : (

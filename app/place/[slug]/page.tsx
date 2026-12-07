@@ -6,7 +6,9 @@ import { useParams } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
 import { AccessBadge, FacetBadge, GradeBadge } from '@/components/ui/Badges';
 import { CorrectionModal } from '@/components/place/CorrectionModal';
+import { ArrivalPanel } from '@/components/place/ArrivalPanel';
 import { PlaceThumbnail } from '@/components/place/PlaceThumbnail';
+import { ShareCardModal } from '@/components/place/ShareCardModal';
 import { api, ApiError } from '@/lib/api-client';
 import { isPlaceSaved, toggleSavedPlace } from '@/lib/saved';
 import { getCachedDossier } from '@/lib/offline-pack';
@@ -33,6 +35,7 @@ export default function PlaceDossierPage() {
   const [isCorrectionOpen, setIsCorrectionOpen] = useState(false);
   const [prefs, setPrefs] = useState<PreferenceDto | null>(null);
   const [isCheckingIn, setIsCheckingIn] = useState(false);
+  const [isShareCardOpen, setIsShareCardOpen] = useState(false);
 
   useEffect(() => {
     setSaved(isPlaceSaved(slug));
@@ -200,6 +203,12 @@ export default function PlaceDossierPage() {
 
   const primaryTown = place.baseTowns[0] ?? null;
   const heroImage = place.images[0] ?? null;
+  const distanceLabel = primaryTown
+    ? {
+        en: `${primaryTown.name.en} · ${primaryTown.roadKm} km · ${primaryTown.driveMinutes} min`,
+        ta: `${primaryTown.name.ta} · ${primaryTown.roadKm} கி.மீ · ${primaryTown.driveMinutes} நிமிடம்`,
+      }
+    : null;
   const verifiedDate = place.lastVerifiedAt
     ? new Date(place.lastVerifiedAt).toLocaleDateString('en-GB', {
         day: '2-digit',
@@ -209,8 +218,8 @@ export default function PlaceDossierPage() {
     : 'UNKNOWN';
 
   const confidenceLabel = (conf: 'SOURCED' | 'PARTIAL' | 'UNVERIFIED', lang: 'en' | 'ta') => {
-    if (conf === 'SOURCED') return lang === 'ta' ? 'சரிபார்க்கப்பட்டது' : 'Verified';
-    if (conf === 'PARTIAL') return lang === 'ta' ? 'முறைகளில் சரிபார்க்கப்பட்டது' : 'Partially verified';
+    if (conf === 'SOURCED') return lang === 'ta' ? 'ஆதாரம் பெற்றது' : 'Sourced';
+    if (conf === 'PARTIAL') return lang === 'ta' ? 'பகுதி ஆதாரம்' : 'Partly sourced';
     return lang === 'ta' ? 'சரிபார்க்கப்படாத வழிகாட்டி' : 'Unverified lead';
   };
   const confidenceColor = (conf: 'SOURCED' | 'PARTIAL' | 'UNVERIFIED') =>
@@ -286,20 +295,6 @@ export default function PlaceDossierPage() {
     );
   };
 
-  const handleShare = async () => {
-    const shareUrl = window.location.href;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: place.name[language] || place.name.en, url: shareUrl });
-      } else if (navigator.clipboard) {
-        await navigator.clipboard.writeText(shareUrl);
-        showToast(language === 'ta' ? 'இணைப்பு நகலெடுக்கப்பட்டது.' : 'Dossier link copied.');
-      }
-    } catch {
-      // Cancelled
-    }
-  };
-
   const handleCheckIn = async () => {
     if (!place || !liveUserLocation || isCheckingIn) return;
     if (!prefs?.telegram.linked) {
@@ -310,7 +305,6 @@ export default function PlaceDossierPage() {
     setIsCheckingIn(true);
     try {
       const res = await api.telegramArrival({
-        deviceId: prefs.telegram.linkedAt ? 'current' : '', // deviceId will be determined by cookie
         placeId: place.slug,
         lat: liveUserLocation.lat,
         lon: liveUserLocation.lon,
@@ -383,8 +377,8 @@ export default function PlaceDossierPage() {
               {confidenceIcon(place.confidence)}
               <span>
                 {language === 'ta'
-                  ? `${confidenceLabel(place.confidence, 'ta')} ${verifiedDate} — ${place.verifiedBy}`
-                  : `${confidenceLabel(place.confidence, 'en')} ${verifiedDate} by ${place.verifiedBy}`}
+                  ? `${confidenceLabel(place.confidence, 'ta')} · ${verifiedDate} · ஆசிரியர் மேசை`
+                  : `${confidenceLabel(place.confidence, 'en')} · ${verifiedDate} · editorial desk`}
               </span>
             </span>
           </div>
@@ -455,10 +449,10 @@ export default function PlaceDossierPage() {
 
             <button
               type="button"
-              onClick={handleShare}
+              onClick={() => setIsShareCardOpen(true)}
               className="h-[44px] px-4.5 rounded-[10px] border border-[#e6e1d8] bg-white hover:bg-[#f2efe9] text-[#181917] text-[12.5px] font-semibold cursor-pointer transition-all duration-200 atlas-ease"
             >
-              {language === 'ta' ? 'பகிர்' : 'Share'}
+              {language === 'ta' ? 'பகிர் அட்டை' : 'Share card'}
             </button>
 
             {prefs?.telegram.linked && liveUserLocation && (
@@ -541,6 +535,13 @@ export default function PlaceDossierPage() {
             </div>
           </div>
         </section>
+
+        <ArrivalPanel
+          place={place}
+          language={language}
+          prefs={prefs}
+          onToast={showToast}
+        />
 
         {/* SECTION 5: THE STORY */}
         <section className="space-y-2.5 max-w-[686px]">
@@ -816,7 +817,7 @@ export default function PlaceDossierPage() {
             <h2 className="font-display text-[22px] font-semibold text-[#181917]">
               {language === 'ta' ? 'மூல ஆவணங்கள்' : 'Archival Sources & Verification'}
             </h2>
-            <span className="font-mono text-[10.5px] uppercase text-[#7d8179]">AUDITED RECORD</span>
+            <span className="font-mono text-[10.5px] uppercase text-[#7d8179]">SOURCED RECORD</span>
           </div>
 
           <div className="bg-white border border-[#e6e1d8] rounded-[14px] atlas-shadow-sm overflow-x-auto">
@@ -865,9 +866,10 @@ export default function PlaceDossierPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-[12px] text-[#525650]">
             <span className="tabular-nums">
-              Last verified {verifiedDate} by {place.verifiedBy} ·{' '}
+              Last source review {verifiedDate} by {place.verifiedBy} · desk review, not an
+              independent field audit.{' '}
               <span className="font-tamil">
-                கடைசி சரிபார்ப்பு {verifiedDate} — {place.verifiedBy}
+                கடைசி ஆதார மதிப்பாய்வு {verifiedDate} — {place.verifiedBy}; தனிப்பட்ட கள ஆய்வு அல்ல.
               </span>
             </span>
             <div className="flex items-center gap-4">
@@ -907,7 +909,7 @@ export default function PlaceDossierPage() {
         </button>
         <button
           type="button"
-          onClick={handleShare}
+          onClick={() => setIsShareCardOpen(true)}
           className="h-[42px] px-3.5 rounded-[10px] border border-[#e6e1d8] bg-white text-[12px] font-semibold"
         >
           Share
@@ -928,6 +930,14 @@ export default function PlaceDossierPage() {
         placeName={place.name[language] || place.name.en}
         language={language}
         onSubmitted={(msg) => showToast(msg)}
+      />
+
+      <ShareCardModal
+        isOpen={isShareCardOpen}
+        onClose={() => setIsShareCardOpen(false)}
+        place={place}
+        language={language}
+        distanceLabel={distanceLabel}
       />
     </AppShell>
   );

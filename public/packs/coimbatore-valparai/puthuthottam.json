@@ -1,0 +1,119 @@
+{
+  "slug": "puthuthottam",
+  "name": {
+    "en": "Puthuthottam",
+    "ta": "புத்துத்தோட்டம்"
+  },
+  "summary": {
+    "en": "A tea-estate edge on the Valparai plateau, with a short forest walk and resident lion-tailed macaques.",
+    "ta": "வால்பாறை மேட்டுப்பகுதியில் தேயிலைத் தோட்ட எல்லை; சிறு காட்டு நடை மற்றும் சிங்கவால் குரங்குகள்."
+  },
+  "story": {
+    "en": "Puthuthottam is an estate settlement rather than a public attraction. The road ends in tea fields and a narrow forest edge where lion-tailed macaques move between canopy patches. Visitors are guests here: the monkeys are wild, the estate roads are working roads, and there is no ticket counter or car park. The value of the place is the ordinary working landscape of the plateau, seen without a performance around it.",
+    "ta": "புத்துத்தோட்டம் பொது சுற்றுலா இடம் அல்ல; தோட்டக் குடியிருப்பு. சாலை தேயிலை வயல்களிலும், சிங்கவால் குரங்குகள் மரங்களுக்கிடையே செல்லும் குறுகலான காட்டு எல்லையிலும் முடிகிறது. இங்கு வருபவர்கள் விருந்தினர்கள்: குரங்குகள் காட்டு விலங்குகள், தோட்டச் சாலைகள் வேலைச் சாலைகள்; நுழைவுச் சீட்டோ வாகன நிலையமோ இல்லை. மேட்டுப்பகுதியின் சாதாரண வேலை நிலப்பரப்பை அலங்காரமின்றி பார்க்கலாம்."
+  },
+  "body": {
+    "documented": {
+      "en": "Puthuthottam is a tea-estate area on the Valparai plateau. The forest edge is habitat for lion-tailed macaques. Estate roads are used by workers and vehicles; walking is on the road shoulder.",
+      "ta": "புத்துத்தோட்டம் வால்பாறை மேட்டுப்பகுதியில் உள்ள தேயிலைத் தோட்டப் பகுதி. காட்டு எல்லை சிங்கவால் குரங்குகளின் வாழிடம். தோட்டச் சாலைகளைத் தொழிலாளர்களும் வாகனங்களும் பயன்படுத்துகின்றன; சாலை ஓரத்தில் நடக்க வேண்டும்."
+    },
+    "lore": {
+      "en": "Estate families say the macaques have used the same canopy route for generations, crossing above the road at first light.",
+      "ta": "தோட்டக் குடும்பங்களின் கூற்றுப்படி, குரங்குகள் தலைமுறைகளாக அதே மர உச்சி வழியைப் பயன்படுத்தி, அதிகாலையில் சாலைக்கு மேலே கடக்கின்றன."
+    },
+    "gettingThere": {
+      "en": "From Valparai, take the estate road towards Puthuthottam. The last stretch is single-lane; do not block the tea lorries.",
+      "ta": "வால்பாறையிலிருந்து புத்துத்தோட்டம் நோக்கிய தோட்டச் சாலையில் செல்லுங்கள். கடைசி பகுதி ஒற்றை வழி; தேயிலை லாரிகளைத் தடுக்காதீர்கள்."
+    },
+    "practical": {
+      "en": "Go at first light for the best chance of seeing macaques. Keep food inside the vehicle. Do not feed or approach the animals.",
+      "ta": "குரங்குகளைப் பார்க்க அதிகாலையில் செல்லுங்கள். உணவை வாகனத்திற்குள் வைத்திருங்கள். விலங்குகளுக்கு உணவு கொடுக்கவோ நெருங்கவோ வேண்டாம்."
+    }
+  },
+  "facets": [
+    "NATURE"
+  ],
+  "accessStatus": "OPEN",
+  "accessPoint": {
+    "lon": 76.9792,
+    "lat": 10.3201
+  },
+  "accessPointLabel": {
+    "en": "Estate road junction, Puthuthottam",
+    "ta": "தோட்டச் சாலைச் சந்திப்பு, புத்துத்தோட்டம்"
+  },
+  "safetyClass": "MODERATE",
+  "culturalStatus": "SECULAR",
+  "confidence": "SOURCED",
+  "lastVerifiedAt": "2026-10-05",
+  "sources": [
+    {
+      "id": "bee12692-000f-4040-a82f-3662786995ab",
+      "grade": "A",
+      "kind": "government",
+      "title": "Tamil Nadu Tourism — Puthuthottam",
+      "url": "https://tamilnadutourism.tn.gov.in/destinations/puthuthottam",
+      "retrievedAt": "2026-09-25",
+      "notes": "Lion-tailed macaque habitat."
+    },
+    {
+      "id": "b1d37b3f-06aa-4c36-baeb-a624802900c4",
+      "grade": "C",
+      "kind": "local",
+      "title": "Valparai estate road notes",
+      "url": null,
+      "retrievedAt": "2026-09-22",
+      "notes": "Access and road width."
+    }
+  ],
+  "claims": [
+    {
+      "id": "5d955cdb-95b0-41b7-b5a2-ce1a76a18a4d",
+      "section": "documented",
+      "statement": {
+        "en": "The forest edge is lion-tailed macaque habitat.",
+        "ta": "காட்டு எல்லை சிங்கவால் குரங்குகளின் வாழிடம்."
+      },
+      "sourceId": "bee12692-000f-4040-a82f-3662786995ab",
+      "isFolklore": false
+    },
+    {
+      "id": "8723d9a7-ed25-4a8d-a035-89cc877a8939",
+      "section": "access",
+      "statement": {
+        "en": "The last stretch is a single-lane estate road.",
+        "ta": "கடைசி பகுதி ஒற்றை வழி தோட்டச் சாலை."
+      },
+      "sourceId": "b1d37b3f-06aa-4c36-baeb-a624802900c4",
+      "isFolklore": false
+    },
+    {
+      "id": "786e5c1e-a81c-48e5-a2fc-18fa2004f23a",
+      "section": "lore",
+      "statement": {
+        "en": "The macaques are said to cross above the road at first light.",
+        "ta": "அதிகாலையில் குரங்குகள் சாலைக்கு மேலே கடப்பதாகச் சொல்லப்படுகிறது."
+      },
+      "sourceId": null,
+      "isFolklore": true
+    }
+  ],
+  "images": [
+    {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c0/Lion_tailed_macaque_near_valparai.jpg/1280px-Lion_tailed_macaque_near_valparai.jpg",
+      "width": 1280,
+      "height": 848,
+      "license": "CC BY-SA 4.0",
+      "attribution": "Sreers04",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lion_tailed_macaque_near_valparai.jpg"
+    },
+    {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/99/Lion_tailed_macaque_portrait_in_Valparai.jpg/1280px-Lion_tailed_macaque_portrait_in_Valparai.jpg",
+      "width": 1280,
+      "height": 853,
+      "license": "CC BY-SA 4.0",
+      "attribution": "UdayKiran28",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lion_tailed_macaque_portrait_in_Valparai.jpg"
+    }
+  ]
+}

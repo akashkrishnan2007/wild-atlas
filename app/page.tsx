@@ -1,12 +1,9 @@
-import { Suspense } from 'react';
-import { MapHomeClient } from '@/components/map/MapHomeClient';
+import { LandingPage } from '@/components/landing/LandingPage';
+import { getAtlasOverview } from '@/db/queries/overview';
 
 export const dynamic = 'force-dynamic';
 
-export default function HomePage() {
-  return (
-    <Suspense fallback={<div className="min-h-screen bg-[#faf8f4]" />}>
-      <MapHomeClient />
-    </Suspense>
-  );
+export default async function HomePage() {
+  const overview = await getAtlasOverview();
+  return <LandingPage overview={overview} />;
 }

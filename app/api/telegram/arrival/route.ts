@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import { runApi } from '@/lib/api/errors';
 import { enforceRateLimit, RATE_RULES } from '@/lib/api/rate';
-import { deviceCookie, ensureDevice, parseJsonBody, withSetCookie } from '@/lib/api/request';
+import { deviceCookie, ensureDevice, isUuid, parseJsonBody, withSetCookie } from '@/lib/api/request';
 import { CACHE_CONTROL, jsonResponse } from '@/lib/api/respond';
 import { evaluateAndSendTelegramDigest } from '@/lib/telegram/notify';
+import { getDossier } from '@/db/queries/dossier';
 import { getActiveChatIdForDevice } from '@/db/queries/location';
 import { getPreferences } from '@/db/queries/preferences';
 
@@ -11,8 +12,14 @@ export const runtime = 'nodejs';
 export const maxDuration = 300;
 
 const arrivalSchema = z.object({
-  deviceId: z.string().uuid(),
-  placeId: z.string().min(1),
+  /**
+   * Legacy clients send `'current'` or an empty string here. The authoritative
+   * identity is the HttpOnly `wa_device` cookie, so this field is optional and
+   * only checked when it is a real UUID.
+   */
+  deviceId: z.string().optional(),
+  /** Place slug from the dossier URL. */
+  placeId: z.string().min(1).max(200),
   lat: z.number().min(-90).max(90),
   lon: z.number().min(-180).max(180),
   source: z.enum(['PWA', 'TELEGRAM_LIVE']),
@@ -29,12 +36,19 @@ export async function POST(request: Request): Promise<Response> {
       RATE_RULES.telegramLink,
     );
 
-    // Verify the device matches (or allow if it's the same device)
-    if (body.deviceId !== device.id) {
-      return jsonResponse(
-        { sent: false, reason: 'DEVICE_MISMATCH' },
-        { status: 400, cache: CACHE_CONTROL.noStore, headers: rateHeaders },
-      );
+    const respond = (payload: Record<string, unknown>, status = 200): Response => {
+      const response = jsonResponse(payload, {
+        status,
+        cache: CACHE_CONTROL.noStore,
+        headers: rateHeaders,
+      });
+      return device.isNew ? withSetCookie(response, deviceCookie(device.id)) : response;
+    };
+
+    // Only reject a genuinely different device. The old client sent 'current'
+    // as a placeholder, which must not block a valid cookie-bound request.
+    if (body.deviceId && isUuid(body.deviceId) && body.deviceId !== device.id) {
+      return respond({ sent: false, reason: 'DEVICE_MISMATCH' }, 400);
     }
 
     const [chatId, prefs] = await Promise.all([
@@ -43,18 +57,17 @@ export async function POST(request: Request): Promise<Response> {
     ]);
 
     if (!chatId) {
-      return jsonResponse(
-        { sent: false, reason: 'NOT_LINKED' },
-        { status: 400, cache: CACHE_CONTROL.noStore, headers: rateHeaders },
-      );
+      return respond({ sent: false, reason: 'NOT_LINKED' }, 400);
     }
 
     if (!prefs.notificationsEnabled && body.trigger !== 'MANUAL_CHECKIN') {
-      return jsonResponse(
-        { sent: false, reason: 'NOTIFICATIONS_OFF' },
-        { status: 400, cache: CACHE_CONTROL.noStore, headers: rateHeaders },
-      );
+      return respond({ sent: false, reason: 'NOTIFICATIONS_OFF' }, 400);
     }
+
+    // The arrival card is built from the dossier, not from a bare slug, so the
+    // gate window, last-mile warning and photos are the reviewed values.
+    const lookup = await getDossier(body.placeId).catch(() => null);
+    const focusPlace = lookup?.status === 'ok' ? lookup.dossier : null;
 
     const triggerMap: Record<string, 'DIGEST' | 'ARRIVAL' | 'SEARCH' | 'RADIUS_EXPAND'> = {
       GEOFENCE: 'ARRIVAL',
@@ -71,16 +84,14 @@ export async function POST(request: Request): Promise<Response> {
       source: body.source,
       explicitNearby: body.trigger === 'MANUAL_CHECKIN' || body.trigger === 'SEARCH',
       trigger: triggerMap[body.trigger] ?? 'ARRIVAL',
+      focusPlace,
     });
 
-    return jsonResponse(
-      {
-        sent: result.sent,
-        reason: result.sent ? undefined : result.reason,
-        placesCount: 'placesCount' in result ? result.placesCount : undefined,
-        topSlug: 'topSlug' in result ? result.topSlug : undefined,
-      },
-      { cache: CACHE_CONTROL.noStore, headers: rateHeaders },
-    );
+    return respond({
+      sent: result.sent,
+      reason: result.sent ? undefined : result.reason,
+      placesCount: 'placesCount' in result ? result.placesCount : undefined,
+      topSlug: 'topSlug' in result ? result.topSlug : undefined,
+    });
   });
 }

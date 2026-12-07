@@ -68,7 +68,7 @@ export default function SavedPage() {
             </h1>
             <span className="font-tamil text-[20px] text-[#525650]">/ சேமிக்கப்பட்டவை</span>
             <span className="ml-auto bg-[#eae6de] border border-[#e6e1d8] px-3 py-1 rounded-full font-mono text-[11.5px] text-[#41453f] tabular-nums">
-              {hydrated ? `${items.length} verified ${items.length === 1 ? 'place' : 'places'}` : '…'}
+              {hydrated ? `${items.length} saved ${items.length === 1 ? 'place' : 'places'}` : '…'}
             </span>
           </div>
 
@@ -155,7 +155,7 @@ export default function SavedPage() {
                         {inPack && (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#e1ede7] border border-[#b9d6c8] text-[#153e31] font-mono text-[10px] font-semibold">
                             <img src="/assets/figma/v2/s16-imgContainer3.svg" alt="" width={8} height={8} />
-                            <span>In offline pack</span>
+                            <span>In a cached pack</span>
                           </span>
                         )}
                         {item.facets?.slice(0, 1).map((f) => (
@@ -163,7 +163,7 @@ export default function SavedPage() {
                         ))}
                         {verifiedDate && (
                           <span className="text-[11.5px] text-[#7d8179] tabular-nums">
-                            Audited {verifiedDate}
+                            Source review {verifiedDate}
                           </span>
                         )}
                       </div>
@@ -191,8 +191,8 @@ export default function SavedPage() {
             <div>
               <h2 className="font-display text-[17px] font-semibold text-[#181917]">Ready for the field?</h2>
               <p className="text-[13px] text-[#525650] leading-[20px] mt-1">
-                Bundle verified places with offline dossiers into an archival transit packet for
-                zero-connectivity zones.
+                Cache sourced dossiers and drive times for a corridor before the ghat dead zones.
+                Downloaded dossiers reopen offline; map tiles cache only as you view them.
               </p>
             </div>
           </div>
@@ -207,7 +207,7 @@ export default function SavedPage() {
         </div>
 
         <p className="text-center font-mono text-[11px] text-[#7d8179]">
-          Survives offline reload. Clearing browser storage will purge these local bookmarks.
+          Saved in this browser&apos;s local storage. Clearing site storage removes these bookmarks.
         </p>
       </div>
     </AppShell>

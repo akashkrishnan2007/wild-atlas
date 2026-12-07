@@ -40,6 +40,8 @@ export const sendMessage = async (input: {
   chatId: string;
   text: string;
   replyMarkup?: TelegramMarkup;
+  /** Reply to an album or an earlier message when Telegram allows it. */
+  replyToMessageId?: number | null;
 }): Promise<SendResult> => {
   if (!env.TELEGRAM_SEND_ENABLED) {
     return { ok: false, skipped: true, reason: 'disabled' };
@@ -52,6 +54,7 @@ export const sendMessage = async (input: {
     text: input.text,
     parse_mode: 'HTML',
     disable_web_page_preview: true,
+    ...(input.replyToMessageId ? { reply_to_message_id: input.replyToMessageId } : {}),
     ...(input.replyMarkup ? { reply_markup: input.replyMarkup } : {}),
   });
 
@@ -100,6 +103,111 @@ export const sendMessage = async (input: {
     return {
       ok: true,
       messageId: payload.result?.message_id ?? null,
+      skipped: false,
+    };
+  } catch {
+    return { ok: false, skipped: false, reason: 'network' };
+  }
+};
+
+export type TelegramMediaPhoto = {
+  type: 'photo';
+  /** Public HTTPS URL or a Telegram file_id. */
+  media: string;
+  caption?: string;
+  parse_mode?: 'HTML';
+};
+
+export type MediaGroupSendResult =
+  | {
+      ok: true;
+      messageIds: number[];
+      firstMessageId: number | null;
+      skipped: false;
+    }
+  | {
+      ok: false;
+      skipped: boolean;
+      reason: string;
+      status?: number;
+      blocked?: boolean;
+    };
+
+/**
+ * Sends a 2–10 item album. Telegram does not support inline keyboards on
+ * media groups, so callers send a follow-up message as a reply to the first
+ * album item. The first photo carries the caption.
+ */
+export const sendMediaGroup = async (input: {
+  chatId: string;
+  media: TelegramMediaPhoto[];
+  replyToMessageId?: number | null;
+}): Promise<MediaGroupSendResult> => {
+  if (!env.TELEGRAM_SEND_ENABLED) {
+    return { ok: false, skipped: true, reason: 'disabled' };
+  }
+  const base = apiBase();
+  if (!base) return { ok: false, skipped: true, reason: 'no-token' };
+  if (input.media.length < 2 || input.media.length > 10) {
+    return { ok: false, skipped: false, reason: 'media_count' };
+  }
+
+  const requestBody = JSON.stringify({
+    chat_id: input.chatId,
+    media: input.media,
+    ...(input.replyToMessageId ? { reply_to_message_id: input.replyToMessageId } : {}),
+  });
+
+  try {
+    let response = await fetch(`${base}/sendMediaGroup`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: requestBody,
+      cache: 'no-store',
+    });
+
+    if (response.status === 429) {
+      const errBody = (await response.json().catch(() => null)) as {
+        parameters?: { retry_after?: number };
+      } | null;
+      const retryAfterSec = Math.min(Math.max(errBody?.parameters?.retry_after ?? 1, 1), 10);
+      await waitMs(retryAfterSec * 1000);
+      response = await fetch(`${base}/sendMediaGroup`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: requestBody,
+        cache: 'no-store',
+      });
+    }
+
+    if (!response.ok) {
+      const errBody = (await response.json().catch(() => null)) as {
+        description?: string;
+      } | null;
+      const description = errBody?.description ?? '';
+      return {
+        ok: false,
+        skipped: false,
+        reason: `http_${response.status}`,
+        status: response.status,
+        blocked: isBlockedTelegramError(response.status, description),
+      };
+    }
+
+    const payload = (await response.json()) as {
+      ok?: boolean;
+      result?: Array<{ message_id?: number }>;
+    };
+    if (payload.ok === false) {
+      return { ok: false, skipped: false, reason: 'api_error' };
+    }
+    const messageIds = (payload.result ?? [])
+      .map((message) => message.message_id)
+      .filter((id): id is number => typeof id === 'number');
+    return {
+      ok: true,
+      messageIds,
+      firstMessageId: messageIds[0] ?? null,
       skipped: false,
     };
   } catch {

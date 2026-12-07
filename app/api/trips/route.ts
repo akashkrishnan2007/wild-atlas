@@ -5,6 +5,7 @@ import { enforceRateLimit, RATE_RULES } from '@/lib/api/rate';
 import { CACHE_CONTROL, jsonResponse } from '@/lib/api/respond';
 import { isCorridorSlug } from '@/lib/taxonomy';
 import { getPackSummary } from '@/lib/trip/manifest';
+import { ensureDeviceRow } from '@/db/queries/devices';
 import {
   getPlannedTrip,
   insertTrip,
@@ -61,6 +62,10 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     const device = ensureDevice(request);
+    // A first-time device has no row yet. The trip foreign key requires one,
+    // so create it before the rate-limit and insert path. This also updates
+    // last_seen_at for an existing device.
+    await ensureDeviceRow(device.id);
     const { headers: rateHeaders } = await enforceRateLimit(
       `trip:${device.id}`,
       RATE_RULES.trips,
