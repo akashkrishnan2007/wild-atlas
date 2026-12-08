@@ -24,9 +24,9 @@ const REQUIRED_INGEST_PROPERTIES = ['token', 'distinct_id', '$cookieless_mode'] 
 
 /**
  * Strips every automatically collected property before an event leaves the
- * browser. Only the route path and the properties PostHog needs to ingest the
- * event survive; any query string or hash is removed even if a caller passes a
- * full URL.
+ * browser. Only the route path, the properties PostHog needs to ingest the
+ * event, and the explicit "no person profile" flag survive; any query string
+ * or hash is removed even if a caller passes a full URL.
  */
 export const sanitizeAnalyticsEvent = (
   event: AnalyticsEventLike,
@@ -37,7 +37,9 @@ export const sanitizeAnalyticsEvent = (
   const path = raw.split(/[?#]/)[0];
   if (!path) return null;
 
-  const properties: Record<string, unknown> = { path };
+  // `$process_person_profile: false` is what stops PostHog from creating a
+  // person record for the anonymous distinct_id on the ingestion side.
+  const properties: Record<string, unknown> = { path, $process_person_profile: false };
   for (const key of REQUIRED_INGEST_PROPERTIES) {
     if (key in event.properties) properties[key] = event.properties[key];
   }

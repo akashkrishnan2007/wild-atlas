@@ -12,10 +12,10 @@ describe('analytics event sanitizer', () => {
           $timezone: 'Asia/Calcutta',
         },
       }),
-    ).toEqual({ path: '/place/siruvani-falls' });
+    ).toEqual({ path: '/place/siruvani-falls', $process_person_profile: false });
   });
 
-  it('keeps the ingestion properties PostHog requires', () => {
+  it('keeps the ingestion properties PostHog requires and forces no person profile', () => {
     expect(
       sanitizeAnalyticsEvent({
         event: '$pageview',
@@ -24,6 +24,7 @@ describe('analytics event sanitizer', () => {
           token: 'phc_test',
           distinct_id: 'anonymous-1',
           $cookieless_mode: false,
+          $process_person_profile: true,
           $session_id: 'session-1',
           $device_id: 'device-1',
           $referrer: 'https://example.com/',
@@ -31,6 +32,7 @@ describe('analytics event sanitizer', () => {
       }),
     ).toEqual({
       path: '/map',
+      $process_person_profile: false,
       token: 'phc_test',
       distinct_id: 'anonymous-1',
       $cookieless_mode: false,
@@ -43,7 +45,7 @@ describe('analytics event sanitizer', () => {
         event: '$pageview',
         properties: { path: '/search?q=siruvani&lat=10.66#results' },
       }),
-    ).toEqual({ path: '/search' });
+    ).toEqual({ path: '/search', $process_person_profile: false });
   });
 
   it('drops events other than page views', () => {
