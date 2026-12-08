@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import { AnalyticsConsent } from '@/components/system/AnalyticsConsent';
 import { ServiceWorkerRegister } from '@/components/system/ServiceWorkerRegister';
 
 const siteUrl =
@@ -67,14 +68,27 @@ export default function RootLayout({
   return (
     <html lang="en" className="antialiased">
       <head>
-        <link rel="preconnect" href="https://assets.protomaps.com" />
-        <link rel="dns-prefetch" href="https://assets.protomaps.com" />
+        <link
+          rel="preconnect"
+          href={
+            process.env.NEXT_PUBLIC_MAP_ASSETS_URL ??
+            'https://protomaps.github.io'
+          }
+        />
+        <link
+          rel="dns-prefetch"
+          href={
+            process.env.NEXT_PUBLIC_MAP_ASSETS_URL ??
+            'https://protomaps.github.io'
+          }
+        />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
       </head>
       <body className="min-h-screen bg-[#faf8f4] text-[#181917] selection:bg-[#e1ede7] selection:text-[#153e31]">
         <ServiceWorkerRegister />
         {children}
+        <AnalyticsConsent />
       </body>
     </html>
   );

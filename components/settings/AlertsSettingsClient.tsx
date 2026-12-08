@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AppShell } from '@/components/layout/AppShell';
+import { AnalyticsSettings } from '@/components/settings/AnalyticsSettings';
 import { api } from '@/lib/api-client';
 import { useAppStore, type LocationSessionDto, type MetaInstagramOAuthInfo, type PreferenceDto } from '@/lib/store';
 
@@ -530,6 +531,8 @@ export function AlertsSettingsClient() {
             )}
           </div>
         </div>
+
+        <AnalyticsSettings />
 
         {/* Social Media & Instagram OAuth (Deploy-ready Meta Business Login) */}
         <div className="bg-white border border-[#e6e1d8] rounded-[16px] atlas-shadow-sm p-6 space-y-4">

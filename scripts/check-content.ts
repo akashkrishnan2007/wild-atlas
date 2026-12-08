@@ -1,4 +1,5 @@
 import { daysSince } from '../lib/dates';
+import { publishable } from '../lib/publishable';
 import { BANNED_UI_STRINGS } from '../lib/taxonomy';
 import { places } from '../content/places';
 import { findBannedInText } from './banned';
@@ -92,6 +93,45 @@ const main = (): void => {
 
     if (place.confidence !== 'SOURCED') {
       reasons.push('confidence must be SOURCED to enter public_place');
+    }
+
+    // Run the same predicate as lib/publishable.ts and the public_place view.
+    // This keeps the publishing contract in CI even when no database is
+    // available; check:publishable additionally proves TS/SQL parity.
+    const contract = publishable({
+      nameEn: place.name.en,
+      nameTa: place.name.ta,
+      summaryEn: place.summary.en,
+      summaryTa: place.summary.ta,
+      bodyEn: { documented: place.body.documented.en },
+      bodyTa: { documented: place.body.documented.ta },
+      accessPoint: place.accessPoint,
+      accessStatus: place.accessStatus,
+      confidence: place.confidence,
+      seasonStartMonth: place.seasonStartMonth ?? null,
+      seasonEndMonth: place.seasonEndMonth ?? null,
+      culturalStatus: place.culturalStatus,
+      narrativeScore: place.narrativeScore ?? null,
+      lastVerifiedAt: place.lastVerifiedAt,
+      publishSiteCoordinates: place.publishSiteCoordinates,
+      authoredBy: place.authoredBy,
+      reviewedBy: place.reviewedBy,
+      tamilReviewedBy: place.tamilReviewedBy,
+      sources: place.sources.map((source) => ({
+        grade: source.grade,
+        url: source.url ?? null,
+      })),
+      claims: place.claims.map((claim) => ({
+        section: claim.section,
+        sourceId: claim.sourceKey ?? null,
+      })),
+      images: place.images.map((image) => ({
+        license: image.license,
+        attribution: image.attribution,
+      })),
+    });
+    if (!contract.ok) {
+      reasons.push(...contract.reasons.map((reason) => `publishable: ${reason}`));
     }
 
     const age = daysSince(place.lastVerifiedAt);

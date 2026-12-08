@@ -527,7 +527,9 @@ export function LandingPage({ overview }: Props) {
             </div>
             <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-3">
               {[
-                ta ? '150 இடங்கள் என்று பெருக்கிச் சொல்ல மாட்டோம். இப்போது 11.' : 'We will not inflate the corpus. It is 11 dossiers today.',
+                ta
+                  ? `150 இடங்கள் என்று பெருக்கிச் சொல்ல மாட்டோம். இப்போது ${stats.places}.`
+                  : `We will not inflate the corpus. It is ${stats.places} dossiers today.`,
                 ta ? 'சுயாதீன கள ஆய்வு என்று சொல்ல மாட்டோம். இது ஆதார ஆசிரியர் மதிப்பாய்வு.' : 'We will not call a desk review an independent field audit.',
                 ta ? 'நேரடி கேட் நிலை என்று சொல்ல மாட்டோம். புறப்படும் முன் அழையுங்கள்.' : 'We will not pretend access status is live. Confirm before you travel.',
               ].map((line) => (
@@ -626,8 +628,8 @@ export function LandingPage({ overview }: Props) {
                 </div>
                 <p className="mt-3 font-mono text-[9.5px] leading-[1.5] text-[#9fb8aa]">
                   {ta
-                    ? 'தொகுப்பு: 11 ஆவணங்கள் · 27 ஆதாரங்கள் · 22 தள நகரங்கள். இது ஒரு தயாரிப்பு விளக்கம், விளம்பரம் அல்ல.'
-                    : 'Current corpus: 11 dossiers · 27 sources · 22 base towns. This is a product description, not a coverage promise.'}
+                    ? `தொகுப்பு: ${stats.places} ஆவணங்கள் · ${stats.sources} ஆதாரங்கள் · ${stats.towns} தள நகரங்கள். இது ஒரு தயாரிப்பு விளக்கம், விளம்பரம் அல்ல.`
+                    : `Current corpus: ${stats.places} dossiers · ${stats.sources} sources · ${stats.towns} base towns. This is a product description, not a coverage promise.`}
                 </p>
               </div>
             </div>

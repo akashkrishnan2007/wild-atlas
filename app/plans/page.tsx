@@ -1,5 +1,8 @@
 import Link from 'next/link';
 import { AppShell } from '@/components/layout/AppShell';
+import { getAtlasStats, type AtlasStats } from '@/db/queries/overview';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata = {
   title: 'Plans & access data — Wild Atlas',
@@ -7,7 +10,7 @@ export const metadata = {
     'Dossiers stay free. The Trip Pack and licensed access data are the paid units in the Wild Atlas model.',
 };
 
-const tiers = [
+const buildTiers = (stats: AtlasStats) => [
   {
     name: 'Dossier access',
     price: 'Free',
@@ -16,7 +19,7 @@ const tiers = [
     description:
       'Every published dossier, source table, access note and drive time. No account, no paywall, no sponsored ranking.',
     points: [
-      '11 sourced dossiers, 19 routed base towns',
+      `${stats.places} sourced dossiers, ${stats.towns} routed base towns`,
       'Tamil and English, side by side',
       'Source grades and desk-review dates',
       'Search, map, saved places, corrections',
@@ -59,7 +62,10 @@ const tiers = [
   },
 ] as const;
 
-export default function PlansPage() {
+export default async function PlansPage() {
+  const stats = await getAtlasStats();
+  const tiers = buildTiers(stats);
+
   return (
     <AppShell>
       <div className="atlas-container py-12 md:py-16 space-y-12 max-w-[1120px]">
@@ -183,10 +189,10 @@ export default function PlansPage() {
             </p>
             <dl className="space-y-3">
               {[
-                ['Published dossiers', '11'],
-                ['Base towns with drive-time routes', '19'],
-                ['Town rows in the registry', '22'],
-                ['Sources graded A or B', '24 of 27'],
+                ['Published dossiers', String(stats.places)],
+                ['Base towns with drive-time routes', String(stats.towns)],
+                ['Town rows in the registry', String(stats.townRows)],
+                ['Sources graded A or B', `${stats.primarySources} of ${stats.sources}`],
                 ['Official pages passing the evidence check', '10 / 10'],
               ].map(([label, value]) => (
                 <div

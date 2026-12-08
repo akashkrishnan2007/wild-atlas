@@ -15,10 +15,16 @@ const isDev = process.env.NODE_ENV !== 'production';
 export function middleware(request: NextRequest): NextResponse {
   const response = NextResponse.next();
 
-  const assets = originOf(env.PMTILES_URL) ?? 'https://assets.protomaps.com';
+  const assets =
+    originOf(env.PMTILES_URL) ??
+    originOf(process.env.NEXT_PUBLIC_PMTILES_URL ?? '') ??
+    'https://assets.protomaps.com';
+  const mapAssets =
+    originOf(process.env.NEXT_PUBLIC_MAP_ASSETS_URL ?? '') ??
+    'https://protomaps.github.io';
   const packs = originOf(env.PACK_BASE_URL);
   const images = originOf(env.IMAGE_BASE_URL);
-  const posthog = 'https://eu.i.posthog.com';
+  const posthog = originOf(process.env.NEXT_PUBLIC_POSTHOG_HOST ?? '') ?? 'https://eu.i.posthog.com';
   const googleFonts = 'https://fonts.googleapis.com';
   const googleFontsStatic = 'https://fonts.gstatic.com';
   const siteUrl = request.nextUrl.origin;
@@ -41,8 +47,8 @@ export function middleware(request: NextRequest): NextResponse {
   ];
 
   const extraOrigins = [packs, images].filter((value): value is string => Boolean(value));
-  const connect = ["'self'", assets, posthog, siteUrl, osmTiles, nominatim, 'ws:', 'wss:'].join(' ');
-  const img = ["'self'", 'data:', 'blob:', assets, posthog, osmTiles, ...extraOrigins, ...socialImages].join(' ');
+  const connect = ["'self'", assets, mapAssets, posthog, siteUrl, osmTiles, nominatim, 'ws:', 'wss:'].join(' ');
+  const img = ["'self'", 'data:', 'blob:', assets, mapAssets, posthog, osmTiles, ...extraOrigins, ...socialImages].join(' ');
   // Inline playback for a single social post in the map preview card.
   const frame = [
     "'self'",
@@ -52,7 +58,7 @@ export function middleware(request: NextRequest): NextResponse {
     'https://www.facebook.com',
     'https://web.facebook.com',
   ].join(' ');
-  const font = ["'self'", googleFontsStatic].join(' ');
+  const font = ["'self'", googleFontsStatic, mapAssets].join(' ');
   const style = ["'self'", "'unsafe-inline'", googleFonts].join(' ');
   const script = isDev ? "'self' 'unsafe-inline' 'unsafe-eval'" : "'self' 'unsafe-inline'";
 

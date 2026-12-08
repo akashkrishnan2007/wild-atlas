@@ -1,13 +1,15 @@
 # Wild Atlas — TypeScript Implementation Plan
 
-> **Implementation status (7 December 2026):** This document is the original
+> **Implementation status (8 December 2026):** This document is the original
 > build plan and describes intended architecture. It is not a claim that every
-> feature below is live. The current prototype publishes **11 sourced dossiers**
-> for Coimbatore + 60 km, with 19 towns that have drive-time routes, 27 recorded
-> sources (24 graded A/B) and 43 mapped claims. All 11 are desk-reviewed (`SOURCED`), not field-audited.
+> feature below is live. The current prototype publishes **32 sourced dossiers**
+> for Coimbatore + 60 km, with 19 towns that have drive-time routes, 69 recorded
+> sources (65 graded A/B) and 99 mapped claims. All 32 are desk-reviewed (`SOURCED`), not field-audited.
 > A service worker now caches downloaded Trip Pack dossiers and their chunks, so
-> a packed dossier reopens after a cold start. Map tiles cache only as you view
-> them; there is no bulk tile download. See
+> a packed dossier reopens after a cold start. The basemap reads a self-hosted
+> PMTiles extract when `NEXT_PUBLIC_PMTILES_URL` is set and falls back to OSM
+> raster tiles otherwise. Map tiles cache only as you view them; there is no
+> bulk tile download. See
 > [`docs/PLAN-TRACEABILITY.md`](docs/PLAN-TRACEABILITY.md) for the line-by-line
 > plan audit, [`docs/STATUS.md`](docs/STATUS.md) for what works and
 > [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for how it works.

@@ -1,6 +1,6 @@
 # Wild Atlas — Plan Traceability
 
-**Snapshot:** 7 December 2026
+**Snapshot:** 8 December 2026
 **Purpose:** show which requirements in the planning documents are actually live,
 which are deliberate deviations, and which are still open. This is an audit, not
 a claim that every line of every plan file is finished.
@@ -47,7 +47,7 @@ decision, not an accidental omission.
 | S15 Alert settings | `/settings/alerts` | **Implemented** | Radius, quiet hours, pause, unlink, preferences API. |
 | S16 Saved places | `/saved` | **Implemented** | Device-local saves; pack membership flag. |
 | S17 Trip declaration + pack | `/trip-pack`, `/trip/[corridor]` | **Implemented** | Local manifests for all three corridors, dossier download, dates, delete. |
-| S18 Offline state | `/offline`, pack pages | **Implemented (partial map)** | Service worker + cold-start dossier cache; map tiles cache only as viewed. |
+| S18 Offline state | `/offline`, pack pages | **Implemented (partial map)** | Service worker + cold-start dossier cache; PMTiles basemap when configured, but map tiles cache only as viewed. |
 | S19 Method | `/method` | **Implemented** | Publication rules, source grades, 180-day rule, privacy. |
 
 ### Added commercial surfaces
@@ -88,7 +88,7 @@ and is always labelled **unverified**.
 | Trip Pack is the paid utility | **Implemented as a beta product; no payment** | Real local pack manifests, offline cache, ₹399 planned price on `/plans` and `/trip-pack`. Payments are a documented non-goal for Phase 1. |
 | Never sell placement | **Implemented as policy** | `/method`, `/plans` and landing copy; no sponsored data path. |
 | White-label / access-data licensing | **Partly implemented** | Landing strip, `/plans` licensing section and mailto. No CRM, contract flow or tenant isolation. |
-| Honest corpus size | **Implemented** | 11 dossiers, 19 routed towns, 22 registry rows. The UI says “not 150; these exact ones”. |
+| Honest corpus size | **Implemented** | 32 dossiers, 19 routed towns, 22 registry rows. The UI says “not 150; these exact ones” and reads the counts live. |
 | Re-verification economics | **Implemented** | 180-day rule, source grades, official-source validator, verification events. |
 
 The price is a plan target, not revenue already collected. The beta takes no
@@ -112,9 +112,9 @@ payments.
 
 | Item | Status |
 |---|---|
-| 12 publishable dossiers | **11** — the corpus is intentionally published only where sources and Tamil review exist. |
+| 12 publishable dossiers | **32** — the corpus is intentionally published only where sources and Tamil review exist. |
 | Each dossier Tamil-reviewed | Content carries the review fields; a fresh native review is still recommended before a paid launch. |
-| `check:publishable` passes | **Passes: 11/11.** |
+| `check:publishable` passes | **Passes: 32/32.** |
 | Public DTOs contain no site coordinates | **Passes** for packs; dossiers expose the access point, not restricted site coordinates. |
 | Telegram flows work on a real phone | **Not verified in this pass.** |
 | Trip Pack works in airplane mode | **Dossiers work after cold start; map tiles only for viewed areas.** |
@@ -165,10 +165,11 @@ dossier text, Tamil copy, sources and drive times render.
 
 ## 9. Remaining work that would make this a paid launch
 
-1. Native Tamil sign-off on the 11 dossiers and the marketing surfaces.
+1. Native Tamil sign-off on the 32 dossiers and the marketing surfaces.
 2. A real phone test of Telegram link, digest, live location, feedback and stop.
-3. A PMTiles corridor extract (or an explicit decision to keep raster tiles as
-   view-cached only) to close the map half of S18.
+3. A committed PMTiles corridor extract plus a bulk-tile download path to close
+   the map half of S18. The basemap already reads `NEXT_PUBLIC_PMTILES_URL`; the
+   remaining gap is the extract and offline bulk caching.
 4. Payment, invoicing and entitlement work if the ₹399 price is activated.
 5. Error tracking, uptime checks, spend alerts, backup restore and kill-switch
    drills.

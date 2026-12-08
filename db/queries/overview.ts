@@ -17,6 +17,7 @@ export type AtlasStats = {
   partial: number;
   unverified: number;
   permitPlaces: number;
+  townRows: number;
   latestReview: string | null;
 };
 
@@ -61,39 +62,74 @@ type BoardQueryRow = {
   thumbnail_url: string | null;
 };
 
+export const getAtlasStats = async (): Promise<AtlasStats> => {
+  const statsResult = await db.execute(sql`
+    SELECT
+      (SELECT count(*) FROM public_place)::int AS places,
+      (
+        SELECT count(DISTINCT pt.town_id)
+        FROM place_town pt
+        JOIN public_place p ON p.id = pt.place_id
+      )::int AS towns,
+      (
+        SELECT count(*) FROM source s
+        JOIN public_place p ON p.id = s.place_id
+      )::int AS sources,
+      (
+        SELECT count(*) FROM source s
+        JOIN public_place p ON p.id = s.place_id
+        WHERE s.grade IN ('A', 'B')
+      )::int AS primary_sources,
+      (
+        SELECT count(*) FROM claim c
+        JOIN public_place p ON p.id = c.place_id
+      )::int AS claims,
+      (
+        SELECT count(*) FROM place_town pt
+        JOIN public_place p ON p.id = pt.place_id
+      )::int AS routes,
+      (SELECT count(*) FROM public_place WHERE confidence = 'SOURCED')::int AS sourced,
+      (SELECT count(*) FROM public_place WHERE confidence = 'PARTIAL')::int AS partial,
+      (SELECT count(*) FROM public_place WHERE confidence = 'UNVERIFIED')::int AS unverified,
+      (SELECT count(*) FROM public_place WHERE permit_required)::int AS permit_places,
+      (SELECT count(*) FROM town)::int AS town_rows,
+      (SELECT max(last_verified_at) FROM public_place) AS latest_review
+  `);
+
+  const statsRow = toRows<{
+    places: unknown;
+    towns: unknown;
+    sources: unknown;
+    primary_sources: unknown;
+    claims: unknown;
+    routes: unknown;
+    sourced: unknown;
+    partial: unknown;
+    unverified: unknown;
+    permit_places: unknown;
+    town_rows: unknown;
+    latest_review: unknown;
+  }>(statsResult)[0];
+
+  return {
+    places: int(statsRow?.places) ?? 0,
+    towns: int(statsRow?.towns) ?? 0,
+    sources: int(statsRow?.sources) ?? 0,
+    primarySources: int(statsRow?.primary_sources) ?? 0,
+    claims: int(statsRow?.claims) ?? 0,
+    routes: int(statsRow?.routes) ?? 0,
+    sourced: int(statsRow?.sourced) ?? 0,
+    partial: int(statsRow?.partial) ?? 0,
+    unverified: int(statsRow?.unverified) ?? 0,
+    permitPlaces: int(statsRow?.permit_places) ?? 0,
+    townRows: int(statsRow?.town_rows) ?? 0,
+    latestReview: dateOnly(statsRow?.latest_review),
+  };
+};
+
 export const getAtlasOverview = async (): Promise<AtlasOverview> => {
-  const [statsResult, boardResult, corridorCounts] = await Promise.all([
-    db.execute(sql`
-      SELECT
-        (SELECT count(*) FROM public_place)::int AS places,
-        (
-          SELECT count(DISTINCT pt.town_id)
-          FROM place_town pt
-          JOIN public_place p ON p.id = pt.place_id
-        )::int AS towns,
-        (
-          SELECT count(*) FROM source s
-          JOIN public_place p ON p.id = s.place_id
-        )::int AS sources,
-        (
-          SELECT count(*) FROM source s
-          JOIN public_place p ON p.id = s.place_id
-          WHERE s.grade IN ('A', 'B')
-        )::int AS primary_sources,
-        (
-          SELECT count(*) FROM claim c
-          JOIN public_place p ON p.id = c.place_id
-        )::int AS claims,
-        (
-          SELECT count(*) FROM place_town pt
-          JOIN public_place p ON p.id = pt.place_id
-        )::int AS routes,
-        (SELECT count(*) FROM public_place WHERE confidence = 'SOURCED')::int AS sourced,
-        (SELECT count(*) FROM public_place WHERE confidence = 'PARTIAL')::int AS partial,
-        (SELECT count(*) FROM public_place WHERE confidence = 'UNVERIFIED')::int AS unverified,
-        (SELECT count(*) FROM public_place WHERE permit_required)::int AS permit_places,
-        (SELECT max(last_verified_at) FROM public_place) AS latest_review
-    `),
+  const [stats, boardResult, corridorCounts] = await Promise.all([
+    getAtlasStats(),
     db.execute(sql`
       SELECT
         p.slug, p.name_en, p.name_ta, p.summary_en, p.summary_ta,
@@ -116,34 +152,6 @@ export const getAtlasOverview = async (): Promise<AtlasOverview> => {
       () => Object.fromEntries(CORRIDORS.map((corridor) => [corridor.slug, 0])) as Record<string, number>,
     ),
   ]);
-
-  const statsRow = toRows<{
-    places: unknown;
-    towns: unknown;
-    sources: unknown;
-    primary_sources: unknown;
-    claims: unknown;
-    routes: unknown;
-    sourced: unknown;
-    partial: unknown;
-    unverified: unknown;
-    permit_places: unknown;
-    latest_review: unknown;
-  }>(statsResult)[0];
-
-  const stats: AtlasStats = {
-    places: int(statsRow?.places) ?? 0,
-    towns: int(statsRow?.towns) ?? 0,
-    sources: int(statsRow?.sources) ?? 0,
-    primarySources: int(statsRow?.primary_sources) ?? 0,
-    claims: int(statsRow?.claims) ?? 0,
-    routes: int(statsRow?.routes) ?? 0,
-    sourced: int(statsRow?.sourced) ?? 0,
-    partial: int(statsRow?.partial) ?? 0,
-    unverified: int(statsRow?.unverified) ?? 0,
-    permitPlaces: int(statsRow?.permit_places) ?? 0,
-    latestReview: dateOnly(statsRow?.latest_review),
-  };
 
   const board: AtlasBoardRow[] = toRows<BoardQueryRow>(boardResult).map((row) => ({
     slug: row.slug,

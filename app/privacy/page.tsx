@@ -36,10 +36,17 @@ const sections = [
     ],
   },
   {
-    title: 'No analytics script, no ad tech',
+    title: 'Analytics is opt-in, not opt-out',
     body: [
-      'The app does not load a third-party analytics script, advertising pixel or session recorder. Server logs record route, status, latency and a random request id for operations. They do not contain search text or coordinates.',
-      'Map tiles are requested from OpenStreetMap while you browse online. No tile provider is contacted while you are offline, and the app does not bulk-download tiles.',
+      'No analytics script loads by default. If you press “Allow anonymous analytics”, PostHog receives page views by route only. Search text, query strings, coordinates and precise location are never sent. Session recording, autocapture, feature flags and person profiles are disabled, and automatic properties such as the full URL, referrer and user agent are stripped before sending.',
+      'PostHog stores a random local identifier of its own so repeat visits can be counted. It is not linked to the preferences device identifier and there is no account to link it to. You can turn analytics off again in Settings; declining, or clearing this site’s storage, removes the consent record and PostHog is not loaded. PostHog may process a request IP for coarse country-level delivery metrics; it does not receive an address from this app.',
+      'Server logs record route, status, latency and a random request id for operations. They do not contain search text or coordinates. No advertising pixel or session recorder is loaded.',
+    ],
+  },
+  {
+    title: 'Map tiles are a network request',
+    body: [
+      'When a PMTiles basemap is configured, map tiles are requested from that host only while you browse online. Without it, the map falls back to OpenStreetMap raster tiles. No tile provider is contacted while you are offline, and the app does not bulk-download tiles.',
     ],
   },
   {
@@ -56,7 +63,7 @@ export default function PrivacyPage() {
       <div className="atlas-container py-12 md:py-16 max-w-[860px] space-y-10">
         <header className="space-y-4">
           <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#525650]">
-            Privacy · plain language · 7 December 2026
+            Privacy · plain language · 8 December 2026
           </p>
           <h1 className="font-display text-[38px] md:text-[50px] font-semibold leading-[1.05] tracking-[-0.03em] text-[#181917]">
             The atlas needs a map.

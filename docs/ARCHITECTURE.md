@@ -163,9 +163,9 @@ What the pack guarantees:
 
 What it does not do:
 
-- it does not bulk-download OpenStreetMap tiles, so unviewed map areas are
-  blank offline;
-- there is no PMTiles extract in this build;
+- it does not bulk-download map tiles, so unviewed map areas are blank offline;
+- the basemap can read a PMTiles extract when `NEXT_PUBLIC_PMTILES_URL` is set,
+  but no extract is committed and offline tiles are still view-cached;
 - search, live Telegram alerts, corrections and an unpacked route need a
   connection.
 
@@ -197,20 +197,23 @@ The unit tests cover:
 - corridor counting without a database (`db/queries/taxonomy.test.ts`);
 - HTML extraction and evidence excerpts (`lib/probe/html.test.ts`);
 - registry integrity and proximity matching (`lib/probe/registry.test.ts`);
-- intent parsing and tourism-query rejection (`lib/search/intent.test.ts`).
+- intent parsing and tourism-query rejection (`lib/search/intent.test.ts`);
+- PMTiles/Protomaps style generation and raster fallback (`lib/map/basemap.test.ts`);
+- access-reality, arrival-watch and share-card copy (`lib/places/*.test.ts`,
+  `lib/share/card.test.ts`).
 
 ---
 
 ## 8. Known constraints
 
-- **Corpus size:** 11 dossiers. The UI says so. Do not present the seed data
-  as a 150-place catalogue.
+- **Corpus size:** 32 dossiers. The UI reads the live count. Do not present the
+  seed data as a 150-place catalogue.
 - **Verification depth:** desk review of published sources, not field visits.
 - **External dependencies:** Overpass mirrors are unreliable; Wikipedia
   geosearch is capped at 10 km; official sites can change without notice.
 - **No background geofencing in the browser.** Telegram is the only background
   location channel.
 - **Offline map is view-cached.** Dossiers and drive times reopen cold; map
-  tiles are not bulk-downloaded and there is no PMTiles pack.
+  tiles are not bulk-downloaded and no PMTiles corridor extract is committed.
 - **Deployment:** the old Vercel URL in early notes is no longer this project.
   Treat local or freshly deployed environments as authoritative.

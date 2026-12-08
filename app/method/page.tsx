@@ -311,8 +311,9 @@ export default function MethodPage() {
                       <code className="bg-[#f2efe9] px-1.5 py-0.5 rounded-[5px] font-mono text-[12px]">
                         localStorage
                       </code>{' '}
-                      without server sync or user accounts. No third-party analytics script is loaded
-                      by the app.
+                      without server sync or user accounts. No third-party analytics script loads
+                      unless you explicitly opt in; analytics never receives search text or
+                      coordinates.
                     </p>
                   </div>
                 </div>

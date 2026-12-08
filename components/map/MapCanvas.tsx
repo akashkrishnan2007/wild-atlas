@@ -11,6 +11,8 @@ import {
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { Protocol } from 'pmtiles';
+import { createBasemapStyle } from '@/lib/map/basemap';
+import { publicEnv } from '@/lib/env.public';
 import type { GeoJSONGeometry, PlaceGeoJSONProperties } from '@/lib/types';
 import type { PlaceCard, SocialRecommendedPlaceDto } from '@/lib/store';
 
@@ -92,6 +94,7 @@ export function MapCanvas({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const protocolRef = useRef<Protocol | null>(null);
+  const basemapKindRef = useRef<'pmtiles' | 'osm-raster'>('osm-raster');
   const onPlaceClickRef = useRef(onPlaceClick);
   onPlaceClickRef.current = onPlaceClick;
   const onMapClickRef = useRef(onMapClick);
@@ -108,33 +111,17 @@ export function MapCanvas({
       addProtocol('pmtiles', protocol.tile);
       protocolRef.current = protocol;
 
+      const basemap = createBasemapStyle({
+        pmtilesUrl: publicEnv.pmtilesUrl,
+        assetsUrl: publicEnv.mapAssetsUrl,
+        variant,
+        origin: typeof window === 'undefined' ? undefined : window.location.origin,
+      });
+      basemapKindRef.current = basemap.kind;
+
       const map = new MapLibreMap({
         container: containerRef.current,
-        style: {
-          version: 8,
-          sources: {
-            osm: {
-              type: 'raster',
-              tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-              tileSize: 256,
-              attribution: '© OpenStreetMap contributors',
-              maxzoom: 19,
-            },
-          },
-          layers: [
-            {
-              id: 'osm-basemap',
-              type: 'raster',
-              source: 'osm',
-              minzoom: 0,
-              maxzoom: 19,
-              paint:
-                variant === 'contour'
-                  ? { 'raster-saturation': -0.88, 'raster-contrast': -0.1, 'raster-opacity': 0.52 }
-                  : { 'raster-saturation': -0.55, 'raster-contrast': -0.06, 'raster-brightness-min': 0.06, 'raster-opacity': 0.88 },
-            },
-          ],
-        },
+        style: basemap.style,
         center: initialCenter,
         zoom: initialZoom,
         attributionControl: false,
@@ -414,10 +401,20 @@ export function MapCanvas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Update basemap paint when variant changes
+  // Update basemap paint when variant changes. PMTiles is a vector style, so
+  // the raster paint properties do not apply; a canvas filter gives the same
+  // quieter "contour" reading without rebuilding the style and its sources.
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapReady || !map.getLayer('osm-basemap')) return;
+    if (!map || !mapReady) return;
+
+    if (basemapKindRef.current === 'pmtiles') {
+      map.getCanvas().style.filter =
+        variant === 'contour' ? 'saturate(0.35) contrast(0.95)' : '';
+      return;
+    }
+
+    if (!map.getLayer('osm-basemap')) return;
     if (variant === 'contour') {
       map.setPaintProperty('osm-basemap', 'raster-saturation', -0.88);
       map.setPaintProperty('osm-basemap', 'raster-brightness-min', 0.04);

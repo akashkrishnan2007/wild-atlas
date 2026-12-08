@@ -53,6 +53,7 @@
     "pg": "^8.23.1",
     "pmtiles": "^4.5.0",
     "postgres": "^4.1.1",
+    "posthog-js": "^1.457.14",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "tailwind-merge": "^3.7.1",

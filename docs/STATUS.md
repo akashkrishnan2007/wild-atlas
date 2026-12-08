@@ -1,6 +1,6 @@
 # Wild Atlas — Implementation Status
 
-**Snapshot date:** 7 December 2026
+**Snapshot date:** 8 December 2026
 **Environment checked:** local Next.js 15.5.29 production build + local Postgres
 **Verdict:** credible small-corpus prototype, not a 150-place catalogue and not
 an independently field-audited guide.
@@ -11,14 +11,14 @@ an independently field-audited guide.
 
 | Measure | Value | Source of truth |
 |---|---:|---|
-| Published dossiers | 11 | `public_place` |
+| Published dossiers | 32 | `public_place` |
 | Base towns with drive-time routes | 19 | `place_town` |
 | Town rows in the registry | 22 | `town` |
-| Recorded sources | 27 | `source` |
-| Sources graded A or B | 24 | `source.grade` |
-| Mapped claims | 43 | `claim` |
-| Town-to-place routes | 209 | `place_town` |
-| Permit-required places | 4 | `public_place.permit_required` |
+| Recorded sources | 69 | `source` |
+| Sources graded A or B | 65 | `source.grade` |
+| Mapped claims | 99 | `claim` |
+| Town-to-place routes | 608 | `place_town` |
+| Permit-required places | 15 | `public_place.permit_required` |
 | Latest source review | 2026-12-06 | `public_place.last_verified_at` |
 | Official pages in evidence registry | 10 / 10 passing | `content/sources/official-evidence.json` |
 
@@ -27,7 +27,7 @@ small; the honesty strip says “Not 150. These exact ones.” Three town rows i
 the registry are not routed to a published place, so the ledger counts the 19
 towns that actually carry drive-time routes rather than the 22 registry rows.
 
-All 11 published dossiers have confidence `SOURCED`. That means the practical
+All 32 published dossiers have confidence `SOURCED`. That means the practical
 claims have published sources and a dated desk review. It does **not** mean a
 field visit, an independent audit, or a guarantee that a gate is open today.
 
@@ -98,6 +98,23 @@ field visit, an independent audit, or a guarantee that a gate is open today.
 - Map clicks on blank/unverified locations open `SpotProbePanel`, always
   labelled unverified.
 
+### Map, analytics and publication contract
+
+- **PMTiles basemap is wired.** `components/map/MapCanvas.tsx` now builds a
+  Protomaps vector style from `NEXT_PUBLIC_PMTILES_URL` through the `pmtiles://`
+  protocol. When the variable is unset, the map keeps the OSM raster fallback,
+  so a fresh clone still renders. Glyphs and sprites default to
+  `https://protomaps.github.io/basemaps-assets`; the CSP now allows that origin.
+- **PostHog is opt-in.** No analytics script loads by default. A consent banner
+  appears only when `NEXT_PUBLIC_POSTHOG_KEY` is configured; after “Allow”, the
+  app sends route-only page views with autocapture, session recording and person
+  profiles disabled. Settings can turn it off again. Search text, query strings
+  and coordinates are never sent.
+- **Publishing contract runs without a database.** `check:content` now calls the
+  same `publishable()` predicate used by the `public_place` view, so CI enforces
+  the bilingual, access-point, source, claim and image rules even when Postgres
+  is unavailable. `check:publishable` still proves TypeScript/SQL parity.
+
 ### Offline honesty
 
 - Removed “Works in airplane mode”, “No cellular connection required”,
@@ -108,13 +125,14 @@ field visit, an independent audit, or a guarantee that a gate is open today.
   dossier reopens after a cold start. The pack reports “cold start ready” only
   when that cache succeeded.
 - Map tiles are cached only as the reader pans the map online. There is no bulk
-  tile download and no PMTiles pack in this build; the UI says so.
+  tile download. The basemap reads a configured PMTiles extract, but no extract
+  is committed, so an unviewed area is still blank offline; the UI says so.
 - The saved page now says bookmarks are local storage and clearing site data
   removes them.
 
 ### Engineering hygiene
 
-- `vitest.config.ts` added and `npm test` wired up. 29 unit tests across 5 files
+- `vitest.config.ts` added and `npm test` wired up. 78 unit tests across 10 files
   pass.
 - CI workflow added at `.github/workflows/ci.yml`: lint, typecheck, unit tests,
   content checks, banned-copy checks, evidence check, plan-coverage check and
@@ -136,7 +154,7 @@ field visit, an independent audit, or a guarantee that a gate is open today.
 
 ## 4. What this build does not claim
 
-- **Not 150 places.** The corpus is 11. New dossiers need real sources and a
+- **Not 150 places.** The corpus is 32. New dossiers need real sources and a
   review date; they are not generated to inflate a count.
 - **Not independently verified.** “Sourced” is a desk review of published
   material. No field audit, no live gate confirmation, no guarantee of access.
@@ -163,6 +181,10 @@ field visit, an independent audit, or a guarantee that a gate is open today.
 
    Use `127.0.0.1`, not `localhost`, if your shell resolves `localhost` to a
    different port or a stale IPv6 listener.
+
+   Optionally set `NEXT_PUBLIC_PMTILES_URL` to a PMTiles extract (for example an
+   R2 object URL) to use the Protomaps vector basemap. Leave it empty for the OSM
+   raster fallback.
 
 3. Apply the schema and seed: `npm run db:push && npm run db:seed`.
 4. If a Vercel-pulled `.env.production.local` exists, check it before running
@@ -226,8 +248,10 @@ Trip Pack or social panels.
 1. Add more dossiers only where a real official source and a review date exist.
 2. Test the Telegram link, digest, live location, feedback and stop flow on a
    real phone; the code paths exist but were not verified on-device this pass.
-3. Add a PMTiles corridor extract if the map half of S18 must work without
-   prior viewing, or keep the current view-cached raster policy explicitly.
+3. Commit a PMTiles corridor extract and a bulk-tile download path if the map
+   half of S18 must work without prior viewing. The basemap already reads
+   `NEXT_PUBLIC_PMTILES_URL`, but no extract is committed and tiles remain
+   view-cached.
 4. Add payment, invoicing and entitlement work before charging the planned
    ₹399/year; the beta currently takes no money.
 5. Expand the official-source registry beyond Coimbatore district and ATR when
