@@ -1,13 +1,14 @@
 import Link from 'next/link';
 import { AppShell } from '@/components/layout/AppShell';
+import { SafetyPassActivation } from '@/components/plans/SafetyPassActivation';
 import { getAtlasStats, type AtlasStats } from '@/db/queries/overview';
 
 export const dynamic = 'force-dynamic';
 
 export const metadata = {
-  title: 'Plans & access data — Wild Atlas',
+  title: 'Plans, Safety Pass & access data — Wild Atlas',
   description:
-    'Dossiers stay free. The Trip Pack and licensed access data are the paid units in the Wild Atlas model.',
+    'Dossiers stay free. Safety Pass adds multilingual video and a wider advisory radius. Trip Packs and licensed access data are the paid units.',
 };
 
 const buildTiers = (stats: AtlasStats) => [
@@ -27,10 +28,27 @@ const buildTiers = (stats: AtlasStats) => [
     cta: { label: 'Open the atlas', href: '/map' },
   },
   {
+    name: 'Safety Pass',
+    price: '₹99',
+    cadence: 'per month, pilot',
+    tone: 'primary',
+    description:
+      'The live safety layer. Immediate danger stays free; Safety Pass widens the advisory radius and adds a language-specific video briefing.',
+    points: [
+      'Every RED alert, always free',
+      'AMBER and GREEN advisories up to 25 km',
+      'Tamil, Hindi or English video briefing',
+      'Origin-aware Google Maps navigation',
+      'Telegram safety messages with a 24-hour dedupe',
+    ],
+    cta: { label: 'Activate pilot code', href: '#safety-pass' },
+    note: 'Invite code in this build. No card payment is taken.',
+  },
+  {
     name: 'Trip Pack',
     price: '₹399',
     cadence: 'per year, planned',
-    tone: 'primary',
+    tone: 'plain',
     description:
       'The offline utility unit. Download a corridor before the ghats: dossier text, Tamil copy, sources and precomputed drive times.',
     points: [
@@ -77,11 +95,12 @@ export default async function PlansPage() {
             <h1 className="font-display text-[38px] md:text-[52px] font-semibold leading-[1.04] tracking-[-0.03em] text-[#181917]">
               Dossiers stay free.
               <br />
-              The field pack is the paid unit.
+              Safety is the live layer.
             </h1>
             <p className="text-[16px] leading-[1.7] text-[#41453f] max-w-[640px]">
               Wild Atlas follows the model the build book documents: never paywall the dossier,
-              never sell placement. Charge for offline utility and licensed access data.
+              never sell placement, and never charge for immediate danger. Charge for offline
+              utility, wider monitoring, and licensed access data.
             </p>
           </div>
           <div className="bg-[#153e31] text-[#faf8f4] rounded-[18px] p-6 md:p-7 space-y-4 atlas-shadow-card">
@@ -162,6 +181,8 @@ export default async function PlansPage() {
           ))}
         </section>
 
+        <SafetyPassActivation />
+
         <section className="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
           <div className="bg-white border border-[#e6e1d8] rounded-[16px] p-6 md:p-7 space-y-4">
             <p className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-[#525650]">
@@ -177,9 +198,10 @@ export default async function PlansPage() {
               <li>No unverified pin presented as a dossier.</li>
             </ul>
             <p className="text-[13px] leading-[1.65] text-[#525650] border-t border-[#e6e1d8] pt-4">
-              The beta does not take payments, and this page is not a checkout. The ₹399 figure is
-              the planned post-beta price from the build plan. Payment integration, renewals and
-              invoicing are deliberately outside Phase 1.
+              The beta does not take card payments, and this page is not a checkout. The ₹99 and
+              ₹399 figures are planned post-beta prices. Payment integration, renewals and
+              invoicing are deliberately outside Phase 1; Safety Pass is activated with an
+              operator invite code in this build.
             </p>
           </div>
 

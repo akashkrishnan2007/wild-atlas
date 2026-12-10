@@ -226,6 +226,35 @@ export function AlertsSettingsClient() {
           </Link>
         </div>
 
+        {/* Plan / Safety Pass */}
+        <div className="rounded-[14px] border border-[#e6e1d8] bg-white px-6 py-4.5 flex flex-wrap items-center justify-between gap-4 atlas-shadow-sm">
+          <div>
+            <p className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#7d8179]">
+              PLAN
+            </p>
+            <p className="text-[15px] font-semibold text-[#181917] mt-0.5">
+              {prefs?.planTier === 'PRO'
+                ? 'Safety Pass active'
+                : 'Free · immediate danger alerts included'}
+            </p>
+            <p className="text-[12.5px] text-[#525650] mt-0.5">
+              {prefs?.planTier === 'PRO'
+                ? 'Multilingual video briefings and every advisory inside your radius.'
+                : 'Upgrade for 10–25 km advisories, multilingual video, and wider monitoring.'}
+            </p>
+          </div>
+          <Link
+            href="/plans"
+            className={`h-[42px] px-5 rounded-[10px] text-[12px] font-semibold uppercase tracking-[0.03em] inline-flex items-center justify-center no-underline transition-colors ${
+              prefs?.planTier === 'PRO'
+                ? 'bg-[#e1ede7] text-[#153e31] border border-[#b9d6c8] hover:bg-[#d5e7de]'
+                : 'bg-[#153e31] text-[#faf8f4] hover:bg-[#0e2c22]'
+            }`}
+          >
+            {prefs?.planTier === 'PRO' ? 'VIEW SAFETY PASS' : 'UPGRADE · SAFETY PASS'}
+          </Link>
+        </div>
+
         {/* Main Settings Form Sheet */}
         <div className="bg-white border border-[#e6e1d8] rounded-[16px] atlas-shadow-card p-6 md:p-8 space-y-8">
           {/* 1. Notification Switch */}
@@ -364,6 +393,111 @@ export function AlertsSettingsClient() {
                 }`}
               />
             </button>
+          </div>
+
+          {/* 1d. Independent Safety Alerts */}
+          <div className="pb-6 border-b border-[#e6e1d8] space-y-4">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-[16px] font-semibold text-[#181917]">
+                  Safety Alerts &amp; Monitoring
+                </h2>
+                <p className="font-tamil text-[13px] text-[#525650] mt-0.5">
+                  பாதுகாப்பு எச்சரிக்கைகள் &amp; கண்காணிப்பு
+                </p>
+                <p className="text-[12px] text-[#525650] mt-1">
+                  {language === 'en'
+                    ? 'Landslides, floods, road closures and weather. RED is always sent; it is never blocked by quiet hours or pause.'
+                    : 'நிலச்சரிவு, வெள்ளம், சாலை மூடல் மற்றும் வானிலை. RED எப்போதும் அனுப்பப்படும்; அமைதி நேரம் அல்லது இடைநிறுத்தம் அதைத் தடுக்காது.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={prefs?.safetyAlertsEnabled ?? true}
+                disabled={isLoading}
+                onClick={() =>
+                  applyPatch({ safetyAlertsEnabled: !(prefs?.safetyAlertsEnabled ?? true) })
+                }
+                className={`w-[48px] h-[26px] shrink-0 rounded-full relative transition-colors duration-200 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                  prefs?.safetyAlertsEnabled ?? true ? 'bg-[#153e31]' : 'bg-[#cfc9bd]'
+                }`}
+              >
+                <span
+                  className={`size-[20px] rounded-full bg-[#faf8f4] shadow absolute top-[3px] transition-all duration-200 ${
+                    prefs?.safetyAlertsEnabled ?? true ? 'left-[25px]' : 'left-[3px]'
+                  }`}
+                />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-baseline gap-2">
+                <span className="text-[12px] font-semibold uppercase tracking-[0.04em] text-[#181917]">
+                  SAFETY RADIUS
+                </span>
+                <span className="font-tamil text-[13px] text-[#525650]">/ பாதுகாப்பு சுற்றளவு</span>
+              </div>
+              <div className="grid grid-cols-4 bg-[#f2efe9] border border-[#e6e1d8] rounded-[10px] p-1 gap-1">
+                {RADIUS_OPTIONS.map((radiusM) => {
+                  const selected = (prefs?.safetyRadiusM ?? 15000) === radiusM;
+                  return (
+                    <button
+                      key={radiusM}
+                      type="button"
+                      disabled={isLoading}
+                      onClick={() => applyPatch({ safetyRadiusM: radiusM })}
+                      className={`h-[38px] rounded-[8px] font-mono text-[12px] font-semibold transition-all duration-200 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                        selected
+                          ? 'bg-[#153e31] text-[#faf8f4] atlas-shadow-sm'
+                          : 'text-[#525650] hover:text-[#181917]'
+                      }`}
+                    >
+                      {radiusM / 1000} km
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-baseline gap-2">
+                <span className="text-[12px] font-semibold uppercase tracking-[0.04em] text-[#181917]">
+                  VIDEO LANGUAGE
+                </span>
+                <span className="font-tamil text-[13px] text-[#525650]">/ வீடியோ மொழி</span>
+                {prefs?.planTier !== 'PRO' && (
+                  <Link href="/plans" className="font-mono text-[10.5px] text-[#8e2c1b] no-underline hover:underline">
+                    SAFETY PASS
+                  </Link>
+                )}
+              </div>
+              <div className="grid grid-cols-4 bg-[#f2efe9] border border-[#e6e1d8] rounded-[10px] p-1 gap-1">
+                {(['auto', 'ta', 'en', 'hi'] as const).map((choice) => {
+                  const selected = (prefs?.safetyVideoLanguage ?? 'auto') === choice;
+                  const label =
+                    choice === 'auto' ? 'AUTO' : choice === 'ta' ? 'தமிழ்' : choice === 'en' ? 'EN' : 'हिन्दी';
+                  return (
+                    <button
+                      key={choice}
+                      type="button"
+                      disabled={isLoading}
+                      onClick={() => applyPatch({ safetyVideoLanguage: choice })}
+                      className={`h-[38px] rounded-[8px] text-[12px] font-semibold transition-all duration-200 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                        selected
+                          ? 'bg-[#153e31] text-[#faf8f4] atlas-shadow-sm'
+                          : 'text-[#525650] hover:text-[#181917]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="font-mono text-[11px] text-[#7d8179]">
+                Auto follows the app language. Video playback is a Safety Pass feature.
+              </p>
+            </div>
           </div>
 
           {/* 2. Radius Segmented Control (5 / 10 / 15 / 25 km) */}

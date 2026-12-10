@@ -8,7 +8,7 @@ import { getCachedPacks } from '@/lib/offline-pack';
 
 interface AppShellProps {
   children: React.ReactNode;
-  activeNav?: 'home' | 'map' | 'search' | 'saved' | 'trip-pack' | 'method' | 'settings';
+  activeNav?: 'home' | 'map' | 'search' | 'saved' | 'trip-pack' | 'method' | 'settings' | 'alerts';
   showOfflineBanner?: boolean;
   offlineBannerSubtitle?: string;
   hideFooter?: boolean;
@@ -80,7 +80,9 @@ export function AppShell({
         ? 'search'
         : pathname.startsWith('/saved')
           ? 'saved'
-          : pathname.startsWith('/trip')
+          : pathname.startsWith('/alerts')
+            ? 'alerts'
+            : pathname.startsWith('/trip')
             ? 'trip-pack'
             : pathname.startsWith('/method')
               ? 'method'
@@ -91,6 +93,7 @@ export function AppShell({
   const navItems: Array<{ key: NonNullable<AppShellProps['activeNav']>; href: string; label: string }> = [
     { key: 'home', href: '/', label: 'HOME' },
     { key: 'map', href: '/map', label: 'ATLAS' },
+    { key: 'alerts', href: '/alerts', label: 'ALERTS' },
     { key: 'search', href: '/search', label: 'SEARCH' },
     { key: 'trip-pack', href: '/trip-pack', label: 'TRIP PACK' },
     { key: 'method', href: '/method', label: 'METHOD' },
@@ -153,7 +156,7 @@ export function AppShell({
                     key={item.key}
                     href={item.href}
                     className={`px-2.5 py-1.5 rounded-[8px] text-[11px] md:text-[12px] tracking-[0.04em] uppercase whitespace-nowrap transition-all duration-200 atlas-ease no-underline ${
-                      ['search', 'trip-pack', 'settings'].includes(item.key) ? 'hidden lg:inline-flex' : 'inline-flex'
+                      ['search', 'trip-pack', 'settings', 'alerts'].includes(item.key) ? 'hidden lg:inline-flex' : 'inline-flex'
                     } ${
                       isActive
                         ? 'bg-[#e1ede7] text-[#153e31] font-semibold'

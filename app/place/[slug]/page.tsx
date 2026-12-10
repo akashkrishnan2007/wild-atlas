@@ -7,10 +7,12 @@ import { AppShell } from '@/components/layout/AppShell';
 import { AccessBadge, FacetBadge, GradeBadge } from '@/components/ui/Badges';
 import { CorrectionModal } from '@/components/place/CorrectionModal';
 import { ArrivalPanel } from '@/components/place/ArrivalPanel';
+import { PlaceSafetyPanel } from '@/components/place/PlaceSafetyPanel';
 import { PlaceThumbnail } from '@/components/place/PlaceThumbnail';
 import { ShareCardModal } from '@/components/place/ShareCardModal';
 import { api, ApiError } from '@/lib/api-client';
 import { isPlaceSaved, toggleSavedPlace } from '@/lib/saved';
+import { googleMapsDirectionsUrl } from '@/lib/maps/directions';
 import { getCachedDossier } from '@/lib/offline-pack';
 import { LAST_MILE_META, SERVICE_META } from '@/lib/taxonomy';
 import { useAppStore, type Dossier, type PreferenceDto } from '@/lib/store';
@@ -235,7 +237,12 @@ export default function PlaceDossierPage() {
 
   const mapsUrl =
     place.accessStatus !== 'RESTRICTED'
-      ? `https://www.google.com/maps/dir/?api=1&destination=${place.accessPoint.lat},${place.accessPoint.lon}`
+      ? googleMapsDirectionsUrl({
+          origin: liveUserLocation
+            ? { lat: liveUserLocation.lat, lon: liveUserLocation.lon }
+            : null,
+          destination: place.accessPoint,
+        })
       : null;
 
   const jsonLd = {
@@ -535,6 +542,13 @@ export default function PlaceDossierPage() {
             </div>
           </div>
         </section>
+
+        <PlaceSafetyPanel
+          lat={place.accessPoint.lat}
+          lon={place.accessPoint.lon}
+          language={language}
+          origin={liveUserLocation}
+        />
 
         <ArrivalPanel
           place={place}

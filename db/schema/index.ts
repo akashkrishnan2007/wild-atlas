@@ -7,5 +7,6 @@ export * from './telegram';
 export * from './trip';
 export * from './platform';
 export * from './signals';
+export * from './alerts';
 export * from './media';
 export * from './views';

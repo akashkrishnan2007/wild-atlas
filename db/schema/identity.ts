@@ -3,6 +3,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import type { Facet, Language } from '@/lib/taxonomy';
+import type { AlertVideoPreference } from '@/lib/types';
 import { place } from './place';
 
 export const device = pgTable('device', {
@@ -12,8 +13,12 @@ export const device = pgTable('device', {
   /** Coarse home cell. Never returned by an API. */
   homeGeohash5: text('home_geohash5'),
   language: text('language').$type<Language>().notNull().default('ta'),
+  /** Commercial entitlement. Safety RED alerts are never gated by this. */
+  planTier: text('plan_tier').$type<'FREE' | 'PRO'>().notNull().default('FREE'),
+  planUpdatedAt: timestamp('plan_updated_at', { withTimezone: true }),
 }, (t) => [
   index('device_last_seen_idx').on(t.lastSeenAt),
+  check('device_plan_tier_ck', sql`${t.planTier} IN ('FREE','PRO')`),
 ]);
 
 export const preference = pgTable('preference', {
@@ -34,9 +39,21 @@ export const preference = pgTable('preference', {
   lastSearchAt: timestamp('last_search_at', { withTimezone: true }),
   notifyOnArrival: boolean('notify_on_arrival').notNull().default(true),
   notifyOnSearch: boolean('notify_on_search').notNull().default(true),
+  /** Safety alerts are independent of the place-notification opt-in. */
+  safetyAlertsEnabled: boolean('safety_alerts_enabled').notNull().default(true),
+  safetyRadiusM: integer('safety_radius_m').notNull().default(15_000),
+  safetyVideoLanguage: text('safety_video_language')
+    .$type<AlertVideoPreference>()
+    .notNull()
+    .default('auto'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   check('preference_radius_ck', sql`${t.radiusM} IN (5000,10000,15000,25000)`),
+  check('preference_safety_radius_ck', sql`${t.safetyRadiusM} IN (5000,10000,15000,25000)`),
+  check(
+    'preference_safety_video_language_ck',
+    sql`${t.safetyVideoLanguage} IN ('auto','en','ta','hi')`,
+  ),
 ]);
 
 export const correction = pgTable('correction', {

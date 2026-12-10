@@ -65,6 +65,30 @@ const envSchema = z.object({
     .transform((value) => value.toLowerCase() !== 'false'),
   NOMINATIM_URL: z.string().default('https://nominatim.openstreetmap.org'),
   NOMINATIM_USER_AGENT: z.string().default('WildAtlas/1.0 (field-companion; contact@wildatlas.app)'),
+
+  // Safety alerts. The weather feed needs no key; every other source is optional.
+  OPEN_METEO_API_BASE: z.string().default('https://api.open-meteo.com/v1'),
+  ALERT_WEATHER_REFRESH_MINUTES: z.coerce.number().int().min(5).max(120).default(10),
+  ALERT_NEWS_REFRESH_MINUTES: z.coerce.number().int().min(5).max(360).default(30),
+  ALERT_RSS_FEEDS: z
+    .string()
+    .default(
+      [
+        'https://www.thehindu.com/news/cities/Coimbatore/feeder/default.rss',
+        'https://www.thehindu.com/news/national/tamil-nadu/feeder/default.rss',
+        'https://tamil.oneindia.com/rss/feeds/tamil-news-fb.xml',
+      ].join(','),
+    ),
+  ALERT_OFFICIAL_FEEDS: z.string().default(''),
+  ALERT_FIRECRAWL_ENABLED: z
+    .string()
+    .default('true')
+    .transform((value) => value.toLowerCase() !== 'false'),
+  ALERT_WEATHER_POINTS: z.string().default(''),
+  ALERT_MAX_NEWS_PER_RUN: z.coerce.number().int().min(1).max(40).default(10),
+
+  // Monetization: a pilot invite code flips a device to PRO without payments.
+  BETA_PRO_CODE: z.string().default(''),
 });
 
 export type ServerEnv = z.infer<typeof envSchema>;

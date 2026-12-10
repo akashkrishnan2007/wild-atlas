@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api-client';
 import { haversineMeters } from '@/lib/geo';
+import { googleMapsDirectionsUrl } from '@/lib/maps/directions';
 import { accessReality, formatDistanceM } from '@/lib/places/access-reality';
 import {
   ARRIVAL_TRIGGER_RADIUS_M,
@@ -350,7 +351,10 @@ export function ArrivalPanel({ place, language, prefs, onToast }: Props) {
                   {language === 'ta' ? 'முழு ஆவணம்' : 'Full dossier'}
                 </Link>
                 <a
-                  href={`https://www.google.com/maps/dir/?api=1&destination=${place.accessPoint.lat},${place.accessPoint.lon}`}
+                  href={googleMapsDirectionsUrl({
+                    origin: position,
+                    destination: place.accessPoint,
+                  })}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-[12px] font-semibold text-[#153e31] underline"

@@ -38,14 +38,17 @@ test('base town deep link and inline social panel under selected place', async (
   const firstHref = await socialLinks.first().getAttribute('href');
   expect(firstHref).toMatch(/(youtube\.com|instagram\.com|facebook\.com)/i);
 
-  // Panel is inserted directly below the selected card in the scroll list
-  const cardBox = await card.boundingBox();
-  const panelBox = await panelHeading.boundingBox();
-  expect(cardBox).not.toBeNull();
-  expect(panelBox).not.toBeNull();
-  if (cardBox && panelBox) {
-    expect(panelBox.y).toBeGreaterThan(cardBox.y + cardBox.height - 2);
-  }
+  // Panel is inserted directly below the selected card in the scroll list.
+  // Retry briefly because PlaceSocialMediaPanel smoothly scrolls into view ~140ms after mount.
+  await expect(async () => {
+    const cardBox = await card.boundingBox();
+    const panelBox = await panelHeading.boundingBox();
+    expect(cardBox).not.toBeNull();
+    expect(panelBox).not.toBeNull();
+    if (cardBox && panelBox) {
+      expect(panelBox.y).toBeGreaterThan(cardBox.y + cardBox.height - 2);
+    }
+  }).toPass({ timeout: 5000 });
 
   // Clicking a post opens the social media page in a new tab
   const [socialPage] = await Promise.all([

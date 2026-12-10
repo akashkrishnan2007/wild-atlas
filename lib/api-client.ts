@@ -25,6 +25,8 @@ import type {
   TripDto,
   TripStopDto,
 } from '@/lib/store';
+import type { AlertVideoPreference } from '@/lib/types';
+import type { AlertIngestResult, AlertVideoDto, AlertsResponse } from '@/lib/alerts/types';
 import type { CorrectionField } from '@/lib/corrections';
 
 const API_BASE = '/api';
@@ -287,11 +289,47 @@ export const api = {
     pausedUntil: string | null;
     notifyOnArrival: boolean;
     notifyOnSearch: boolean;
+    safetyAlertsEnabled: boolean;
+    safetyRadiusM: 5000 | 10000 | 15000 | 25000;
+    safetyVideoLanguage: AlertVideoPreference;
   }>) =>
     fetchJson<PreferenceDto>(`${API_BASE}/preferences`, {
       method: 'PATCH',
       body: JSON.stringify(patch),
     }),
+
+  // Safety alerts
+  alerts: (params?: { lat?: number | null; lon?: number | null; radiusM?: number; lang?: Language }) => {
+    const searchParams = new URLSearchParams();
+    if (params?.lat != null && params?.lon != null) {
+      searchParams.set('lat', params.lat.toString());
+      searchParams.set('lon', params.lon.toString());
+    }
+    if (params?.radiusM) searchParams.set('radiusM', params.radiusM.toString());
+    if (params?.lang) searchParams.set('lang', params.lang);
+    const suffix = searchParams.size > 0 ? `?${searchParams.toString()}` : '';
+    return fetchJson<AlertsResponse>(`${API_BASE}/alerts${suffix}`);
+  },
+
+  refreshAlerts: (params?: { lat?: number; lon?: number; radiusM?: number }) =>
+    fetchJson<AlertsResponse>(`${API_BASE}/alerts`, {
+      method: 'POST',
+      body: JSON.stringify(params ?? {}),
+    }),
+
+  activatePlan: (code: string) =>
+    fetchJson<{ planTier: 'PRO'; activated: boolean; message: string }>(
+      `${API_BASE}/plan/activate`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ code }),
+      },
+    ),
+
+  alertVideo: (alertId: string, language: string) =>
+    fetchJson<{ video: AlertVideoDto | null }>(
+      `${API_BASE}/alerts/${encodeURIComponent(alertId)}/video?language=${encodeURIComponent(language)}`,
+    ),
 
   // Trips
   createTrip: (params: { corridor: string; startsAt: string; endsAt: string }) =>

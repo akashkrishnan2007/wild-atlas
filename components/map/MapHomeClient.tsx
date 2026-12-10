@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
-import { MapCanvas, type SocialMediaPin } from '@/components/map/MapCanvas';
+import { MapCanvas, type MapAlertPin, type SocialMediaPin } from '@/components/map/MapCanvas';
 import { SocialMediaPreviewCard } from '@/components/map/SocialMediaPreviewCard';
 import { SpotProbePanel } from '@/components/map/SpotProbePanel';
 import { SearchOverlay } from '@/components/search/SearchOverlay';
@@ -153,6 +153,7 @@ export function MapHomeClient() {
   const [liveTelegramNote, setLiveTelegramNote] = useState<string | null>(null);
   const [resolvedThumbnails, setResolvedThumbnails] = useState<Record<string, string>>({});
   const attemptedThumbsRef = useRef<Set<string>>(new Set());
+  const [mapAlerts, setMapAlerts] = useState<MapAlertPin[]>([]);
 
   const watchIdRef = useRef<number | null>(null);
   const sessionIdRef = useRef<string | null>(null);
@@ -167,6 +168,42 @@ export function MapHomeClient() {
   );
   const nearbyRadiusRef = useRef<NearbyRadius>(5000);
   const socialGeocodeCacheRef = useRef(new Map<string, { lat: number; lon: number } | null>());
+  // ~1 km precision is plenty for a 5–25 km alert radius and avoids a request
+  // on every GPS jitter.
+  const alertAnchor = userPosition
+    ? `${userPosition.lat.toFixed(2)}:${userPosition.lon.toFixed(2)}`
+    : 'regional';
+
+  // Keep a small alert layer on the map. It follows the current position when
+  // one exists and otherwise falls back to the regional feed.
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .alerts({
+        lat: userPosition?.lat ?? null,
+        lon: userPosition?.lon ?? null,
+        radiusM: nearbyRadiusM,
+        lang: language,
+      })
+      .then((response) => {
+        if (cancelled) return;
+        setMapAlerts(
+          response.alerts.map((alert) => ({
+            id: alert.id,
+            severity: alert.severity,
+            headline: alert.headline[language] || alert.headline.en || alert.headline.ta,
+            lat: alert.lat,
+            lon: alert.lon,
+          })),
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+    // liveUpdatedAt refreshes the layer when a new live position is applied.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [language, nearbyRadiusM, liveUpdatedAt, alertAnchor]);
 
   // Handle Meta / Instagram OAuth redirect on deployed root URL (https://urimaiguide-ten.vercel.app/)
   useEffect(() => {
@@ -909,12 +946,18 @@ export function MapHomeClient() {
     router.replace(qs ? `/map?${qs}` : '/map', { scroll: false });
   };
 
+  const handleAlertClick = useCallback(
+    (alert: MapAlertPin) => {
+      router.push(`/alerts?lat=${alert.lat}&lon=${alert.lon}`);
+    },
+    [router],
+  );
+
   const handleLocationSuccess = (
     nearby: NearbyResponse,
     origin?: { lat: number; lon: number },
   ) => {
     setIsLocationModalOpen(false);
-
     if (origin) {
       setUserPosition(origin);
       setLiveUserLocation(origin);
@@ -1332,6 +1375,9 @@ export function MapHomeClient() {
 
   const activeFilterCount =
     (activeBaseTown ? 1 : 0) + (activeBaseTown ? 1 : 0) + activeFacets.length;
+
+  const hasRedAlert = mapAlerts.some((alert) => alert.severity === 'RED');
+  const hasAmberAlert = mapAlerts.some((alert) => alert.severity === 'AMBER');
 
   return (
     <AppShell activeNav="map">
@@ -2069,7 +2115,53 @@ export function MapHomeClient() {
               nearbyRadiusM={nearbyActive ? nearbyRadiusM : null}
               socialPlaces={visibleSocialPlaces}
               socialMediaPins={socialMediaPins}
+              alerts={mapAlerts}
+              onAlertClick={handleAlertClick}
             />
+
+            {mapAlerts.length > 0 && (
+              <Link
+                href="/alerts"
+                className={`absolute top-4 left-4 z-10 max-w-[260px] rounded-[10px] border backdrop-blur-sm px-3.5 py-2.5 no-underline atlas-shadow-sm transition-colors ${
+                  hasRedAlert
+                    ? 'border-[#f2c6bc] bg-[#fbe9e5]/95 hover:bg-[#fbe9e5]'
+                    : hasAmberAlert
+                      ? 'border-[#eed4a8] bg-[#fdf2df]/95 hover:bg-[#fdf2df]'
+                      : 'border-[#d5d8d0] bg-[#eef0ec]/95 hover:bg-[#eef0ec]'
+                }`}
+              >
+                <p
+                  className={`font-mono text-[10px] font-semibold uppercase tracking-[0.05em] ${
+                    hasRedAlert
+                      ? 'text-[#8e2c1b]'
+                      : hasAmberAlert
+                        ? 'text-[#7a4c09]'
+                        : 'text-[#41453f]'
+                  }`}
+                >
+                  {hasRedAlert ? '🚨' : hasAmberAlert ? '⚠️' : '👀'}{' '}
+                  {hasRedAlert
+                    ? language === 'en'
+                      ? 'Immediate danger'
+                      : 'உடனடி ஆபத்து'
+                    : hasAmberAlert
+                      ? language === 'en'
+                        ? 'Safety advisory'
+                        : 'பாதுகாப்பு எச்சரிக்கை'
+                      : language === 'en'
+                        ? 'Safety watch'
+                        : 'பாதுகாப்பு கண்காணிப்பு'}
+                </p>
+                <p className="text-[12px] font-semibold text-[#181917] truncate">
+                  {mapAlerts[0]?.headline}
+                </p>
+                <p className="font-mono text-[10px] text-[#525650]">
+                  {language === 'en'
+                    ? `${mapAlerts.length} active · open feed →`
+                    : `${mapAlerts.length} செயலில் · பார் →`}
+                </p>
+              </Link>
+            )}
 
             {/* Cartographic Legend Overlay */}
             <div className="hidden sm:block absolute top-4 right-4 z-10 bg-white/95 backdrop-blur-md border border-[#e6e1d8] rounded-[12px] atlas-shadow-card p-3.5 max-w-[235px]">

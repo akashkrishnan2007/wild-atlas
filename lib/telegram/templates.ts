@@ -1,4 +1,11 @@
 import { env } from '@/lib/env';
+import { googleMapsDirectionsUrl } from '@/lib/maps/directions';
+import {
+  CATEGORY_LABELS,
+  SEVERITY_LABELS,
+  type PlanTier,
+  type SafetyAlertDto,
+} from '@/lib/alerts/types';
 import { ACCESS_META, type Language } from '@/lib/taxonomy';
 import type { AccessWindowDto, LastMileDto, Localized, PlaceCard, UnverifiedDiscoverySpot } from '@/lib/types';
 import { accessReality, formatDistanceM } from '@/lib/places/access-reality';
@@ -56,8 +63,14 @@ const distanceLabel = (place: DigestPlace, lang: Language): string => {
   return '';
 };
 
-const directionsUrl = (place: PlaceCard): string =>
-  `https://www.google.com/maps/dir/?api=1&destination=${place.accessPoint.lat},${place.accessPoint.lon}`;
+const directionsUrl = (
+  place: PlaceCard,
+  origin?: { lat: number; lon: number } | null,
+): string =>
+  googleMapsDirectionsUrl({
+    origin: origin ?? null,
+    destination: place.accessPoint,
+  });
 
 /** Keep the caption under the 1000-character budget and the 1024 hard cap. */
 export const clampCaption = (text: string, budget = 1000): string => {
@@ -67,8 +80,14 @@ export const clampCaption = (text: string, budget = 1000): string => {
   return `${(lastNewline > 400 ? cut.slice(0, lastNewline) : cut).trimEnd()}…`;
 };
 
-const pinnedLocationUrl = (place: DigestPlace): string =>
-  `https://www.google.com/maps/dir/?api=1&destination=${place.accessPoint.lat},${place.accessPoint.lon}`;
+const pinnedLocationUrl = (
+  place: DigestPlace,
+  origin?: { lat: number; lon: number } | null,
+): string =>
+  googleMapsDirectionsUrl({
+    origin: origin ?? null,
+    destination: place.accessPoint,
+  });
 
 export type ArrivalPost = {
   platform: 'YOUTUBE' | 'INSTAGRAM' | 'FACEBOOK';
@@ -115,6 +134,7 @@ export const renderArrivalCard = (
     recentPosts: ArrivalPost[];
     olderPosts?: ArrivalPost[];
     mapUrl?: string | null;
+    origin?: { lat: number; lon: number } | null;
   },
 ): { text: string; keyboard: TelegramKeyboard } => {
   const lang = input.lang;
@@ -188,11 +208,11 @@ export const renderArrivalCard = (
   }
   actions.push({
     text: lang === 'en' ? 'Directions' : 'வழி',
-    url: directionsUrl(place),
+    url: directionsUrl(place, input.origin),
   });
   actions.push({
     text: lang === 'en' ? '📍 Pinned' : '📍 இருப்பிடம்',
-    url: pinnedLocationUrl(place),
+    url: pinnedLocationUrl(place, input.origin),
   });
 
   const keyboard: TelegramKeyboard = {
@@ -406,12 +426,12 @@ export const renderDigest = (
   const row1 = publicSite
     ? [
         { text: lang === 'en' ? 'Explore' : 'பார்க்க', url: `${siteUrl()}/place/${top.slug}` },
-        { text: lang === 'en' ? 'Directions' : 'வழி', url: directionsUrl(top) },
-        { text: lang === 'en' ? '📍 Pinned' : '📍 இருப்பிடம்', url: pinnedLocationUrl(top) },
+        { text: lang === 'en' ? 'Directions' : 'வழி', url: directionsUrl(top, context) },
+        { text: lang === 'en' ? '📍 Pinned' : '📍 இருப்பிடம்', url: pinnedLocationUrl(top, context) },
       ]
     : [
-        { text: lang === 'en' ? 'Directions' : 'வழி', url: directionsUrl(top) },
-        { text: lang === 'en' ? '📍 Pinned' : '📍 இருப்பிடம்', url: pinnedLocationUrl(top) },
+        { text: lang === 'en' ? 'Directions' : 'வழி', url: directionsUrl(top, context) },
+        { text: lang === 'en' ? '📍 Pinned' : '📍 இருப்பிடம்', url: pinnedLocationUrl(top, context) },
       ];
 
   const socialVideoButtons = getSocialVideoButtons(
@@ -659,6 +679,120 @@ export const renderUnlinked = (lang: Language): string =>
   lang === 'en'
     ? 'Alerts are off and this chat is unlinked. You can link again from Settings → Telegram on the website.'
     : 'அறிவிப்புகள் நிறுத்தப்பட்டு இந்த அரட்டை இணைப்பு நீக்கப்பட்டது. இணையதளத்தில் Settings → Telegram இலிருந்து மீண்டும் இணைக்கலாம்.';
+
+const severityIcon = (severity: SafetyAlertDto['severity']): string => {
+  if (severity === 'RED') return '🚨';
+  if (severity === 'AMBER') return '⚠️';
+  return '👀';
+};
+
+const alertAge = (minutes: number, lang: Language): string => {
+  if (minutes < 60) {
+    return lang === 'en' ? `${Math.max(1, minutes)} min ago` : `${Math.max(1, minutes)} நிமிடங்களுக்கு முன்`;
+  }
+  const hours = Math.round(minutes / 60);
+  return lang === 'en' ? `${hours} hr ago` : `${hours} மணி நேரத்திற்கு முன்`;
+};
+
+const alertHeadline = (alert: SafetyAlertDto, lang: Language): string => {
+  const text = alert.headline[lang] || alert.headline.en || alert.headline.ta;
+  return text || (lang === 'en' ? 'Safety notice' : 'பாதுகாப்பு அறிவிப்பு');
+};
+
+const alertBody = (alert: SafetyAlertDto, lang: Language): string =>
+  alert.body[lang] || alert.body.en || alert.body.ta || '';
+
+/**
+ * A safety message is deliberately separate from the travel digest: it must be
+ * readable on a locked phone at a glance, and its buttons must navigate rather
+ * than open a travel dossier.
+ */
+export const renderSafetyAlert = (
+  alert: SafetyAlertDto,
+  input: {
+    lang: Language;
+    planTier: PlanTier;
+    origin?: { lat: number; lon: number } | null;
+    video?: { url: string; title: string; language: string } | null;
+  },
+): { text: string; keyboard: TelegramKeyboard } => {
+  const lang = input.lang;
+  const severity = SEVERITY_LABELS[alert.severity][lang];
+  const category = CATEGORY_LABELS[alert.category][lang];
+  const headline = escapeHtml(alertHeadline(alert, lang));
+  const body = escapeHtml(alertBody(alert, lang));
+  const area = alert.areaLabel ? escapeHtml(alert.areaLabel) : null;
+  const sourceLabel = alert.verified
+    ? lang === 'en'
+      ? 'Official / verified source'
+      : 'அதிகாரப்பூர்வ ஆதாரம்'
+    : lang === 'en'
+      ? 'Media report — unconfirmed'
+      : 'ஊடக செய்தி — உறுதி செய்யப்படவில்லை';
+
+  const header = `${severityIcon(alert.severity)} <b>${escapeHtml(severity)} · ${escapeHtml(category)}</b>`;
+  const lines: string[] = [header];
+  if (area) lines.push(`📍 ${area}`);
+  lines.push(`<b>${headline}</b>`);
+  if (body) lines.push(body);
+  lines.push(
+    `${escapeHtml(sourceLabel)}: ${escapeHtml(alert.sourceName)} · ${escapeHtml(
+      alertAge(alert.ageMinutes, lang),
+    )}`,
+  );
+
+  const mapsUrl = googleMapsDirectionsUrl({
+    origin: input.origin ?? null,
+    destination: { lat: alert.lat, lon: alert.lon },
+  });
+  lines.push(
+    lang === 'en'
+      ? `🧭 <a href="${escapeHtml(mapsUrl)}">Navigate to this area</a>`
+      : `🧭 <a href="${escapeHtml(mapsUrl)}">இந்தப் பகுதிக்கு வழிகாட்டு</a>`,
+  );
+
+  if (input.video?.url) {
+    lines.push(
+      lang === 'en'
+        ? `🎬 <a href="${escapeHtml(input.video.url)}">Watch in ${escapeHtml(input.video.language)}</a>`
+        : `🎬 <a href="${escapeHtml(input.video.url)}">${escapeHtml(input.video.language)} மொழியில் பார்க்க</a>`,
+    );
+  }
+
+  const plansUrl = `${siteUrl()}/plans?from=alert&alert=${alert.id}`;
+  const alertsUrl = `${siteUrl()}/alerts?lat=${alert.lat}&lon=${alert.lon}`;
+  if (input.planTier !== 'PRO') {
+    lines.push(
+      lang === 'en'
+        ? `🛡 <a href="${escapeHtml(plansUrl)}">Safety Pass</a> adds multilingual video and wider advisories. Immediate danger alerts stay free.`
+        : `🛡 <a href="${escapeHtml(plansUrl)}">Safety Pass</a> மூலம் பலமொழி வீடியோ மற்றும் பரந்த எச்சரிக்கைகள். உடனடி ஆபத்து அறிவிப்புகள் எப்போதும் இலவசம்.`,
+    );
+  }
+
+  lines.push(
+    lang === 'en'
+      ? `<a href="${escapeHtml(alertsUrl)}">All alerts</a> · <a href="${siteUrl()}/method">How we verify</a> · /settings`
+      : `<a href="${escapeHtml(alertsUrl)}">அனைத்து எச்சரிக்கைகள்</a> · <a href="${siteUrl()}/method">சரிபார்ப்பு</a> · /settings`,
+  );
+
+  const actionRow: Array<{ text: string; url: string }> = [
+    { text: lang === 'en' ? '🧭 Navigate' : '🧭 வழிகாட்டு', url: mapsUrl },
+  ];
+  if (input.video?.url) {
+    actionRow.push({ text: lang === 'en' ? '▶️ Video' : '▶️ வீடியோ', url: input.video.url });
+  }
+  const keyboard: TelegramKeyboard = {
+    inline_keyboard: [
+      actionRow,
+      [{ text: lang === 'en' ? '🛡 Safety alerts' : '🛡 பாதுகாப்பு அறிவிப்புகள்', url: alertsUrl }],
+      ...(input.planTier !== 'PRO'
+        ? [[{ text: lang === 'en' ? 'Safety Pass' : 'Safety Pass', url: plansUrl }]]
+        : []),
+    ],
+  };
+
+  return { text: clampCaption(lines.join('\n\n')), keyboard };
+};
 
 export const localizedMessage = (message: Localized, lang: Language): string =>
   lang === 'en' ? message.en : message.ta;

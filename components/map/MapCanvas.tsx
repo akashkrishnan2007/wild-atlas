@@ -28,6 +28,14 @@ export interface SocialMediaPin {
   channelTitle?: string;
 }
 
+export interface MapAlertPin {
+  id: string;
+  severity: 'RED' | 'AMBER' | 'GREEN';
+  headline: string;
+  lat: number;
+  lon: number;
+}
+
 export interface MapCanvasProps {
   initialCenter?: [number, number];
   initialZoom?: number;
@@ -44,6 +52,8 @@ export interface MapCanvasProps {
   nearbyRadiusM?: number | null;
   socialPlaces?: SocialRecommendedPlaceDto[];
   socialMediaPins?: SocialMediaPin[];
+  alerts?: MapAlertPin[];
+  onAlertClick?: (alert: MapAlertPin) => void;
 }
 
 const DEFAULT_CENTER: [number, number] = [76.9558, 10.66];
@@ -90,6 +100,8 @@ export function MapCanvas({
   nearbyRadiusM = null,
   socialPlaces = [],
   socialMediaPins = [],
+  alerts = [],
+  onAlertClick,
 }: MapCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -99,6 +111,8 @@ export function MapCanvas({
   onPlaceClickRef.current = onPlaceClick;
   const onMapClickRef = useRef(onMapClick);
   onMapClickRef.current = onMapClick;
+  const onAlertClickRef = useRef(onAlertClick);
+  onAlertClickRef.current = onAlertClick;
 
   const [mapReady, setMapReady] = useState(false);
   const [webglError, setWebglError] = useState<string | null>(null);
@@ -308,6 +322,82 @@ export function MapCanvas({
           },
         });
 
+        // Live safety alerts. Red is deliberately the loudest mark on the map,
+        // but it never replaces a dossier pin; it sits above it.
+        map.addSource('safety-alerts', {
+          type: 'geojson',
+          data: { type: 'FeatureCollection', features: [] },
+        });
+        map.addLayer({
+          id: 'safety-alert-halo',
+          type: 'circle',
+          source: 'safety-alerts',
+          paint: {
+            'circle-radius': [
+              'match',
+              ['get', 'severity'],
+              'RED',
+              20,
+              'AMBER',
+              15,
+              13,
+            ],
+            'circle-color': [
+              'match',
+              ['get', 'severity'],
+              'RED',
+              '#c53924',
+              'AMBER',
+              '#c98a2e',
+              '#7d8179',
+            ],
+            'circle-opacity': 0.18,
+          },
+        });
+        map.addLayer({
+          id: 'safety-alert-dot',
+          type: 'circle',
+          source: 'safety-alerts',
+          paint: {
+            'circle-radius': 7.5,
+            'circle-color': [
+              'match',
+              ['get', 'severity'],
+              'RED',
+              '#c53924',
+              'AMBER',
+              '#c98a2e',
+              '#7d8179',
+            ],
+            'circle-stroke-width': 2.5,
+            'circle-stroke-color': '#ffffff',
+          },
+        });
+
+        map.on('click', 'safety-alert-dot', (e: MapLayerMouseEvent) => {
+          const feature = e.features?.[0];
+          if (!feature || !onAlertClickRef.current) return;
+          const raw = feature.properties as Record<string, unknown>;
+          const geom = feature.geometry;
+          if (geom.type !== 'Point') return;
+          const [lon, lat] = geom.coordinates as [number, number];
+          const severity =
+            raw.severity === 'RED' ? 'RED' : raw.severity === 'AMBER' ? 'AMBER' : 'GREEN';
+          onAlertClickRef.current({
+            id: String(raw.alertId ?? ''),
+            severity,
+            headline: String(raw.headline ?? ''),
+            lat,
+            lon,
+          });
+        });
+        map.on('mouseenter', 'safety-alert-dot', () => {
+          map.getCanvas().style.cursor = 'pointer';
+        });
+        map.on('mouseleave', 'safety-alert-dot', () => {
+          map.getCanvas().style.cursor = '';
+        });
+
         map.on('click', 'place-pins', (e: MapLayerMouseEvent) => {
           const feature = e.features?.[0];
           if (feature && onPlaceClickRef.current) {
@@ -353,7 +443,7 @@ export function MapCanvas({
         map.on('click', (event) => {
           if (!onMapClickRef.current) return;
           const rendered = map.queryRenderedFeatures(event.point, {
-            layers: ['place-pins'],
+            layers: ['place-pins', 'safety-alert-dot'],
           });
           if (rendered.length > 0) return;
           onMapClickRef.current({
@@ -633,6 +723,34 @@ export function MapCanvas({
       data as GeoJSON.FeatureCollection,
     );
   }, [probePoint, mapReady]);
+
+  // Sync live safety alerts
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !map.getSource('safety-alerts')) return;
+
+    const data = {
+      type: 'FeatureCollection' as const,
+      features: alerts
+        .filter((alert) => Number.isFinite(alert.lat) && Number.isFinite(alert.lon))
+        .map((alert) => ({
+          type: 'Feature' as const,
+          geometry: {
+            type: 'Point' as const,
+            coordinates: [alert.lon, alert.lat] as [number, number],
+          },
+          properties: {
+            alertId: alert.id,
+            severity: alert.severity,
+            headline: alert.headline,
+          },
+        })),
+    };
+
+    (map.getSource('safety-alerts') as GeoJSONSource).setData(
+      data as GeoJSON.FeatureCollection,
+    );
+  }, [alerts, mapReady]);
 
   // Recenter when initialCenter updates explicitly
   useEffect(() => {

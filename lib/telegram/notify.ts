@@ -15,6 +15,7 @@ import { getDossier } from '@/db/queries/dossier';
 import { env } from '@/lib/env';
 import { decodeGeohash, distanceBand, encodeGeohash, haversineMeters, inRegion } from '@/lib/geo';
 import { logEvent } from '@/lib/logger';
+import { sendSafetyAlertsForDevice } from '@/lib/alerts/deliver';
 import { loadStoredMediaSpots } from '@/lib/media/discover';
 import { searchPlacesNearby, toNearbyPlaceCard } from '@/lib/places/google-places';
 import {
@@ -249,6 +250,29 @@ export const evaluateAndSendTelegramDigest = async (
   // Check trigger-specific preferences. A manual check-in is an explicit
   // request, so it can still send even when passive arrival alerts are off.
   const trigger = input.trigger ?? (input.explicitNearby ? 'SEARCH' : 'DIGEST');
+
+  // Safety is evaluated before every travel-notification gate. A RED alert
+  // must still arrive when place notifications, quiet hours or pause are on.
+  // AMBER only rides an explicit search/arrival; passive live-location pings
+  // only look for RED so an advisory cannot become a ping stream.
+  await sendSafetyAlertsForDevice({
+    deviceId: input.deviceId,
+    chatId: input.chatId,
+    lat: input.lat,
+    lon: input.lon,
+    language: lang,
+    only:
+      input.explicitNearby || trigger === 'ARRIVAL' || trigger === 'SEARCH'
+        ? ['RED', 'AMBER']
+        : ['RED'],
+    max: 2,
+  }).catch((error) => {
+    logEvent('warn', {
+      outcome: 'safety_alert_delivery_failed',
+      reason: error instanceof Error ? error.message : 'unknown',
+    });
+  });
+
   if (trigger === 'ARRIVAL' && !input.explicitNearby && !preference.notify_on_arrival) {
     return { sent: false, reason: 'NOTIFICATIONS_OFF', language: lang };
   }
@@ -469,6 +493,7 @@ export const evaluateAndSendTelegramDigest = async (
       lastMile: focus.lastMile,
       recentPosts,
       olderPosts,
+      origin: { lat: input.lat, lon: input.lon },
     });
     const sent = await sendMessage({
       chatId: input.chatId,

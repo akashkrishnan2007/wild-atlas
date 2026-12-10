@@ -327,6 +327,10 @@ export type ReachResponse = {
   };
 };
 
+export type PlanTier = 'FREE' | 'PRO';
+
+export type AlertVideoPreference = 'auto' | 'en' | 'ta' | 'hi';
+
 export type PreferenceDto = {
   radiusM: number;
   facets: Facet[];
@@ -342,6 +346,10 @@ export type PreferenceDto = {
   updatedAt: string;
   notifyOnArrival: boolean;
   notifyOnSearch: boolean;
+  safetyAlertsEnabled: boolean;
+  safetyRadiusM: number;
+  safetyVideoLanguage: AlertVideoPreference;
+  planTier: PlanTier;
 };
 
 export type GeoJSONFeature<T = Record<string, unknown>> = {

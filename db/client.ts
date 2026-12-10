@@ -205,4 +205,12 @@ export const sqlClient: postgres.Sql = new Proxy((() => {}) as unknown as postgr
   },
 });
 
+export const closeDb = async (): Promise<void> => {
+  if (globalForDb.conn) {
+    await globalForDb.conn.end({ timeout: 5 });
+    globalForDb.conn = undefined;
+    globalForDb.drizzleDb = undefined;
+  }
+};
+
 export type Db = DrizzleDb;

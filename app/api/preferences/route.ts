@@ -30,6 +30,13 @@ const patchSchema = z.object({
     .refine((value) => value == null || !Number.isNaN(Date.parse(value)), {
       message: 'Expected an ISO timestamp or null.',
     }),
+  notifyOnArrival: z.boolean().optional(),
+  notifyOnSearch: z.boolean().optional(),
+  safetyAlertsEnabled: z.boolean().optional(),
+  safetyRadiusM: z
+    .union([z.literal(5000), z.literal(10000), z.literal(15000), z.literal(25000)])
+    .optional(),
+  safetyVideoLanguage: z.enum(['auto', 'en', 'ta', 'hi']).optional(),
 });
 
 export async function GET(request: Request): Promise<Response> {

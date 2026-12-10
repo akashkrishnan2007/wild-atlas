@@ -2,7 +2,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { db } from '@/db/client';
 import { zonedParts } from '@/lib/dates';
 import type { Facet, Language } from '@/lib/taxonomy';
-import type { PreferenceDto } from '@/lib/types';
+import type { AlertVideoPreference, PlanTier, PreferenceDto } from '@/lib/types';
 import { ensureDeviceRow, setDeviceLanguage } from './devices';
 import { hhmm, int, iso, stringArray, toRows } from './util';
 import { getActiveChatIdForDevice } from './location';
@@ -26,6 +26,10 @@ export type PreferenceRow = {
   last_search_at: Date | string | null;
   notify_on_arrival: boolean;
   notify_on_search: boolean;
+  safety_alerts_enabled: boolean;
+  safety_radius_m: number;
+  safety_video_language: AlertVideoPreference;
+  plan_tier: PlanTier;
   updated_at: Date | string;
 };
 
@@ -72,15 +76,18 @@ export const ensurePreference = async (
 const getPreferenceRow = async (deviceId: string): Promise<PreferenceRow | null> => {
   const result = await db.execute(sql`
     SELECT
-      device_id, radius_m, facets, language,
-      quiet_start, quiet_end, timezone,
-      notifications_enabled, digest_mode, paused_until,
-      last_digest_at, last_digest_geohash5,
-      last_search_geohash5, last_search_at,
-      notify_on_arrival, notify_on_search,
-      updated_at
-    FROM preference
-    WHERE device_id = ${deviceId}::uuid
+      p.device_id, p.radius_m, p.facets, p.language,
+      p.quiet_start, p.quiet_end, p.timezone,
+      p.notifications_enabled, p.digest_mode, p.paused_until,
+      p.last_digest_at, p.last_digest_geohash5,
+      p.last_search_geohash5, p.last_search_at,
+      p.notify_on_arrival, p.notify_on_search,
+      p.safety_alerts_enabled, p.safety_radius_m, p.safety_video_language,
+      COALESCE(d.plan_tier, 'FREE') AS plan_tier,
+      p.updated_at
+    FROM preference p
+    LEFT JOIN device d ON d.id = p.device_id
+    WHERE p.device_id = ${deviceId}::uuid
     LIMIT 1
   `);
   return toRows<PreferenceRow>(result)[0] ?? null;
@@ -154,6 +161,10 @@ export const getPreferences = async (deviceId: string): Promise<PreferenceDto> =
     },
     notifyOnArrival: Boolean(preference.notify_on_arrival ?? true),
     notifyOnSearch: Boolean(preference.notify_on_search ?? true),
+    safetyAlertsEnabled: Boolean(preference.safety_alerts_enabled ?? true),
+    safetyRadiusM: int(preference.safety_radius_m) ?? 15_000,
+    safetyVideoLanguage: preference.safety_video_language ?? 'auto',
+    planTier: preference.plan_tier === 'PRO' ? 'PRO' : 'FREE',
     updatedAt: iso(preference.updated_at) ?? new Date().toISOString(),
   };
 };
@@ -169,6 +180,9 @@ export type PreferencePatch = {
   pausedUntil?: string | null;
   notifyOnArrival?: boolean;
   notifyOnSearch?: boolean;
+  safetyAlertsEnabled?: boolean;
+  safetyRadiusM?: 5000 | 10000 | 15000 | 25000;
+  safetyVideoLanguage?: AlertVideoPreference;
 };
 
 export type PreferencePatchResult =
@@ -224,6 +238,15 @@ export const updatePreferences = async (
   }
   if (patch.notifyOnSearch !== undefined) {
     assignments.push(sql`notify_on_search = ${patch.notifyOnSearch}`);
+  }
+  if (patch.safetyAlertsEnabled !== undefined) {
+    assignments.push(sql`safety_alerts_enabled = ${patch.safetyAlertsEnabled}`);
+  }
+  if (patch.safetyRadiusM !== undefined) {
+    assignments.push(sql`safety_radius_m = ${patch.safetyRadiusM}`);
+  }
+  if (patch.safetyVideoLanguage !== undefined) {
+    assignments.push(sql`safety_video_language = ${patch.safetyVideoLanguage}`);
   }
 
   if (assignments.length > 0) {

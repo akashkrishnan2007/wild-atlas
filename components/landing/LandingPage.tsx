@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { AppShell } from '@/components/layout/AppShell';
+import { SafetyStrip } from '@/components/landing/SafetyStrip';
 import { AccessBadge, FacetBadge } from '@/components/ui/Badges';
 import { useAppStore } from '@/lib/store';
 import type { AtlasBoardRow, AtlasOverview } from '@/db/queries/overview';
@@ -157,6 +158,7 @@ export function LandingPage({ overview }: Props) {
   return (
     <AppShell activeNav="home">
       <div className="bg-[#faf8f4]">
+        <SafetyStrip />
         {/* Hero */}
         <section className="relative overflow-hidden border-b border-[#e6e1d8]">
           <div
