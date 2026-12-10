@@ -109,7 +109,7 @@ export const salimAliCentre = definePlace({
   ],
   images: [
     {
-      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1a/SACON_Campus.jpg/1280px-SACON_Campus.jpg',
+      url: 'https://upload.wikimedia.org/wikipedia/commons/d/d1/Anaikatti_%282934239356%29.jpg',
       width: 1280,
       height: 960,
       license: 'CC BY-SA 4.0',

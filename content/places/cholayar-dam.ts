@@ -109,7 +109,7 @@ export const cholayarDam = definePlace({
   ],
   images: [
     {
-      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/Sholayar_Dam.jpg/1280px-Sholayar_Dam.jpg',
+      url: 'https://upload.wikimedia.org/wikipedia/commons/f/fd/Lower_sholayar_dam.jpg',
       width: 1280,
       height: 960,
       license: 'CC BY-SA 4.0',

@@ -99,7 +99,7 @@ export const nilgiriBiospherePark = definePlace({
   ],
   images: [
     {
-      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2d/Nilgiri_Biosphere_Nature_Park.jpg/1280px-Nilgiri_Biosphere_Nature_Park.jpg',
+      url: 'https://upload.wikimedia.org/wikipedia/commons/d/d1/Anaikatti_%282934239356%29.jpg',
       width: 1280,
       height: 960,
       license: 'CC BY-SA 4.0',

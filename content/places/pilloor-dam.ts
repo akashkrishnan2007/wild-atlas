@@ -109,7 +109,7 @@ export const pilloorDam = definePlace({
   ],
   images: [
     {
-      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2a/Pilloor_Dam.jpg/1280px-Pilloor_Dam.jpg',
+      url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/Pillur_Dam_-_August_2016_%281%29.jpg/960px-Pillur_Dam_-_August_2016_%281%29.jpg',
       width: 1280,
       height: 960,
       license: 'CC BY-SA 4.0',

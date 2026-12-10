@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { AppShell } from '@/components/layout/AppShell';
 import { SafetyStrip } from '@/components/landing/SafetyStrip';
+import { PlaceThumbnail } from '@/components/place/PlaceThumbnail';
 import { AccessBadge, FacetBadge } from '@/components/ui/Badges';
 import { useAppStore } from '@/lib/store';
 import type { AtlasBoardRow, AtlasOverview } from '@/db/queries/overview';
@@ -81,18 +82,14 @@ function FeaturedCard({
           large ? 'aspect-[16/9] w-full' : 'w-[38%] min-w-[132px]'
         }`}
       >
-        {row.thumbnailUrl ? (
-          <img
-            src={row.thumbnailUrl}
-            alt={row.name.en}
-            loading={large ? 'eager' : 'lazy'}
-            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.025]"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center bg-[#153e31] text-[#e1ede7]">
-            <span className="font-display text-[28px]">{row.name.en.slice(0, 1)}</span>
-          </div>
-        )}
+        <PlaceThumbnail
+          src={row.thumbnailUrl}
+          slug={row.slug}
+          name={row.name.en}
+          facets={row.facets}
+          alt={row.name.en}
+          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.025]"
+        />
         <div className="absolute left-3 top-3">
           <AccessBadge status={row.accessStatus} lang={language} />
         </div>

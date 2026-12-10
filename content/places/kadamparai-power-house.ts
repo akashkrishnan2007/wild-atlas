@@ -102,7 +102,7 @@ export const kadamparaiPowerHouse = definePlace({
   ],
   images: [
     {
-      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Kadamparai_Power_House.jpg/1280px-Kadamparai_Power_House.jpg',
+      url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Kadamparai_Dam%2C_India.jpg/960px-Kadamparai_Dam%2C_India.jpg',
       width: 1280,
       height: 960,
       license: 'CC BY-SA 4.0',

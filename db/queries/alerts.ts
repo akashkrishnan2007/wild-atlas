@@ -15,6 +15,7 @@ import type {
   SafetyAlertDto,
 } from '@/lib/alerts/types';
 import { int, iso, num, toRows } from './util';
+import { ensureAlertsSchema, isMissingSchemaError } from './alerts-schema';
 
 export type AlertWriteInput = {
   externalKey: string;
@@ -103,6 +104,7 @@ const mapAlert = (row: AlertRow, distanceM: number | null): SafetyAlertDto => {
 export const upsertSafetyAlert = async (
   input: AlertWriteInput,
 ): Promise<{ id: string; inserted: boolean } | null> => {
+  await ensureAlertsSchema();
   const geohash5 = input.geohash5 || encodeGeohash(input.lat, input.lon, 5);
   const result = await db.execute(sql`
     INSERT INTO safety_alert (
@@ -169,22 +171,28 @@ export const getActiveAlertsNear = async (options: {
   radiusM?: number;
   limit?: number;
 }): Promise<SafetyAlertDto[]> => {
-  const result = await db.execute(sql`
-    SELECT
-      id, external_key, source_key, source_kind, source_name, source_url,
-      headline_en, headline_ta, body_en, body_ta,
-      severity, category, scope, lat, lon, area_label, geohash5, radius_m,
-      starts_at, ends_at, verified
-    FROM safety_alert
-    WHERE ends_at > now()
-      AND starts_at <= now()
-    ORDER BY
-      CASE severity WHEN 'RED' THEN 0 WHEN 'AMBER' THEN 1 ELSE 2 END,
-      starts_at DESC
-    LIMIT 200
-  `);
-
-  const rows = toRows<AlertRow>(result);
+  await ensureAlertsSchema();
+  let rows: AlertRow[];
+  try {
+    const result = await db.execute(sql`
+      SELECT
+        id, external_key, source_key, source_kind, source_name, source_url,
+        headline_en, headline_ta, body_en, body_ta,
+        severity, category, scope, lat, lon, area_label, geohash5, radius_m,
+        starts_at, ends_at, verified
+      FROM safety_alert
+      WHERE ends_at > now()
+        AND starts_at <= now()
+      ORDER BY
+        CASE severity WHEN 'RED' THEN 0 WHEN 'AMBER' THEN 1 ELSE 2 END,
+        starts_at DESC
+      LIMIT 200
+    `);
+    rows = toRows<AlertRow>(result);
+  } catch (error) {
+    if (isMissingSchemaError(error)) return [];
+    throw error;
+  }
   const limit = Math.min(60, Math.max(1, options.limit ?? 30));
 
   if (options.lat === null || options.lon === null) {
@@ -215,21 +223,28 @@ export const getActiveAlertsNear = async (options: {
 };
 
 export const getAlertById = async (id: string): Promise<SafetyAlertDto | null> => {
-  const result = await db.execute(sql`
-    SELECT
-      id, external_key, source_key, source_kind, source_name, source_url,
-      headline_en, headline_ta, body_en, body_ta,
-      severity, category, scope, lat, lon, area_label, geohash5, radius_m,
-      starts_at, ends_at, verified
-    FROM safety_alert
-    WHERE id = ${id}::uuid
-    LIMIT 1
-  `);
-  const row = toRows<AlertRow>(result)[0];
-  return row ? mapAlert(row, null) : null;
+  await ensureAlertsSchema();
+  try {
+    const result = await db.execute(sql`
+      SELECT
+        id, external_key, source_key, source_kind, source_name, source_url,
+        headline_en, headline_ta, body_en, body_ta,
+        severity, category, scope, lat, lon, area_label, geohash5, radius_m,
+        starts_at, ends_at, verified
+      FROM safety_alert
+      WHERE id = ${id}::uuid
+      LIMIT 1
+    `);
+    const row = toRows<AlertRow>(result)[0];
+    return row ? mapAlert(row, null) : null;
+  } catch (error) {
+    if (isMissingSchemaError(error)) return null;
+    throw error;
+  }
 };
 
 export const getAlertSourceHealth = async (): Promise<AlertSourceHealthDto[]> => {
+  await ensureAlertsSchema();
   try {
     const result = await db.execute(sql`
       SELECT key, kind, name, url, enabled, last_checked_at, last_status, last_error
@@ -355,33 +370,39 @@ export const getAlertVideo = async (
   alertId: string,
   language: AlertVideoLanguage,
 ): Promise<AlertVideoDto | null> => {
-  const result = await db.execute(sql`
-    SELECT language, platform, kind, url, title, channel_title, thumbnail_url
-    FROM alert_video
-    WHERE alert_id = ${alertId}::uuid
-      AND language = ${language}
-      AND expires_at > now()
-    LIMIT 1
-  `);
-  const row = toRows<{
-    language: AlertVideoLanguage;
-    platform: 'YOUTUBE';
-    kind: 'VIDEO' | 'SEARCH';
-    url: string;
-    title: string;
-    channel_title: string | null;
-    thumbnail_url: string | null;
-  }>(result)[0];
-  if (!row) return null;
-  return {
-    language: row.language,
-    platform: row.platform,
-    kind: row.kind,
-    url: row.url,
-    title: row.title,
-    channelTitle: row.channel_title,
-    thumbnailUrl: row.thumbnail_url,
-  };
+  await ensureAlertsSchema();
+  try {
+    const result = await db.execute(sql`
+      SELECT language, platform, kind, url, title, channel_title, thumbnail_url
+      FROM alert_video
+      WHERE alert_id = ${alertId}::uuid
+        AND language = ${language}
+        AND expires_at > now()
+      LIMIT 1
+    `);
+    const row = toRows<{
+      language: AlertVideoLanguage;
+      platform: 'YOUTUBE';
+      kind: 'VIDEO' | 'SEARCH';
+      url: string;
+      title: string;
+      channel_title: string | null;
+      thumbnail_url: string | null;
+    }>(result)[0];
+    if (!row) return null;
+    return {
+      language: row.language,
+      platform: row.platform,
+      kind: row.kind,
+      url: row.url,
+      title: row.title,
+      channelTitle: row.channel_title,
+      thumbnailUrl: row.thumbnail_url,
+    };
+  } catch (error) {
+    if (isMissingSchemaError(error)) return null;
+    throw error;
+  }
 };
 
 export const upsertAlertVideo = async (input: {
@@ -389,32 +410,37 @@ export const upsertAlertVideo = async (input: {
   video: AlertVideoDto;
   expiresAt: string;
 }): Promise<void> => {
-  await db.execute(sql`
-    INSERT INTO alert_video (
-      alert_id, language, platform, kind, url, title, channel_title, thumbnail_url, fetched_at, expires_at
-    )
-    VALUES (
-      ${input.alertId}::uuid,
-      ${input.video.language},
-      ${input.video.platform},
-      ${input.video.kind},
-      ${input.video.url},
-      ${input.video.title},
-      ${input.video.channelTitle},
-      ${input.video.thumbnailUrl},
-      now(),
-      ${input.expiresAt}::timestamptz
-    )
-    ON CONFLICT (alert_id, language) DO UPDATE SET
-      platform = EXCLUDED.platform,
-      kind = EXCLUDED.kind,
-      url = EXCLUDED.url,
-      title = EXCLUDED.title,
-      channel_title = EXCLUDED.channel_title,
-      thumbnail_url = EXCLUDED.thumbnail_url,
-      fetched_at = now(),
-      expires_at = EXCLUDED.expires_at
-  `);
+  await ensureAlertsSchema();
+  try {
+    await db.execute(sql`
+      INSERT INTO alert_video (
+        alert_id, language, platform, kind, url, title, channel_title, thumbnail_url, fetched_at, expires_at
+      )
+      VALUES (
+        ${input.alertId}::uuid,
+        ${input.video.language},
+        ${input.video.platform},
+        ${input.video.kind},
+        ${input.video.url},
+        ${input.video.title},
+        ${input.video.channelTitle},
+        ${input.video.thumbnailUrl},
+        now(),
+        ${input.expiresAt}::timestamptz
+      )
+      ON CONFLICT (alert_id, language) DO UPDATE SET
+        platform = EXCLUDED.platform,
+        kind = EXCLUDED.kind,
+        url = EXCLUDED.url,
+        title = EXCLUDED.title,
+        channel_title = EXCLUDED.channel_title,
+        thumbnail_url = EXCLUDED.thumbnail_url,
+        fetched_at = now(),
+        expires_at = EXCLUDED.expires_at
+    `);
+  } catch (error) {
+    if (!isMissingSchemaError(error)) throw error;
+  }
 };
 
 export const getAlertGazetteer = async (): Promise<GazetteerEntry[]> => {
@@ -457,6 +483,7 @@ export type SafetySettings = {
 };
 
 export const getSafetySettings = async (deviceId: string | null): Promise<SafetySettings> => {
+  await ensureAlertsSchema();
   const fallback: SafetySettings = {
     enabled: true,
     radiusM: 15_000,
@@ -507,43 +534,50 @@ export type AlertRecipient = {
 
 /** Linked Telegram devices with a coarse home cell. No live coordinates. */
 export const getAlertRecipients = async (limit = 500): Promise<AlertRecipient[]> => {
-  const result = await db.execute(sql`
-    SELECT
-      d.id AS device_id,
-      c.chat_id,
-      d.language,
-      d.home_geohash5,
-      COALESCE(d.plan_tier, 'FREE') AS plan_tier,
-      COALESCE(p.safety_radius_m, 15000) AS safety_radius_m,
-      COALESCE(p.safety_video_language, 'auto') AS safety_video_language
-    FROM device d
-    JOIN telegram_conn c ON c.device_id = d.id AND c.is_active = true
-    LEFT JOIN preference p ON p.device_id = d.id
-    WHERE d.home_geohash5 IS NOT NULL
-      AND COALESCE(p.safety_alerts_enabled, true) = true
-    ORDER BY d.last_seen_at DESC NULLS LAST
-    LIMIT ${Math.min(2_000, Math.max(1, limit))}
-  `);
-  return toRows<{
-    device_id: string;
-    chat_id: string;
-    language: Language;
-    home_geohash5: string;
-    plan_tier: PlanTier;
-    safety_radius_m: number | string;
-    safety_video_language: AlertVideoPreference;
-  }>(result).map((row) => ({
-    deviceId: row.device_id,
-    chatId: row.chat_id,
-    language: row.language === 'en' ? 'en' : 'ta',
-    homeGeohash5: row.home_geohash5,
-    planTier: row.plan_tier === 'PRO' ? 'PRO' : 'FREE',
-    safetyRadiusM: int(row.safety_radius_m) ?? 15_000,
-    videoLanguage: row.safety_video_language ?? 'auto',
-  }));
+  await ensureAlertsSchema();
+  try {
+    const result = await db.execute(sql`
+      SELECT
+        d.id AS device_id,
+        c.chat_id,
+        d.language,
+        d.home_geohash5,
+        COALESCE(d.plan_tier, 'FREE') AS plan_tier,
+        COALESCE(p.safety_radius_m, 15000) AS safety_radius_m,
+        COALESCE(p.safety_video_language, 'auto') AS safety_video_language
+      FROM device d
+      JOIN telegram_conn c ON c.device_id = d.id AND c.is_active = true
+      LEFT JOIN preference p ON p.device_id = d.id
+      WHERE d.home_geohash5 IS NOT NULL
+        AND COALESCE(p.safety_alerts_enabled, true) = true
+      ORDER BY d.last_seen_at DESC NULLS LAST
+      LIMIT ${Math.min(2_000, Math.max(1, limit))}
+    `);
+    return toRows<{
+      device_id: string;
+      chat_id: string;
+      language: Language;
+      home_geohash5: string;
+      plan_tier: PlanTier;
+      safety_radius_m: number | string;
+      safety_video_language: AlertVideoPreference;
+    }>(result).map((row) => ({
+      deviceId: row.device_id,
+      chatId: row.chat_id,
+      language: row.language === 'en' ? 'en' : 'ta',
+      homeGeohash5: row.home_geohash5,
+      planTier: row.plan_tier === 'PRO' ? 'PRO' : 'FREE',
+      safetyRadiusM: int(row.safety_radius_m) ?? 15_000,
+      videoLanguage: row.safety_video_language ?? 'auto',
+    }));
+  } catch (error) {
+    if (isMissingSchemaError(error)) return [];
+    throw error;
+  }
 };
 
 export const setPlanTier = async (deviceId: string, tier: PlanTier): Promise<void> => {
+  await ensureAlertsSchema();
   await db.execute(sql`
     UPDATE device
     SET plan_tier = ${tier}, plan_updated_at = now(), last_seen_at = now()
@@ -552,10 +586,16 @@ export const setPlanTier = async (deviceId: string, tier: PlanTier): Promise<voi
 };
 
 export const expireOldAlerts = async (): Promise<number> => {
-  const result = await db.execute(sql`
-    DELETE FROM safety_alert
-    WHERE ends_at < now() - interval '30 days'
-    RETURNING id
-  `);
-  return toRows<{ id: string }>(result).length;
+  await ensureAlertsSchema();
+  try {
+    const result = await db.execute(sql`
+      DELETE FROM safety_alert
+      WHERE ends_at < now() - interval '30 days'
+      RETURNING id
+    `);
+    return toRows<{ id: string }>(result).length;
+  } catch (error) {
+    if (isMissingSchemaError(error)) return 0;
+    throw error;
+  }
 };

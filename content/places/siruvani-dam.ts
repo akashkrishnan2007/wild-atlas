@@ -102,7 +102,7 @@ export const siruvaniDam = definePlace({
   ],
   images: [
     {
-      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/Siruvani_Dam.jpg/1280px-Siruvani_Dam.jpg',
+      url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Siruvani_Sagar_Dam_015.jpg/960px-Siruvani_Sagar_Dam_015.jpg',
       width: 1280,
       height: 960,
       license: 'CC BY-SA 4.0',

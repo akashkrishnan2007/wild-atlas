@@ -109,7 +109,7 @@ export const anamalai = definePlace({
   ],
   images: [
     {
-      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8e/Anamalai_Hills.jpg/1280px-Anamalai_Hills.jpg',
+      url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Nilgiritragus_hylocrius_-_Anamalai_Tiger_Reserve.jpg/960px-Nilgiritragus_hylocrius_-_Anamalai_Tiger_Reserve.jpg',
       width: 1280,
       height: 960,
       license: 'CC BY-SA 4.0',

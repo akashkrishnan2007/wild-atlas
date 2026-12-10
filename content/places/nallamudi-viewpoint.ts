@@ -106,7 +106,7 @@ export const nallamudiViewpoint = definePlace({
   ],
   images: [
     {
-      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7b/Nallamudi_Viewpoint.jpg/1280px-Nallamudi_Viewpoint.jpg',
+      url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/52/Tea_Plantations_in_Valparai_Plateau.jpg/960px-Tea_Plantations_in_Valparai_Plateau.jpg',
       width: 1280,
       height: 960,
       license: 'CC BY-SA 4.0',

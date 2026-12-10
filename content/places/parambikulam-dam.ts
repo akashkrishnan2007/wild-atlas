@@ -109,7 +109,7 @@ export const parambikulamDam = definePlace({
   ],
   images: [
     {
-      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Parambikulam_Dam.jpg/1280px-Parambikulam_Dam.jpg',
+      url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Parambikulam_Tiger_Reserve%2C_Palakkad%2C_Kerala.jpg/960px-Parambikulam_Tiger_Reserve%2C_Palakkad%2C_Kerala.jpg',
       width: 1280,
       height: 960,
       license: 'CC BY-SA 4.0',

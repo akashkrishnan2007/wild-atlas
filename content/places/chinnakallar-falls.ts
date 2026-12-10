@@ -109,7 +109,7 @@ export const chinnakallarFalls = definePlace({
   ],
   images: [
     {
-      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6c/Chinnakallar_Falls.jpg/1280px-Chinnakallar_Falls.jpg',
+      url: 'https://upload.wikimedia.org/wikipedia/commons/e/e2/Chinnakallar_Falls.jpg',
       width: 1280,
       height: 960,
       license: 'CC BY-SA 4.0',

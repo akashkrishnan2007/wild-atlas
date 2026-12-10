@@ -106,7 +106,7 @@ export const amaravathiReservoir = definePlace({
   ],
   images: [
     {
-      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5f/Amaravathi_Reservoir.jpg/1280px-Amaravathi_Reservoir.jpg',
+      url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/Amaravathi_Reservoir_%26_Dam.jpg/960px-Amaravathi_Reservoir_%26_Dam.jpg',
       width: 1280,
       height: 960,
       license: 'CC BY-SA 4.0',

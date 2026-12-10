@@ -109,7 +109,7 @@ export const baralikkadu = definePlace({
   ],
   images: [
     {
-      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Baralikkadu_Forest.jpg/1280px-Baralikkadu_Forest.jpg',
+      url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Baralikkadu_%E0%AE%AA%E0%AE%B0%E0%AE%B3%E0%AE%BF%E0%AE%95%E0%AF%8D%E0%AE%95%E0%AE%BE%E0%AE%9F%E0%AF%81_Jeg2.jpg/960px-Baralikkadu_%E0%AE%AA%E0%AE%B0%E0%AE%B3%E0%AE%BF%E0%AE%95%E0%AF%8D%E0%AE%95%E0%AE%BE%E0%AE%9F%E0%AF%81_Jeg2.jpg',
       width: 1280,
       height: 960,
       license: 'CC BY-SA 4.0',

@@ -109,7 +109,7 @@ export const indiraGandhiSanctuary = definePlace({
   ],
   images: [
     {
-      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7a/Anamalai_Tiger_Reserve.jpg/1280px-Anamalai_Tiger_Reserve.jpg',
+      url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Nilgiritragus_hylocrius_-_Anamalai_Tiger_Reserve.jpg/960px-Nilgiritragus_hylocrius_-_Anamalai_Tiger_Reserve.jpg',
       width: 1280,
       height: 960,
       license: 'CC BY-SA 4.0',
@@ -117,7 +117,7 @@ export const indiraGandhiSanctuary = definePlace({
       sourceUrl: 'https://commons.wikimedia.org/wiki/File:Anamalai_Tiger_Reserve.jpg',
     },
     {
-      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3d/Top_Slip_Anamalai.jpg/1280px-Top_Slip_Anamalai.jpg',
+      url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/Topslip%2C_Anamalai_Tiger_Reserve_-_panoramio.jpg/960px-Topslip%2C_Anamalai_Tiger_Reserve_-_panoramio.jpg',
       width: 1280,
       height: 960,
       license: 'CC BY-SA 4.0',

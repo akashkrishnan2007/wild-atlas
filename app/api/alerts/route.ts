@@ -79,9 +79,13 @@ const buildResponse = async (options: {
     await ingestAlerts({ force: true }).catch(() => undefined);
     sources = await getAlertSourceHealth();
   } else {
-    after(async () => {
-      await ingestAlerts().catch(() => undefined);
-    });
+    try {
+      after(async () => {
+        await ingestAlerts().catch(() => undefined);
+      });
+    } catch {
+      // Non-request invocations (e.g. unit tests) have no Next after() scope.
+    }
   }
 
   const point = readPoint(request);

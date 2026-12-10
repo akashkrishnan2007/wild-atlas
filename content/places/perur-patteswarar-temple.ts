@@ -99,7 +99,7 @@ export const perurTemple = definePlace({
   ],
   images: [
     {
-      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4d/Perur_Patteswarar_Temple.jpg/1280px-Perur_Patteswarar_Temple.jpg',
+      url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e4/PERUR_PATTEESHWARAR_TEMPLE.jpg/960px-PERUR_PATTEESHWARAR_TEMPLE.jpg',
       width: 1280,
       height: 960,
       license: 'CC BY-SA 4.0',

@@ -99,7 +99,7 @@ export const semmozhiPoonga = definePlace({
   ],
   images: [
     {
-      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4e/Semmozhi_Poonga.jpg/1280px-Semmozhi_Poonga.jpg',
+      url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/99/Semmozhi_poonga.jpg/960px-Semmozhi_poonga.jpg',
       width: 1280,
       height: 960,
       license: 'CC BY-SA 4.0',

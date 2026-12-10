@@ -109,7 +109,7 @@ export const kovaiKutralam = definePlace({
   ],
   images: [
     {
-      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Kovai_Kutralam_Falls.jpg/1280px-Kovai_Kutralam_Falls.jpg',
+      url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Kovai_Kutralam.jpg/960px-Kovai_Kutralam.jpg',
       width: 1280,
       height: 960,
       license: 'CC BY-SA 4.0',

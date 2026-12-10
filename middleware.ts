@@ -47,7 +47,7 @@ export function middleware(request: NextRequest): NextResponse {
   ];
 
   const extraOrigins = [packs, images].filter((value): value is string => Boolean(value));
-  const connect = ["'self'", assets, mapAssets, posthog, siteUrl, osmTiles, nominatim, 'ws:', 'wss:'].join(' ');
+  const connect = ["'self'", assets, mapAssets, posthog, siteUrl, osmTiles, nominatim, googleFonts, googleFontsStatic, 'ws:', 'wss:'].join(' ');
   const img = ["'self'", 'data:', 'blob:', assets, mapAssets, posthog, osmTiles, ...extraOrigins, ...socialImages].join(' ');
   // Inline playback for a single social post in the map preview card.
   const frame = [

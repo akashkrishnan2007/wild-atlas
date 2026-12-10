@@ -39,13 +39,17 @@ const readViewport = (url: URL): { near: { lat: number; lon: number }; radiusM: 
   const lon = parseNumber(url.searchParams.get('lon'));
   const radiusParam = parseNumber(url.searchParams.get('radiusM'));
 
-  let near =
-    lat !== null && lon !== null && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180
-      ? { lat, lon }
-      : { ...DEFAULT_NEAR };
-  let radiusM = radiusParam !== null && radiusParam > 0 ? radiusParam : 15_000;
-
+  const hasExplicitPoint =
+    lat !== null && lon !== null && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+  let near = hasExplicitPoint ? { lat, lon } : { ...DEFAULT_NEAR };
   const viewbox = url.searchParams.get('viewbox');
+  let radiusM =
+    radiusParam !== null && radiusParam > 0
+      ? radiusParam
+      : hasExplicitPoint || viewbox
+        ? 15_000
+        : 50_000;
+
   if (viewbox) {
     const [left, top, right, bottom] = viewbox.split(',').map((part) => Number(part));
     if ([left, top, right, bottom].every((part) => Number.isFinite(part))) {

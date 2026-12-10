@@ -106,7 +106,7 @@ export const eachanariTemple = definePlace({
   ],
   images: [
     {
-      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2b/Eachanari_Vinayagar_Temple.jpg/1280px-Eachanari_Vinayagar_Temple.jpg',
+      url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Panorama_view_of_Eachanari_Vinayakar_Temple_Coimbatore.jpg/960px-Panorama_view_of_Eachanari_Vinayakar_Temple_Coimbatore.jpg',
       width: 1280,
       height: 960,
       license: 'CC BY-SA 4.0',

@@ -106,7 +106,7 @@ export const ishayogaCentre = definePlace({
   ],
   images: [
     {
-      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/Adhiyogi_Statue.jpg/1280px-Adhiyogi_Statue.jpg',
+      url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Adiyogi_Shiva_steel_burst_2018.jpg/960px-Adiyogi_Shiva_steel_burst_2018.jpg',
       width: 1280,
       height: 960,
       license: 'CC BY-SA 4.0',

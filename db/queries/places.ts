@@ -5,6 +5,7 @@ import type { Facet } from '@/lib/taxonomy';
 import type { Distance, GeoPoint, PlaceCard } from '@/lib/types';
 import { routeMetricsForShortlist } from '@/lib/telegram/route';
 import { dateOnly, int, iso, localized, num, stringArray, toRows } from './util';
+import { ensureAlertsSchema } from './alerts-schema';
 
 export type PlaceCardQuery = {
   town?: { id: string; slug: string } | null;
@@ -128,6 +129,7 @@ export const mapPlaceCard = (row: PlaceCardRow): PlaceCard => {
 };
 
 export const listPlaceCards = async (opts: PlaceCardQuery): Promise<PlaceCard[]> => {
+  await ensureAlertsSchema();
   const conditions: SQL[] = [];
   if (opts.town && opts.withinMinutes) {
     conditions.push(sql`pt.drive_minutes <= ${opts.withinMinutes}`);

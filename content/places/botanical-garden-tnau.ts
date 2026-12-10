@@ -102,7 +102,7 @@ export const botanicalGardenTNAU = definePlace({
   ],
   images: [
     {
-      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7c/TNAU_Botanical_Garden.jpg/1280px-TNAU_Botanical_Garden.jpg',
+      url: 'https://upload.wikimedia.org/wikipedia/commons/c/c0/Tnau_CBE.jpg',
       width: 1280,
       height: 960,
       license: 'CC BY-SA 4.0',

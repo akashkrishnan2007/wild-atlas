@@ -106,7 +106,7 @@ export const maruthamalaiTemple = definePlace({
   ],
   images: [
     {
-      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Maruthamalai_Murugan_Temple.jpg/1280px-Maruthamalai_Murugan_Temple.jpg',
+      url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/Marudhamalai_Subrananya_Swamy_Temple_Gopuram.jpg/960px-Marudhamalai_Subrananya_Swamy_Temple_Gopuram.jpg',
       width: 1280,
       height: 960,
       license: 'CC BY-SA 4.0',

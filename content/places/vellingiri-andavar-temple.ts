@@ -106,7 +106,7 @@ export const vellingiri = definePlace({
   ],
   images: [
     {
-      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9a/Vellingiri_Andavar_Temple.jpg/1280px-Vellingiri_Andavar_Temple.jpg',
+      url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/Velliangiri_Mountains.jpg/960px-Velliangiri_Mountains.jpg',
       width: 1280,
       height: 960,
       license: 'CC BY-SA 4.0',

@@ -8,7 +8,7 @@
  *   in localStorage by the Trip Pack download.
  */
 
-const VERSION = 'wild-atlas-v1';
+const VERSION = 'wild-atlas-v2';
 const SHELL_CACHE = `${VERSION}-shell`;
 const TILE_CACHE = `${VERSION}-tiles`;
 const OFFLINE_URL = '/offline';
@@ -200,7 +200,9 @@ self.addEventListener('fetch', (event) => {
 
   if (isFont(url)) {
     event.respondWith(
-      cacheFirst(request, SHELL_CACHE, (response) => response.ok || response.type === 'opaque'),
+      cacheFirst(request, SHELL_CACHE, (response) => response.ok || response.type === 'opaque').catch(
+        () => Response.error(),
+      ),
     );
     return;
   }
@@ -218,7 +220,7 @@ self.addEventListener('fetch', (event) => {
           if (tileWrites % 25 === 0) await trimCache(TILE_CACHE, TILE_LIMIT);
         }
         return response;
-      })(),
+      })().catch(() => Response.error()),
     );
   }
 });

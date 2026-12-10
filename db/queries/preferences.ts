@@ -5,6 +5,7 @@ import type { Facet, Language } from '@/lib/taxonomy';
 import type { AlertVideoPreference, PlanTier, PreferenceDto } from '@/lib/types';
 import { ensureDeviceRow, setDeviceLanguage } from './devices';
 import { hhmm, int, iso, stringArray, toRows } from './util';
+import { ensureAlertsSchema, isMissingSchemaError } from './alerts-schema';
 import { getActiveChatIdForDevice } from './location';
 import { evaluateAndSendTelegramDigest } from '@/lib/telegram/notify';
 import { getNearbyCandidates } from './telegram';
@@ -74,23 +75,50 @@ export const ensurePreference = async (
 };
 
 const getPreferenceRow = async (deviceId: string): Promise<PreferenceRow | null> => {
-  const result = await db.execute(sql`
-    SELECT
-      p.device_id, p.radius_m, p.facets, p.language,
-      p.quiet_start, p.quiet_end, p.timezone,
-      p.notifications_enabled, p.digest_mode, p.paused_until,
-      p.last_digest_at, p.last_digest_geohash5,
-      p.last_search_geohash5, p.last_search_at,
-      p.notify_on_arrival, p.notify_on_search,
-      p.safety_alerts_enabled, p.safety_radius_m, p.safety_video_language,
-      COALESCE(d.plan_tier, 'FREE') AS plan_tier,
-      p.updated_at
-    FROM preference p
-    LEFT JOIN device d ON d.id = p.device_id
-    WHERE p.device_id = ${deviceId}::uuid
-    LIMIT 1
-  `);
-  return toRows<PreferenceRow>(result)[0] ?? null;
+  await ensureAlertsSchema();
+  try {
+    const result = await db.execute(sql`
+      SELECT
+        p.device_id, p.radius_m, p.facets, p.language,
+        p.quiet_start, p.quiet_end, p.timezone,
+        p.notifications_enabled, p.digest_mode, p.paused_until,
+        p.last_digest_at, p.last_digest_geohash5,
+        p.last_search_geohash5, p.last_search_at,
+        p.notify_on_arrival, p.notify_on_search,
+        p.safety_alerts_enabled, p.safety_radius_m, p.safety_video_language,
+        COALESCE(d.plan_tier, 'FREE') AS plan_tier,
+        p.updated_at
+      FROM preference p
+      LEFT JOIN device d ON d.id = p.device_id
+      WHERE p.device_id = ${deviceId}::uuid
+      LIMIT 1
+    `);
+    return toRows<PreferenceRow>(result)[0] ?? null;
+  } catch (error) {
+    if (!isMissingSchemaError(error)) throw error;
+    const legacyResult = await db.execute(sql`
+      SELECT
+        p.device_id, p.radius_m, p.facets, p.language,
+        p.quiet_start, p.quiet_end, p.timezone,
+        p.notifications_enabled, p.digest_mode, p.paused_until,
+        p.last_digest_at, p.last_digest_geohash5,
+        p.last_search_geohash5, p.last_search_at,
+        p.notify_on_arrival, p.notify_on_search,
+        p.updated_at
+      FROM preference p
+      WHERE p.device_id = ${deviceId}::uuid
+      LIMIT 1
+    `);
+    const row = toRows<Omit<PreferenceRow, 'safety_alerts_enabled' | 'safety_radius_m' | 'safety_video_language' | 'plan_tier'>>(legacyResult)[0];
+    if (!row) return null;
+    return {
+      ...row,
+      safety_alerts_enabled: true,
+      safety_radius_m: 15_000,
+      safety_video_language: 'auto',
+      plan_tier: 'FREE',
+    };
+  }
 };
 
 const nextIstMidnight = (now: Date): string => {
