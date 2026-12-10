@@ -796,3 +796,146 @@ export const renderSafetyAlert = (
 
 export const localizedMessage = (message: Localized, lang: Language): string =>
   lang === 'en' ? message.en : message.ta;
+
+// ---------------------------------------------------------------------------
+// Onboarding, menu, and settings keyboards
+// ---------------------------------------------------------------------------
+
+/**
+ * Sent to a first-time user (no existing connection, no token).
+ * Two inline buttons let them pick EN or TA before anything else happens.
+ * Callback data: `lang:en` or `lang:ta`.
+ */
+export const renderLanguageSelect = (): { text: string; keyboard: TelegramKeyboard } => ({
+  text:
+    'Welcome to Wild Atlas! 🌍\n\nYour local travel companion. Discover nearby places, explore hidden destinations and receive useful travel alerts.\n\nPlease select your preferred language.\n\nவைல்ட் அட்லஸுக்கு வரவேற்கிறோம்! 🌍\n\nஉங்கள் உள்ளூர் பயண துணை. அருகிலுள்ள இடங்களைக் கண்டறியுங்கள், மறைக்கப்பட்ட இடங்களை ஆராயுங்கள்.\n\nதயவுசெய்து உங்கள் மொழியைத் தேர்ந்தெடுக்கவும்.',
+  keyboard: {
+    inline_keyboard: [
+      [
+        { text: '🇬🇧 English', callback_data: 'lang:en' },
+        { text: '🇮🇳 தமிழ்', callback_data: 'lang:ta' },
+      ],
+    ],
+  },
+});
+
+/**
+ * Main menu shown after language selection or on /start for a returning user.
+ * Pause/resume label is toggled by the caller based on current preference.
+ * Callback data: `menu:nearby`, `menu:settings`, `menu:lang`, `menu:pause`, `menu:resume`, `menu:help`.
+ */
+export const renderMainMenu = (
+  lang: Language,
+  isPaused: boolean,
+): { text: string; keyboard: TelegramKeyboard } => {
+  const pauseRow = isPaused
+    ? { text: lang === 'en' ? '▶ Resume Alerts' : '▶ அறிவிப்புகளை மீட்டமை', callback_data: 'menu:resume' }
+    : { text: lang === 'en' ? '⏸ Pause Alerts' : '⏸ அறிவிப்புகளை நிறுத்து', callback_data: 'menu:pause' };
+
+  return {
+    text:
+      lang === 'en'
+        ? '<b>Wild Atlas</b>\nWhat would you like to do?'
+        : '<b>வைல்ட் அட்லஸ்</b>\nநீங்கள் என்ன செய்ய விரும்புகிறீர்கள்?',
+    keyboard: {
+      inline_keyboard: [
+        [{ text: lang === 'en' ? '📍 Find Nearby Places' : '📍 அருகிலுள்ள இடங்கள்', callback_data: 'menu:nearby' }],
+        [{ text: lang === 'en' ? '⚙️ Settings' : '⚙️ அமைப்புகள்', callback_data: 'menu:settings' }],
+        [{ text: lang === 'en' ? '🌐 Change Language' : '🌐 மொழி மாற்று', callback_data: 'menu:lang' }],
+        [pauseRow],
+        [{ text: lang === 'en' ? '❓ Help' : '❓ உதவி', callback_data: 'menu:help' }],
+      ],
+    },
+  };
+};
+
+/**
+ * Settings panel: shows the current values (reuses renderSettings text) and
+ * provides inline buttons for every actionable preference.
+ * Callback data prefixes: `set:radius:<km>`, `set:notif:on`, `set:notif:off`,
+ * `set:lang:en`, `set:lang:ta`, `menu:pause`, `menu:resume`.
+ */
+export const renderSettingsMenu = (
+  settings: {
+    radiusM: number;
+    notificationsEnabled: boolean;
+    digestMode: boolean;
+    quietStart: string | null;
+    quietEnd: string | null;
+    pausedUntil: string | null;
+    language: Language;
+    linked: boolean;
+  },
+  lang: Language,
+): { text: string; keyboard: TelegramKeyboard } => {
+  const text = renderSettings(settings, lang);
+
+  const isPaused =
+    Boolean(settings.pausedUntil) && Date.parse(settings.pausedUntil ?? '') > Date.now();
+
+  const radiusRow = [5, 10, 15, 25].map((km) => ({
+    text: settings.radiusM === km * 1000 ? `✓ ${km} km` : `${km} km`,
+    callback_data: `set:radius:${km}`,
+  }));
+
+  const notifRow = [
+    {
+      text:
+        settings.notificationsEnabled
+          ? lang === 'en' ? '✓ Alerts on' : '✓ அறிவிப்பு இயக்கம்'
+          : lang === 'en' ? 'Enable alerts' : 'அறிவிப்பு இயக்கு',
+      callback_data: 'set:notif:on',
+    },
+    {
+      text:
+        !settings.notificationsEnabled
+          ? lang === 'en' ? '✓ Alerts off' : '✓ அறிவிப்பு நிறுத்தம்'
+          : lang === 'en' ? 'Disable alerts' : 'அறிவிப்பு நிறுத்து',
+      callback_data: 'set:notif:off',
+    },
+  ];
+
+  const langRow = [
+    {
+      text: settings.language === 'en' ? '✓ 🇬🇧 English' : '🇬🇧 English',
+      callback_data: 'set:lang:en',
+    },
+    {
+      text: settings.language === 'ta' ? '✓ 🇮🇳 தமிழ்' : '🇮🇳 தமிழ்',
+      callback_data: 'set:lang:ta',
+    },
+  ];
+
+  const pauseRow = isPaused
+    ? [{ text: lang === 'en' ? '▶ Resume Alerts' : '▶ அறிவிப்புகளை மீட்டமை', callback_data: 'menu:resume' }]
+    : [{ text: lang === 'en' ? '⏸ Pause 24 h' : '⏸ 24 மணி நேரம் நிறுத்து', callback_data: 'menu:pause' }];
+
+  return {
+    text,
+    keyboard: {
+      inline_keyboard: [
+        radiusRow,
+        notifRow,
+        langRow,
+        pauseRow,
+        [{ text: lang === 'en' ? '« Back to menu' : '« பட்டியலுக்கு திரும்பு', callback_data: 'menu:main' }],
+      ],
+    },
+  };
+};
+
+/**
+ * Short welcome-back message for a returning linked user.
+ * Immediately followed by the main menu keyboard.
+ */
+export const renderWelcomeBack = (
+  lang: Language,
+  isPaused: boolean,
+): { text: string; keyboard: TelegramKeyboard } => {
+  const greeting =
+    lang === 'en'
+      ? '<b>Welcome back to Wild Atlas.</b>'
+      : '<b>வைல்ட் அட்லஸுக்கு மீண்டும் வரவேற்கிறோம்.</b>';
+  const menu = renderMainMenu(lang, isPaused);
+  return { text: `${greeting}\n\n${menu.text}`, keyboard: menu.keyboard };
+};

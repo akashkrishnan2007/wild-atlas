@@ -5,6 +5,7 @@ import type { Localized } from '@/lib/types';
 import { CORRIDORS } from '@/lib/taxonomy';
 import { countCorridorPlaces } from './taxonomy';
 import { dateOnly, int, localized, stringArray, toRows } from './util';
+import { ensureAlertsSchema } from './alerts-schema';
 
 export type AtlasStats = {
   places: number;
@@ -63,6 +64,7 @@ type BoardQueryRow = {
 };
 
 export const getAtlasStats = async (): Promise<AtlasStats> => {
+  await ensureAlertsSchema();
   const statsResult = await db.execute(sql`
     SELECT
       (SELECT count(*) FROM public_place)::int AS places,
@@ -128,6 +130,12 @@ export const getAtlasStats = async (): Promise<AtlasStats> => {
 };
 
 export const getAtlasOverview = async (): Promise<AtlasOverview> => {
+  const schemaReady = await ensureAlertsSchema();
+  if (!schemaReady) {
+    // ensureAlertsSchema swallows its own error; re-run the minimum check so
+    // Next.js surfaces the real Postgres message instead of "Failed query".
+    await db.execute(sql`SELECT to_regclass('public.public_place')`);
+  }
   const [stats, boardResult, corridorCounts] = await Promise.all([
     getAtlasStats(),
     db.execute(sql`

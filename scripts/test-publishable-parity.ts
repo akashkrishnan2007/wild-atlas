@@ -61,7 +61,7 @@ const rowToInput = (row: PlaceRow): PublishablePlaceInput => ({
 const main = async (): Promise<void> => {
   console.log('Testing publishable parity between TS and SQL...\n');
 
-  const places = await scriptSql<PlaceRow[]>`
+  const places = (await scriptSql`
     SELECT
       p.id, p.slug,
       p.name_en, p.name_ta,
@@ -93,7 +93,7 @@ const main = async (): Promise<void> => {
       ) AS images
     FROM place p
     ORDER BY p.slug
-  `;
+  `) as PlaceRow[];
 
   let mismatches = 0;
 
@@ -101,9 +101,9 @@ const main = async (): Promise<void> => {
     const input = rowToInput(row);
     const tsResult = publishable(input);
 
-    const sqlResult = await scriptSql<{ publishable: boolean }[]>`
+    const sqlResult = (await scriptSql`
       SELECT EXISTS (SELECT 1 FROM publishable_place WHERE id = ${row.id}) AS publishable
-    `;
+    `) as { publishable: boolean }[];
     const sqlOk = sqlResult[0]?.publishable ?? false;
 
     const tsOk = tsResult.ok;
@@ -123,11 +123,11 @@ const main = async (): Promise<void> => {
   }
 
   // Also check for places in publishable_place that don't exist in place (should be 0)
-  const extra = await scriptSql<{ id: string }[]>`
+  const extra = (await scriptSql`
     SELECT pp.id FROM publishable_place pp
     LEFT JOIN place p ON p.id = pp.id
     WHERE p.id IS NULL
-  `;
+  `) as { id: string }[];
   if (extra.length > 0) {
     console.log(`\n⚠️  ${extra.length} publishable_place rows have no matching place row`);
     mismatches += extra.length;

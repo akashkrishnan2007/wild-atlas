@@ -84,7 +84,7 @@ const placeValues = (seed: PlaceSeed, hash: string) => ({
 const seedPlace = async (
   tx: Parameters<Parameters<typeof scriptDb.transaction>[0]>[0],
   seed: PlaceSeed,
-): Promise<'inserted' | 'updated' | 'unchanged'> => {
+): Promise<{ outcome: 'inserted' | 'updated' | 'unchanged'; placeId: string }> => {
   const hash = contentHash(seed);
   const existing = await tx.execute(sql`
     SELECT id, content_hash
@@ -96,7 +96,7 @@ const seedPlace = async (
   const current = rows[0];
 
   if (current && current.content_hash === hash) {
-    return 'unchanged';
+    return { outcome: 'unchanged', placeId: current.id };
   }
 
   const values = placeValues(seed, hash);
@@ -172,7 +172,7 @@ const seedPlace = async (
     note: `seeded from content/places/${seed.slug}.ts`,
   });
 
-  return outcome;
+  return { outcome, placeId };
 };
 
 const seedTowns = async (
@@ -262,16 +262,8 @@ const main = async (): Promise<void> => {
     await seedTowns(tx);
 
     for (const seed of places) {
-      const outcome = await seedPlace(tx, seed);
+      const { outcome, placeId } = await seedPlace(tx, seed);
       summary[outcome] += 1;
-
-      const rows = await tx.execute(sql`
-        SELECT id FROM place WHERE slug = ${seed.slug} LIMIT 1
-      `);
-      const placeRows = rows as unknown as Array<{ id: string }>;
-      const placeId = placeRows[0]?.id;
-      if (!placeId) throw new Error(`place ${seed.slug} disappeared during seed`);
-
       summary.matrixRows += await seedSyntheticMatrix(tx, seed, placeId);
     }
   });

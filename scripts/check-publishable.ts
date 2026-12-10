@@ -32,7 +32,7 @@ const dateOnly = (value: string | Date | null): string | null => {
 };
 
 const main = async (): Promise<void> => {
-  const places = await scriptSql<PlaceRow[]>`
+  const places = (await scriptSql`
     SELECT
       id, slug, name_en, name_ta, summary_en, summary_ta, body_en, body_ta,
       (access_point IS NOT NULL) AS has_access_point,
@@ -42,25 +42,25 @@ const main = async (): Promise<void> => {
     FROM place
     ORDER BY slug
     LIMIT 1000
-  `;
+  `) as PlaceRow[];
 
-  const sources = await scriptSql<{ place_id: string; grade: 'A' | 'B' | 'C' | 'D'; url: string | null }[]>`
+  const sources = (await scriptSql`
     SELECT place_id, grade, url FROM source LIMIT 10000
-  `;
-  const claims = await scriptSql<{
+  `) as { place_id: string; grade: 'A' | 'B' | 'C' | 'D'; url: string | null }[];
+  const claims = (await scriptSql`
+    SELECT place_id, section, source_id FROM claim LIMIT 10000
+  `) as {
     place_id: string;
     section: 'documented' | 'lore' | 'practical' | 'access';
     source_id: string | null;
-  }[]>`
-    SELECT place_id, section, source_id FROM claim LIMIT 10000
-  `;
-  const images = await scriptSql<{
+  }[];
+  const images = (await scriptSql`
+    SELECT place_id, license, attribution FROM image LIMIT 10000
+  `) as {
     place_id: string;
     license: string | null;
     attribution: string | null;
-  }[]>`
-    SELECT place_id, license, attribution FROM image LIMIT 10000
-  `;
+  }[];
 
   const byPlace = <T extends { place_id: string }>(rows: T[]): Map<string, T[]> => {
     const map = new Map<string, T[]>();
@@ -121,9 +121,9 @@ const main = async (): Promise<void> => {
     for (const reason of result.reasons) console.error(`  - ${reason}`);
   }
 
-  const viewCount = await scriptSql<{ count: number }[]>`
+  const viewCount = (await scriptSql`
     SELECT count(*)::int AS count FROM public_place
-  `;
+  `) as { count: number }[];
   const actualPublic = viewCount[0]?.count ?? 0;
 
   if (actualPublic !== expectedPublic) {
@@ -134,12 +134,12 @@ const main = async (): Promise<void> => {
     );
   }
 
-  const forbiddenColumns = await scriptSql<{ column_name: string }[]>`
+  const forbiddenColumns = (await scriptSql`
     SELECT column_name
     FROM information_schema.columns
     WHERE table_name = 'public_place'
       AND column_name IN ('location', 'publish_site_coordinates')
-  `;
+  `) as { column_name: string }[];
   if (forbiddenColumns.length > 0) {
     failed += 1;
     console.error(
@@ -148,9 +148,9 @@ const main = async (): Promise<void> => {
     );
   }
 
-  const sample = await scriptSql<{ row: Record<string, unknown> }[]>`
+  const sample = (await scriptSql`
     SELECT row_to_json(p) AS row FROM public_place p LIMIT 1
-  `;
+  `) as { row: Record<string, unknown> }[];
   const serialized = JSON.stringify(sample[0]?.row ?? {});
   if (serialized.includes('"location"') || serialized.includes('publish_site_coordinates')) {
     failed += 1;

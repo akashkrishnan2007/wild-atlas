@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { db } from '@/db/client';
-import { isLinkCode, parseCommand, parseRadiusKm } from './commands';
+import { isLinkCode, parseCommand, parseRadiusKm, RADIUS_CHOICES_KM } from './commands';
 import { sendMessage, answerCallbackQuery } from './api';
 import { confirmLinkCode, bindPendingLink, getChatConnection, unlinkDevice } from './link';
 import { evaluateAndSendTelegramDigest } from './notify';
@@ -8,15 +8,19 @@ import {
   renderAskCode,
   renderBadCode,
   renderHelp,
+  renderLanguageSelect,
   renderLinked,
   renderLinkExpired,
+  renderMainMenu,
   renderNearbyPrompt,
   renderNoPlaces,
   renderPlanningMode,
   renderRadiusNoPlaces,
   renderSettings,
+  renderSettingsMenu,
   renderUnlinked,
   renderWelcome,
+  renderWelcomeBack,
 } from './templates';
 import type { Language } from '@/lib/taxonomy';
 import { decodeGeohash } from '@/lib/geo';
@@ -270,20 +274,41 @@ export const processTelegramUpdate = async (update: TelegramUpdate): Promise<voi
 };
 
 const handleStart = async (chatId: string, token: string | undefined): Promise<void> => {
-  if (!token) {
-    const connection = await getChatConnection(chatId);
-    const preference = connection ? await getPreferenceForTelegram(connection.deviceId) : null;
-    await send(chatId, renderWelcome(languageOf(preference)));
+  // --- Token path: user arrived via deep link from the website ---
+  if (token) {
+    const pending = await bindPendingLink(chatId, token);
+    if (!pending) {
+      await send(chatId, renderLinkExpired('ta'));
+      return;
+    }
+    // Read the language already stored on the device by the website.
+    // ensurePreference was called by createLinkToken → ensureDeviceRow, so
+    // the preference row exists. We never overwrite it here.
+    const preference = await getPreferenceForTelegram(pending.deviceId);
+    await send(chatId, renderAskCode(languageOf(preference)));
     return;
   }
 
-  const pending = await bindPendingLink(chatId, token);
-  if (!pending) {
-    await send(chatId, renderLinkExpired('ta'));
+  // --- No-token path ---
+  const connection = await getChatConnection(chatId);
+
+  if (connection) {
+    // Returning linked user: show welcome-back + main menu in their saved language.
+    const preference = await getPreferenceForTelegram(connection.deviceId);
+    const lang = languageOf(preference);
+    const isPaused =
+      Boolean(preference?.paused_until) &&
+      Date.parse(String(preference?.paused_until ?? '')) > Date.now();
+    const wb = renderWelcomeBack(lang, isPaused);
+    await send(chatId, wb.text, wb.keyboard);
     return;
   }
-  const preference = await getPreferenceForTelegram(pending.deviceId);
-  await send(chatId, renderAskCode(languageOf(preference)));
+
+  // Completely unlinked user: show the language picker.
+  // The selection cannot be persisted (no device_id exists yet).
+  // It is used only for the immediate response in handleCallback.
+  const ls = renderLanguageSelect();
+  await send(chatId, ls.text, ls.keyboard);
 };
 
 const handleCode = async (chatId: string, code: string): Promise<void> => {
@@ -301,48 +326,311 @@ const handleCode = async (chatId: string, code: string): Promise<void> => {
 };
 
 const handleCallback = async (chatId: string, callbackId: string, data: string): Promise<void> => {
-  const [prefix, action, slug] = data.split(':');
-  if (prefix !== 'fb' || !action) {
+  const parts = data.split(':');
+  const prefix = parts[0] ?? '';
+  const action = parts[1] ?? '';
+  const extra = parts[2] ?? '';
+
+  // ------------------------------------------------------------------
+  // lang:en / lang:ta  — language selection from the onboarding picker
+  // ------------------------------------------------------------------
+  if (prefix === 'lang') {
+    const chosen: Language = action === 'en' ? 'en' : 'ta';
+    const connection = await getChatConnection(chatId);
+
+    if (connection) {
+      // Linked user: persist the selection against their device.
+      await updatePreferences(connection.deviceId, { language: chosen });
+      await answerCallbackQuery(
+        callbackId,
+        chosen === 'en' ? 'Language set to English.' : 'மொழி தமிழாக அமைக்கப்பட்டது.',
+      );
+      const updatedPref = await getPreferenceForTelegram(connection.deviceId);
+      const isPaused =
+        Boolean(updatedPref?.paused_until) &&
+        Date.parse(String(updatedPref?.paused_until ?? '')) > Date.now();
+      const menu = renderMainMenu(chosen, isPaused);
+      await send(chatId, menu.text, menu.keyboard);
+    } else {
+      // Unlinked user: cannot persist. Use chosen language for this response only.
+      await answerCallbackQuery(
+        callbackId,
+        chosen === 'en' ? 'Language set to English.' : 'மொழி தமிழாக அமைக்கப்பட்டது.',
+      );
+      await send(chatId, renderWelcome(chosen));
+    }
+    return;
+  }
+
+  // ------------------------------------------------------------------
+  // menu:*  — main menu navigation
+  // ------------------------------------------------------------------
+  if (prefix === 'menu') {
+    const connection = await getChatConnection(chatId);
+    const preference = connection ? await getPreferenceForTelegram(connection.deviceId) : null;
+    const lang = languageOf(preference);
+    const isPaused =
+      Boolean(preference?.paused_until) &&
+      Date.parse(String(preference?.paused_until ?? '')) > Date.now();
+
+    switch (action) {
+      case 'nearby': {
+        await answerCallbackQuery(callbackId);
+        if (!connection) {
+          await send(chatId, renderWelcome(lang));
+          return;
+        }
+        const prompt = renderNearbyPrompt(lang);
+        await send(chatId, prompt.text, prompt.keyboard);
+        return;
+      }
+      case 'settings': {
+        await answerCallbackQuery(callbackId);
+        if (!connection) {
+          await send(chatId, renderWelcome(lang));
+          return;
+        }
+        await ensurePreference(connection.deviceId, lang);
+        const prefs = await getPreferences(connection.deviceId);
+        const sm = renderSettingsMenu(
+          {
+            radiusM: prefs.radiusM,
+            notificationsEnabled: prefs.notificationsEnabled,
+            digestMode: prefs.digestMode,
+            quietStart: prefs.quietStart,
+            quietEnd: prefs.quietEnd,
+            pausedUntil: prefs.pausedUntil,
+            language: prefs.language,
+            linked: prefs.telegram.linked,
+          },
+          lang,
+        );
+        await send(chatId, sm.text, sm.keyboard);
+        return;
+      }
+      case 'lang': {
+        await answerCallbackQuery(callbackId);
+        const ls = renderLanguageSelect();
+        await send(chatId, ls.text, ls.keyboard);
+        return;
+      }
+      case 'pause': {
+        await answerCallbackQuery(callbackId);
+        if (!connection) {
+          await send(chatId, renderWelcome(lang));
+          return;
+        }
+        await ensurePreference(connection.deviceId, lang);
+        const until = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+        await updatePreferences(connection.deviceId, { pausedUntil: until });
+        await send(
+          chatId,
+          lang === 'en'
+            ? 'Alerts paused for 24 hours.'
+            : 'அறிவிப்புகள் 24 மணி நேரம் இடைநிறுத்தப்பட்டுள்ளன.',
+        );
+        return;
+      }
+      case 'resume': {
+        await answerCallbackQuery(callbackId);
+        if (!connection) {
+          await send(chatId, renderWelcome(lang));
+          return;
+        }
+        await updatePreferences(connection.deviceId, { pausedUntil: null });
+        await send(
+          chatId,
+          lang === 'en' ? 'Alerts resumed.' : 'அறிவிப்புகள் மீண்டும் தொடங்கப்பட்டன.',
+        );
+        return;
+      }
+      case 'help': {
+        await answerCallbackQuery(callbackId);
+        await send(chatId, renderHelp(lang));
+        return;
+      }
+      case 'main': {
+        await answerCallbackQuery(callbackId);
+        const mm = renderMainMenu(lang, isPaused);
+        await send(chatId, mm.text, mm.keyboard);
+        return;
+      }
+      default:
+        await answerCallbackQuery(callbackId);
+        return;
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // set:*  — settings panel actions
+  // ------------------------------------------------------------------
+  if (prefix === 'set') {
+    const connection = await getChatConnection(chatId);
+    if (!connection) {
+      await answerCallbackQuery(callbackId);
+      return;
+    }
+    const preference = await getPreferenceForTelegram(connection.deviceId);
+    const lang = languageOf(preference);
+
+    if (action === 'radius') {
+      // Validate: only 5, 10, 15, 25 are accepted.
+      const km = Number(extra);
+      if (!(RADIUS_CHOICES_KM as readonly number[]).includes(km)) {
+        await answerCallbackQuery(
+          callbackId,
+          lang === 'en' ? 'Invalid radius.' : 'தவறான ஆரம்.',
+        );
+        return;
+      }
+      const radiusM = (km * 1000) as 5000 | 10000 | 15000 | 25000;
+      const updated = await updatePreferences(connection.deviceId, { radiusM });
+      if (updated.status !== 'ok') {
+        await answerCallbackQuery(
+          callbackId,
+          lang === 'en' ? 'Could not update radius.' : 'ஆரம் மாற்ற முடியவில்லை.',
+        );
+        return;
+      }
+      await answerCallbackQuery(
+        callbackId,
+        lang === 'en' ? `Radius set to ${km} km.` : `ஆரம் ${km} கி.மீ ஆகியது.`,
+      );
+      const sm = renderSettingsMenu(
+        {
+          radiusM: updated.preferences.radiusM,
+          notificationsEnabled: updated.preferences.notificationsEnabled,
+          digestMode: updated.preferences.digestMode,
+          quietStart: updated.preferences.quietStart,
+          quietEnd: updated.preferences.quietEnd,
+          pausedUntil: updated.preferences.pausedUntil,
+          language: updated.preferences.language,
+          linked: updated.preferences.telegram.linked,
+        },
+        lang,
+      );
+      await send(chatId, sm.text, sm.keyboard);
+      return;
+    }
+
+    if (action === 'notif') {
+      const enable = extra === 'on';
+      const updated = await updatePreferences(connection.deviceId, {
+        notificationsEnabled: enable,
+      });
+      if (updated.status === 'telegram_not_linked') {
+        await answerCallbackQuery(
+          callbackId,
+          lang === 'en'
+            ? 'Link your account first.'
+            : 'முதலில் உங்கள் கணக்கை இணைக்கவும்.',
+        );
+        return;
+      }
+      await answerCallbackQuery(
+        callbackId,
+        enable
+          ? lang === 'en' ? 'Alerts enabled.' : 'அறிவிப்புகள் இயக்கப்பட்டன.'
+          : lang === 'en' ? 'Alerts disabled.' : 'அறிவிப்புகள் நிறுத்தப்பட்டன.',
+      );
+      if (updated.status === 'ok') {
+        const sm = renderSettingsMenu(
+          {
+            radiusM: updated.preferences.radiusM,
+            notificationsEnabled: updated.preferences.notificationsEnabled,
+            digestMode: updated.preferences.digestMode,
+            quietStart: updated.preferences.quietStart,
+            quietEnd: updated.preferences.quietEnd,
+            pausedUntil: updated.preferences.pausedUntil,
+            language: updated.preferences.language,
+            linked: updated.preferences.telegram.linked,
+          },
+          lang,
+        );
+        await send(chatId, sm.text, sm.keyboard);
+      }
+      return;
+    }
+
+    if (action === 'lang') {
+      const chosen: Language = extra === 'en' ? 'en' : 'ta';
+      const updated = await updatePreferences(connection.deviceId, { language: chosen });
+      await answerCallbackQuery(
+        callbackId,
+        chosen === 'en' ? 'Language set to English.' : 'மொழி தமிழாக அமைக்கப்பட்டது.',
+      );
+      if (updated.status === 'ok') {
+        const sm = renderSettingsMenu(
+          {
+            radiusM: updated.preferences.radiusM,
+            notificationsEnabled: updated.preferences.notificationsEnabled,
+            digestMode: updated.preferences.digestMode,
+            quietStart: updated.preferences.quietStart,
+            quietEnd: updated.preferences.quietEnd,
+            pausedUntil: updated.preferences.pausedUntil,
+            language: updated.preferences.language,
+            linked: updated.preferences.telegram.linked,
+          },
+          chosen,
+        );
+        await send(chatId, sm.text, sm.keyboard);
+      }
+      return;
+    }
+
+    // Unknown set:* action
     await answerCallbackQuery(callbackId);
     return;
   }
 
-  const labels: Record<string, { en: string; ta: string }> = {
-    useful: { en: 'Thanks — noted.', ta: 'நன்றி — பதிவு செய்யப்பட்டது.' },
-    notnow: { en: 'Noted. Fewer alerts from this place.', ta: 'பதிவு செய்யப்பட்டது. இந்த இடத்திலிருந்து குறைவான அறிவிப்புகள்.' },
-    closed: { en: 'Thanks. We will check the access status.', ta: 'நன்றி. அணுகல் நிலையைச் சரிபார்ப்போம்.' },
-    wrong: { en: 'Thanks. We will check the details.', ta: 'நன்றி. விவரங்களைச் சரிபார்ப்போம்.' },
-  };
-  const label = labels[action] ?? labels.useful;
-  await answerCallbackQuery(callbackId, label.ta);
+  // ------------------------------------------------------------------
+  // fb:*  — place feedback (existing logic, unchanged)
+  // ------------------------------------------------------------------
+  if (prefix === 'fb') {
+    if (!action) {
+      await answerCallbackQuery(callbackId);
+      return;
+    }
+    const slug = extra;
+    const labels: Record<string, { en: string; ta: string }> = {
+      useful: { en: 'Thanks — noted.', ta: 'நன்றி — பதிவு செய்யப்பட்டது.' },
+      notnow: { en: 'Noted. Fewer alerts from this place.', ta: 'பதிவு செய்யப்பட்டது. இந்த இடத்திலிருந்து குறைவான அறிவிப்புகள்.' },
+      closed: { en: 'Thanks. We will check the access status.', ta: 'நன்றி. அணுகல் நிலையைச் சரிபார்ப்போம்.' },
+      wrong: { en: 'Thanks. We will check the details.', ta: 'நன்றி. விவரங்களைச் சரிபார்ப்போம்.' },
+    };
+    const label = labels[action] ?? labels.useful;
+    await answerCallbackQuery(callbackId, label.ta);
 
-  if (!slug) return;
-  const connection = await getChatConnection(chatId);
-  if (!connection) return;
-  const placeId = await getPlaceIdBySlug(slug);
-  if (!placeId) return;
+    if (!slug) return;
+    const connection = await getChatConnection(chatId);
+    if (!connection) return;
+    const placeId = await getPlaceIdBySlug(slug);
+    if (!placeId) return;
 
-  if (action === 'notnow' || action === 'closed') {
-    await insertSuppressedPlace(connection.deviceId, placeId);
+    if (action === 'notnow' || action === 'closed') {
+      await insertSuppressedPlace(connection.deviceId, placeId);
+    }
+    if (action === 'closed') {
+      await insertTelegramCorrection({
+        placeId,
+        deviceId: connection.deviceId,
+        field: 'accessWindow',
+        message: 'A Telegram user reported that this place was closed when they visited.',
+      });
+    }
+    if (action === 'wrong') {
+      await insertTelegramCorrection({
+        placeId,
+        deviceId: connection.deviceId,
+        field: 'other',
+        message: 'A Telegram user reported that the access information for this place was wrong.',
+      });
+    }
+    return;
   }
 
-  if (action === 'closed') {
-    await insertTelegramCorrection({
-      placeId,
-      deviceId: connection.deviceId,
-      field: 'accessWindow',
-      message: 'A Telegram user reported that this place was closed when they visited.',
-    });
-  }
-
-  if (action === 'wrong') {
-    await insertTelegramCorrection({
-      placeId,
-      deviceId: connection.deviceId,
-      field: 'other',
-      message: 'A Telegram user reported that the access information for this place was wrong.',
-    });
-  }
+  // Unknown prefix — always acknowledge.
+  await answerCallbackQuery(callbackId);
 };
 
 const handleLocation = async (

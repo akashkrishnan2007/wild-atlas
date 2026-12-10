@@ -79,7 +79,7 @@ const main = async (): Promise<void> => {
 
   try {
     // 1. Get publishable places in corridor bbox
-    const places = await scriptSql<PlaceInCorridor[]>`
+    const places = (await scriptSql`
       SELECT
         p.slug,
         ST_X(p.access_point::geometry) AS lon,
@@ -91,7 +91,7 @@ const main = async (): Promise<void> => {
           p.access_point::geometry
         )
       ORDER BY p.slug
-    `;
+    `) as PlaceInCorridor[];
 
     if (places.length === 0) throw new Error(`No publishable places in corridor ${corridorArg}`);
 
@@ -100,7 +100,7 @@ const main = async (): Promise<void> => {
     // 2. Render dossier JSONs from public_place + joins
     const dossiers: PackDossier[] = [];
     for (const place of places) {
-      const dossierResult = await scriptSql<DossierRow[]>`
+      const dossierResult = (await scriptSql`
         SELECT
           p.id, p.slug, p.name_en, p.name_ta, p.summary_en, p.summary_ta,
           p.body_en, p.body_ta, p.access_point,
@@ -112,7 +112,7 @@ const main = async (): Promise<void> => {
         FROM public_place p
         WHERE p.slug = ${place.slug}
         LIMIT 1
-      `;
+      `) as DossierRow[];
       const dossier = toRows<DossierRow>(dossierResult)[0];
       if (!dossier) throw new Error(`Dossier not found for ${place.slug}`);
 
@@ -242,14 +242,7 @@ const main = async (): Promise<void> => {
     }
 
     // 3. Get matrix data for corridor towns
-    const matrixRows = await scriptSql<{
-      place_slug: string;
-      town_slug: string;
-      road_km: string;
-      drive_minutes: number;
-      engine: string;
-      computed_at: Date;
-    }[]>`
+    const matrixRows = (await scriptSql`
       SELECT
         p.slug AS place_slug,
         t.slug AS town_slug,
@@ -262,7 +255,14 @@ const main = async (): Promise<void> => {
       JOIN town t ON t.id = pt.town_id
       WHERE p.slug = ANY(${places.map((place) => place.slug)})
       ORDER BY p.slug ASC, pt.drive_minutes ASC
-    `;
+    `) as {
+      place_slug: string;
+      town_slug: string;
+      road_km: string;
+      drive_minutes: number;
+      engine: string;
+      computed_at: Date;
+    }[];
 
     // 4. Extract PMTiles if not skipped
     let tilesInfo = { url: '', maxZoom: 14, bytes: 0, sha256: '' };

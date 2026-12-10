@@ -105,7 +105,7 @@ const upsertPair = async (
 };
 
 const main = async (): Promise<void> => {
-  const places = await scriptSql<MatrixPlace[]>`
+  const places = (await scriptSql`
     SELECT
       p.id,
       p.slug,
@@ -115,9 +115,9 @@ const main = async (): Promise<void> => {
     WHERE (${placeFilter}::text IS NULL OR p.slug = ${placeFilter})
     ORDER BY p.slug
     LIMIT 200
-  `;
+  `) as MatrixPlace[];
 
-  const towns = await scriptSql<MatrixTown[]>`
+  const towns = (await scriptSql`
     SELECT
       t.id,
       t.slug,
@@ -131,7 +131,7 @@ const main = async (): Promise<void> => {
       AND (${townFilter}::text IS NULL OR t.slug = ${townFilter})
     ORDER BY t.slug
     LIMIT 100
-  `;
+  `) as MatrixTown[];
 
   if (places.length === 0) throw new Error('No publishable places matched the filters.');
   if (towns.length === 0) throw new Error('No eligible towns matched the filters.');
